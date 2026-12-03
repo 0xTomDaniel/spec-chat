@@ -138,7 +138,7 @@ The spec document's own content keeps its own styles, which the shared spec styl
 </p>
 <p data-acceptance-criterion data-anchor="acceptance-error-phone" data-story="story-errors-in-view">
 <span data-acceptance-scenario>Given a spec reviewer on a phone with a spec page under review, needs an induced failure: an error as the page opens, When they open the spec,</span>
-<span data-acceptance-observable>Then the error overlay shows under the top line, and the bottom toolbar shows its Hand off control in full.</span>
+<span data-acceptance-observable>Then the error overlay shows under the top line, and the bottom toolbar shows its hand-off control in full.</span>
 </p>
 <p data-anchor="acceptance-rules-note">Onboarding: not needed, the chrome&rsquo;s design adds no user surface of its own.
 CI: the <a href="./review-service.spec.html#acceptance-ci-alone">CI rule</a> covers the runtime style tests; they use no provider.
@@ -186,7 +186,7 @@ The spec document's own content styling (the runtime&rsquo;s <code>article.spec<
 <caption>Additions to the index token set for spec page chrome</caption>
 <thead><tr><th>Token</th><th>Value</th><th>Why</th></tr></thead>
 <tbody>
-<tr data-anchor="token-draft"><td><code>--ui-draft</code>, <code>--ui-draft-soft</code></td><td><code>var(--ui-attention)</code>, <code>var(--ui-attention-soft)</code></td><td>Draft/pending status. Reuses <code>--ui-attention</code> pair: drafts are unfinished work that needs attention.</td></tr>
+<tr data-anchor="token-draft"><td><code>--ui-draft</code>, <code>--ui-draft-soft</code></td><td><code>var(--ui-attention)</code>, <code>var(--ui-attention-soft)</code></td><td>Waiting to send and pending status. Reuses <code>--ui-attention</code> pair: drafts are unfinished work that needs attention.</td></tr>
 <tr data-anchor="token-ack"><td><code>--ui-ack</code>, <code>--ui-ack-soft</code></td><td><code>var(--ui-action)</code>, <code>var(--ui-action-soft)</code></td><td>Acknowledged status: the set&rsquo;s one accent.</td></tr>
 <tr data-anchor="token-resolved"><td><code>--ui-resolved</code>, <code>--ui-resolved-soft</code></td><td><code>var(--ui-pass)</code>, <code>var(--ui-pass-soft)</code></td><td>Resolved status. Reuses <code>--ui-pass</code> pair.</td></tr>
 <tr data-anchor="token-error"><td><code>--ui-error</code></td><td><code>var(--ui-fail)</code></td><td>Error overlay background. Reuses <code>--ui-fail</code>.</td></tr>
@@ -215,7 +215,7 @@ Focus: <code>outline: 2px solid var(--ui-focus); outline-offset: 2px</code>.</p>
 <table data-anchor="button-variants">
 <thead><tr><th>Variant</th><th>Fill</th><th>Text</th><th>Border</th><th>Use</th></tr></thead>
 <tbody>
-<tr data-anchor="btn-primary"><td>Primary</td><td><code>var(--ui-ink)</code></td><td><code>var(--ui-page)</code></td><td><code>var(--ui-ink)</code></td><td>Hand off (its label <code>Hand off to agent →</code>), Accept spec, a composer&rsquo;s send</td></tr>
+<tr data-anchor="btn-primary"><td>Primary</td><td><code>var(--ui-ink)</code></td><td><code>var(--ui-page)</code></td><td><code>var(--ui-ink)</code></td><td>Accept spec, a composer&rsquo;s send</td></tr>
 <tr data-anchor="btn-secondary"><td>Secondary</td><td><code>var(--ui-surface)</code></td><td><code>var(--ui-ink)</code></td><td><code>var(--ui-border)</code></td><td>Cancel, Edit, Reply, Resolve, Go to, Reload, Reconcile, Apply, Move comment here</td></tr>
 <tr data-anchor="btn-icon"><td>Icon</td><td><code>var(--ui-surface)</code></td><td><code>var(--ui-muted)</code></td><td><code>var(--ui-border)</code></td><td>Panel toggle, gear, dock open, dock thread, disclosure</td></tr>
 <tr data-anchor="btn-text"><td>Text link</td><td>transparent</td><td><code>var(--ui-ink)</code></td><td>none</td><td>Change base, Offer Dismiss, rule card Not for this spec and Not a project rule, toolbar Comment/Reading view</td></tr>
@@ -223,7 +223,7 @@ Focus: <code>outline: 2px solid var(--ui-focus); outline-offset: 2px</code>.</p>
 </table>
 </div>
 <p data-anchor="button-placement">Placement rule: a bar, panel footer, or popover action row puts the primary action rightmost and a cancel or secondary action left of it.
-Each state shows one primary action: while a composer is open, its send is the primary and Hand off shows as secondary.
+Each state shows one primary action: while a composer is open, its send is the primary and the hand-off control's action shows as secondary.
 A single primary action fills available width on mobile.
 Icon buttons are always square (<code>var(--ui-space-6)</code> desktop, 44px mobile).</p>
 </div>
@@ -242,8 +242,8 @@ The table below is the complete mapping; no chrome rule uses a value outside it.
 <tr data-anchor="map-ink"><td>Primary text, headings</td><td><code>--ui-ink</code></td></tr>
 <tr data-anchor="map-muted"><td>Secondary text, captions, status line</td><td><code>--ui-muted</code></td></tr>
 <tr data-anchor="map-border"><td>Borders, separators, hairlines</td><td><code>--ui-border</code></td></tr>
-<tr data-anchor="map-draft"><td>Draft/pending status foreground</td><td><code>--ui-draft</code></td></tr>
-<tr data-anchor="map-draft-soft"><td>Draft/pending status background</td><td><code>--ui-draft-soft</code></td></tr>
+<tr data-anchor="map-draft"><td>Waiting to send and pending status foreground</td><td><code>--ui-draft</code></td></tr>
+<tr data-anchor="map-draft-soft"><td>Waiting to send and pending status background</td><td><code>--ui-draft-soft</code></td></tr>
 <tr data-anchor="map-ack"><td>Acknowledged status foreground</td><td><code>--ui-ack</code></td></tr>
 <tr data-anchor="map-ack-soft"><td>Acknowledged status background</td><td><code>--ui-ack-soft</code></td></tr>
 <tr data-anchor="map-resolved"><td>Resolved status foreground</td><td><code>--ui-resolved</code></td></tr>
@@ -359,7 +359,7 @@ A repository takes a new stylesheet by replacing its copy, as it took the first.
 <!-- Buttons -->
 <div style="margin-bottom:16px;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ui-muted);font-family:var(--ui-mono)">Buttons</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;align-items:center">
-<button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-ink);color:var(--ui-page);border:1px solid var(--ui-ink);cursor:pointer">Hand off</button>
+<button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-ink);color:var(--ui-page);border:1px solid var(--ui-ink);cursor:pointer">Accept spec</button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-surface);color:var(--ui-ink);border:1px solid var(--ui-border);cursor:pointer">Cancel</button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);width:32px;height:32px;padding:0;background:var(--ui-surface);color:var(--ui-muted);border:1px solid var(--ui-border);cursor:pointer" aria-label="Review display settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" stroke="currentColor"><path d="M6.34 3.18L6.6 1.4L9.4 1.4L9.66 3.18L11.35 4.15L13.02 3.48L14.42 5.91L13.01 7.03L13.01 8.97L14.42 10.09L13.02 12.52L11.35 11.85L9.66 12.82L9.4 14.6L6.6 14.6L6.34 12.82L4.65 11.85L2.98 12.52L1.58 10.09L2.99 8.97L2.99 7.03L1.58 5.91L2.98 3.48L4.65 4.15z"/><circle cx="8" cy="8" r="2"/></svg></button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:transparent;color:var(--ui-ink);border:none;cursor:pointer">Comment</button>
@@ -449,7 +449,7 @@ Button sizes conflict with the range bar spec.
 <!-- Dark buttons -->
 <div style="margin-bottom:16px;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ui-muted);font-family:var(--ui-mono)">Buttons</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;align-items:center">
-<button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-ink);color:var(--ui-page);border:1px solid var(--ui-ink);cursor:pointer">Hand off</button>
+<button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-ink);color:var(--ui-page);border:1px solid var(--ui-ink);cursor:pointer">Accept spec</button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:var(--ui-surface);color:var(--ui-ink);border:1px solid var(--ui-border);cursor:pointer">Cancel</button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);width:32px;height:32px;padding:0;background:var(--ui-surface);color:var(--ui-muted);border:1px solid var(--ui-border);cursor:pointer" aria-label="Review display settings"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" stroke="currentColor"><path d="M6.34 3.18L6.6 1.4L9.4 1.4L9.66 3.18L11.35 4.15L13.02 3.48L14.42 5.91L13.01 7.03L13.01 8.97L14.42 10.09L13.02 12.52L11.35 11.85L9.66 12.82L9.4 14.6L6.6 14.6L6.34 12.82L4.65 11.85L2.98 12.52L1.58 10.09L2.99 8.97L2.99 7.03L1.58 5.91L2.98 3.48L4.65 4.15z"/><circle cx="8" cy="8" r="2"/></svg></button>
 <button style="display:inline-flex;align-items:center;justify-content:center;font-family:var(--ui-font);font-size:var(--ui-text-xs);font-weight:600;border-radius:var(--ui-radius-sm);min-height:32px;padding:8px 12px;background:transparent;color:var(--ui-ink);border:none;cursor:pointer">Comment</button>

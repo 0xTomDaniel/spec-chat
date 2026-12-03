@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ADR: Accept spec waits on what Git shows</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../specs/.style/spec.css">
+<script defer src="../specs/.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Accept spec waits on what Git shows</h1>
+<nav data-anchor="breadcrumbs">docs / adr / accept-waits-on-git.spec.html</nav>
+<p data-anchor="behind">Decision behind <a href="../specs/prompt-first-shaping.spec.html#finish-committed">no uncommitted change</a>.</p>
+</header>
+
+<section data-anchor="context">
+<h2>Context</h2>
+<p data-anchor="context-moving">With comments sent as written and a prototype changing live, a reviewer could resolve every thread and be offered Accept spec while an agent was still changing the spec or the prototype&rsquo;s code.</p>
+<p data-anchor="context-names">An acceptance names versions: the spec text the page showed and the commit each prototype runs from; work not yet committed has no commit to name.</p>
+</section>
+
+<section data-anchor="decision">
+<h2>Decision</h2>
+<p data-anchor="decision-git">Accept spec is offered only while local Git reports no uncommitted change in the lane&rsquo;s checkout, and in the checkout its prototype runs from, and the page shows the newest version; the review service reads this itself, and no agent declares that it is changing or done.</p>
+</section>
+
+<section data-anchor="why">
+<h2>Why</h2>
+<p data-anchor="why-true">What Git shows cannot be forgotten by an agent, and an agent that dies leaves no stale state behind.</p>
+<p data-anchor="why-commit">It makes every acceptance name commits that hold what the reviewer saw.</p>
+<p data-anchor="why-no-state">Spec Chat keeps no state for a caller&rsquo;s workflow: a caller that works live and then fixes a version for acceptance gets that from its own commits.</p>
+</section>
+
+<section data-anchor="alternatives">
+<h2>Alternatives rejected</h2>
+<div class="table-scroll" data-anchor="alternatives-table-scroll">
+<table data-anchor="alternatives-table">
+<thead><tr><th>Option</th><th>Rejected because</th></tr></thead>
+<tbody>
+<tr data-anchor="alt-declare"><td>The agent declares changing, then ready</td><td>An agent that forgets or dies leaves the wrong state showing, and it is a new stored state</td></tr>
+<tr data-anchor="alt-busy"><td>Ask the wake provider whether the owner&rsquo;s pane is busy</td><td>A busy pane may be doing something else, a box may have no provider, and every page view would cost a provider call</td></tr>
+<tr data-anchor="alt-caller"><td>Leave it to the caller to refuse an early acceptance</td><td>The reviewer presses Accept spec and is refused afterwards, by a tool the page does not show</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section data-anchor="consequences">
+<h2>Consequences</h2>
+<p data-anchor="cons-commit-first">An agent commits its edits before a reviewer can accept them.</p>
+<p data-anchor="cons-root">A lane whose prototype runs from another checkout than its spec&rsquo;s names that checkout.</p>
+<p data-anchor="cons-gap">Between an agent starting and its first written edit nothing shows; an unresolved thread covers the case where a comment started it, and a change after acceptance is a change since the accepted version.</p>
+</section>
+
+</article>
+</body>
+</html>
