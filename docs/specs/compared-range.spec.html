@@ -103,7 +103,7 @@ A lookup that times out shows <q>Commit lookup timed out.</q> the same way.</p>
 
 <section data-anchor="last-reviewed">
 <h2>Last reviewed version</h2>
-<p data-anchor="reviewed-define">A spec's last reviewed version is a commit, set by each human spec review: every hand-off the human sends from the page, a sent message's or spec acceptance's.</p>
+<p data-anchor="reviewed-define">A spec's last reviewed version is a commit, set by each <a href="./prompt-first-shaping.spec.html#vocab-review">human spec review</a>.</p>
 <p data-anchor="reviewed-keep">Processing a human spec review runs <code>review-host reviewed</code> for the spec: it sets the resource&rsquo;s registry row <code>base</code> to the newest commit whose spec is the version the hand-off&rsquo;s page showed, committing the spec first when only the working file is that version, so a commit made after it stays a change since the last reviewed version.
 A hand-off whose version neither the working file nor a commit on the branch holds leaves the row <code>base</code> as it was, and <code>reviewed</code> says so.</p>
 <p data-anchor="reviewed-accepted">A spec acceptance and a sent message move the row alike: <code>reviewed</code> records no acceptance, since the spool's Accept spec hand-off is Spec Chat's only view of it (<a href="./review-state.spec.html#live-accept">review state</a>).</p>
