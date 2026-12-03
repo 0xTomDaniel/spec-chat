@@ -49,8 +49,8 @@ Every event carries the quote/context triple regardless of tier → orphan recov
 **Flows:**
 1. *Author*: in the CLI — "write a visual spec for X". Skill scaffolds dotdir if missing, writes `spec.html`, opens browser.
 2. *Connect*: open `spec.html` (`file://`) → page renders view-only → "Connect review folder" button → FSA directory picker selects an ancestor of the spec → Chromium's separate **Allow this site to edit files?** browser window grants write access → existing threads render, annotation enabled. The runtime names the browser-confirmation step and visibly waits because some shells place that window behind or beside the spec instead of layering it over the page. The handle is persisted to IndexedDB as a convenience. When write permission expires, **Resume review** regrants the persisted handle directly; **Choose different folder** is an explicit picker fallback for moved/wrong scopes and Chromium shells that fail to surface the direct permission prompt.
-3. *Annotate*: press `C` → hovering highlights anchored sections (anchor chip lights up) → click drops a pin + composer. Comments write to `review/human/` immediately (crash-safe) but sit as **drafts**.
-4. *Hand off*: button writes the hand-off event → the open yielded turn, review host wake of the registry owner pane, or later manual message activates the owner → statuses flip draft → acknowledged → replied; agent edits `spec.html`, page detects change (mtime poll via handle), re-renders with "updated by agent" badges on touched sections.
+3. *Annotate*: press `C` → hovering highlights anchored sections (anchor chip lights up) → click drops a pin + composer. Comments write to `review/human/` immediately (crash-safe) and are sent as written, each with its own hand-off (docs/adr/sent-as-written.spec.html).
+4. *Hand off*: each sent comment writes its hand-off event → the open yielded turn, review host wake of the registry owner pane, or later manual message activates the owner → statuses flip pending → acknowledged or done → resolved by the human; agent edits `spec.html`, page detects change (mtime poll via handle), re-renders with "updated by agent" badges on touched sections.
 5. *Converge*: reply directly to an agent response, edit any still-unanswered human message through an append-only `supersedes` event, or Resolve. Selecting a thread highlights its associated page element; resolved threads collapse but remain browsable — the spec doubles as its own decision record.
 6. *Async*: no agent running? Annotate anyway (spool is durable); next `/review-spec` in the CLI drains pending batches immediately, then watches.
 
@@ -58,7 +58,7 @@ Every event carries the quote/context triple regardless of tier → orphan recov
 
 The HTTP transport supports mobile review without a separate application.
 Below 640px the floating toolbar stays inside the visual viewport with Comment
-and the draft-counted Hand off action side by side, while connection status uses
+and the hand-off bar, its note, Next TBD, and Accept spec, side by side, while connection status uses
 its own truncated row.
 
 Comment mode is target-first on mobile: entering it closes the review sheet so
@@ -141,7 +141,7 @@ review-wait docs/ --cursor-name .cursor-agent --timeout auto --max-events 20   #
 
 - `--timeout auto` = host-CLI tool ceiling minus margin (~240s default). Exits instantly on events, so long timeouts cost nothing in latency; empty wakeups are cheap short turns. Long-but-bounded, never unbounded.
 - **Rehydrate from files** (current spec + unresolved-event index + last summary) — chat history is never the review database; survives context compaction over long sessions.
-- **Default cadence: explicit hand-off batches** (human annotates freely, hands off a batch). Live per-annotation mode is opt-in — mid-thought agent edits create churn.
+- **Cadence: each comment is sent as written**, with its own hand-off; the agent takes what is sent when it is free (docs/adr/sent-as-written.spec.html).
 - **Default scope: the whole spec collection.** The watcher selects one ready spec at a time and uses that spec's independent cursor/context/session files; a file-scoped watcher is an opt-in override.
 - In-session CLI inference throughout (subscription auth). Identical mechanism on Claude Code / Codex / pi.
 - A long raw watcher is invalid because detection does not own host wake.

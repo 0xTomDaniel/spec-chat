@@ -47,7 +47,7 @@ Open a spec in the browser, either way:
 
   It binds `127.0.0.1` on a free port (`0`) and prints the URL. Stop it when review ends.
 
-Press `C`, comment, and hand off. Then ask your agent to review the spec (the `spec-chat-review` skill). Its loop is plain files (here `c1` and `p1` are the comment and anchor ids from the hand-off):
+Press `C`, write a comment, and send it. Then ask your agent to review the spec (the `spec-chat-review` skill). Its loop is plain files (here `c1` and `p1` are the comment and anchor ids from the hand-off):
 
 ```sh
 R=.agents/skills/spec-chat-review/scripts
