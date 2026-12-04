@@ -20,34 +20,27 @@ DESIGN.md            consensus design document
 
 ## Commands
 
-### Run all tests (serial, CI-identical)
+### Run all tests (serial, CI-identical): the gate
 
 ```sh
-export SPEC_CHAT_TEST_TMP="$(cd "$(mktemp -d /tmp/spec-chat-tests.XXXXXX)" && pwd -P)"
-export TMPDIR="$SPEC_CHAT_TEST_TMP"
-cleanup() {
-  sh tests/leftover-processes
-  python3 -c 'import os, shutil; d = os.environ["SPEC_CHAT_TEST_TMP"]; os.path.dirname(d) == os.path.realpath("/tmp") and shutil.rmtree(d)'
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-fail=0
-for f in tests/*.py tests/*.sh tests/*.mjs; do
-  case "$f" in
-    *.py)  run="python3 $f" ;;
-    *.sh)  run="sh $f" ;;
-    *.mjs) run="node $f" ;;
-  esac
-  if $run; then echo "ok $f"; else echo "FAIL $f"; fail=1; fi
-  sh tests/leftover-processes || { echo "FAIL $f left processes running"; fail=1; }
-done
-exit $fail
+just check                  # every test file
+just test tests/<name>.py   # the files named (any of .py, .sh, .mjs), same run
 ```
 
-Tests run serially, one process at a time. No parallel runner; order is
-lexicographic within each glob. CI uses exactly this loop
-(`.github/workflows/test.yml`). Every temp file of the run lives in one run
-directory, so a server a test starts names it on its command line;
+Both run `scripts/run-tests`, the one definition of the run; CI's test job
+runs `just check` (`.github/workflows/test.yml`). Without `just`,
+`scripts/run-tests [FILE...]` from the repo root is the same run.
+
+Tests run serially, one process at a time, `tests/*.py`, `tests/*.sh`,
+`tests/*.mjs` in that order, lexicographic within each glob. No parallel
+runner. Exit is non-zero when any file fails or leaves a process running.
+
+There is no fast tier (`just fast`): nothing in this python3/node/sh stack
+picks the tests a change can affect from recorded coverage, so `just check`
+is the gate on every head: the kit's integrate, finding no `fast` recipe, runs
+it in full each time.
+
+Every temp file of the run lives in one run directory, so a server a test starts names it on its command line;
 `tests/leftover-processes` fails the test file that leaves one running, stops
 it, and runs again on exit or interrupt. A test stops what it starts, also
 when it fails. On exit `python3` removes the run directory, only one directly
@@ -79,6 +72,20 @@ failure.
 ## QA capture
 
 `qa.toml` at the repo root declares the QA capture target: the review server on the `tests/fixtures/qa/` fixture, a second review server on that fixture, and that fixture's test host (`host.py`), which serves either server's pages at another address in a frame with no origin, or unframed at its own origin, and on `/named/` names its frame and clears the name once the page has loaded. The rule-pending collection's report spec gains a sentence whose rule check the fixture's general LLM holds unanswered until the service stops, then records nothing, so its rule check stays pending while the page is open; rule-answer's gains another, whose rule check it answers a few seconds after its first ask (`spools.py` HELD, `serve.py`). The rule-main-only collection, its own project, registers the report spec alone, its origin/main the base commit, which holds the onboarding rule's home, so only its project's main holds that home, while qa-fixture's lane serves it, as qa-1 and the other collections registering the four specs do (`reset.sh`). The comment-layer collections hold host pages that load the layer (`panes.py`). The mockup collections register `report-page.spec.html`, whose mockup set lists the fixture repo's data (`fixtures/weekly-totals.json`) in the pinned design set's tokens (`reset.sh`, `spools.py`); the walkthrough collections add drawn screens whose style draws each step from `data-at`, Team panel walking three steps and Export flow six, some with questions on the mockup (`spools.py` WALKTHROUGHS, `walkthrough.mockup.template.html`), and the one-screen collection's set holds Report page alone (`spools.py` ONE_SCREEN). The threads collections seed the conversations `threads.spec.html`'s criteria start from (`spools.py` THREADS); the stage lanes and host pages, the stage the box names for each lane, which `serve.py` tells a service with no evidence provider and the evidence service declares (`spools.py` STAGES, `panes.py` STAGE); the video ones and `layer-video`'s host page show a short video of the report page (`report-video.spec.html`, `panes.py` VIDEO), the first round's recording (`videos/`). The test shell (`shell.py`) holds the review server's pages beside its comment UI page, or its own native page, a factory floor drawn on a canvas that speaks the shell messages with no Spec Chat script and makes a picture of a boxed spot; the review server's registry names its origin as a shell, and a second test shell at another origin is named nowhere; the shell collections seed what `shell.spec.html`'s criteria start from (`spools.py` SHELL, `panes.py`). The fixture's running prototype (`prototype.py`), a qa.toml service on loopback, serves the weekly report route only at its root, with helmet's default policy and frame options, its page loading its script and style by absolute paths and opening the team its address names, and its team table at another route; the prototype collections' rows name it, as the lane command's `--prototype` does, so a review server of their own, private on loopback, serves it at each one's prototype origin, `<slug>-prototype.localhost` at its port, and their mockup set adds a prototype mockup of it committed in two rounds, each round's videos in its spool (`spools.py` PROTOTYPES, `videos/`); prototype-own-chrome's row names that review server itself, the lane's own review service as its prototype, and its set adds a prototype mockup of its Report spec page (`spools.py` OWN_CHROME). The directions collections show a first round's two directions: in the prototype ones that mockup names the team table's route as its other direction, with no round video, and in the drawn one Team panel draws the table's own frames beside its own (`spools.py` PROTOTYPE_DIRECTIONS, DRAWN_DIRECTIONS); the kept one shows the round after a Pick of the table handed off and answered, that mockup the table's route alone (`spools.py` KEPT_DIRECTIONS).
+
+## QC contract
+
+`qc.toml` at the repo root is the app-driver contract the octo-feather kit's QC and verify steps read, in the kit's
+format 2: the review server as its entry, the review service on the QA fixture with its ready path, the fixture and
+its reset, and the values drives use. Its fixture reset and review service run the same scripts as `qa.toml`'s
+(`tests/fixtures/qa/reset.sh`, `tests/fixtures/qa/review.sh`), so the two never hold two copies of a command; the
+caller's `QA_ROOT` (the state root) and `PORT` reach them, as its comments say. Validate it after every change:
+
+```sh
+octo-feather-contract .
+```
+
+It prints `ok (format 2)` and exits 0.
 
 ## Browser tests
 

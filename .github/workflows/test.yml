@@ -15,6 +15,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      # just from Ubuntu 24.04's own archive at the version it ships, pinned; no third-party action.
+      - name: just
+        run: sudo apt-get update && sudo apt-get install -y just=1.21.0-1
       - name: Browser for runtime-pin-marker
         run: |
           npm install --no-save --prefix /tmp/pw playwright-core
@@ -24,25 +27,5 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           unset XDG_STATE_HOME XDG_CONFIG_HOME
           mkdir -p "$HOME"
-          # Every test temp file lives in one run directory; a process still naming it after a file fails that file.
-          export SPEC_CHAT_TEST_TMP="$(cd "$(mktemp -d /tmp/spec-chat-tests.XXXXXX)" && pwd -P)"
-          export TMPDIR="$SPEC_CHAT_TEST_TMP"
-          cleanup() {
-            sh tests/leftover-processes
-            python3 -c 'import os, shutil; d = os.environ["SPEC_CHAT_TEST_TMP"]; os.path.dirname(d) == os.path.realpath("/tmp") and shutil.rmtree(d)'
-          }
-          trap cleanup EXIT
-          trap 'exit 130' INT TERM
-          fail=0
-          for f in tests/*.py tests/*.sh tests/*.mjs; do
-            case "$f" in
-              *.py) run="python3 $f" ;;
-              *.sh) run="sh $f" ;;
-              *.mjs) run="node $f" ;;
-            esac
-            echo "::group::$f"
-            if $run; then echo "ok $f"; else echo "::error::$f failed"; fail=1; fi
-            sh tests/leftover-processes || { echo "::error::$f left processes running"; fail=1; }
-            echo "::endgroup::"
-          done
-          exit $fail
+          # The serial suite (scripts/run-tests): one ::group:: per file under GITHUB_ACTIONS.
+          just check
