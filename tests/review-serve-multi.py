@@ -823,11 +823,38 @@ class MultiReviewServeTest(unittest.TestCase):
         self.assertEqual(text["ann611"], ["Ready to accept", "1 resolved · Changed"])
         self.assertNotEqual(fresh, etag)
 
+    def test_index_counts_follow_two_writes_inside_one_timestamp_tick(self):
+        """review-index #acceptance-index-threads-refresh, #index-entry-cost: a status written inside the timestamp tick
+        of the comment before it leaves human/ at the time the last load read, and the index still counts it."""
+        import os
+        import re
+
+        one = self.make_resource("ann614") | {"project": "sc"}
+        self.spool_event(one, "human", 100, id="o", event="comment", anchorId="x", text="o", browser="b", author="Kiwi")
+        self.start([one])
+
+        def meta():
+            body = urllib.request.urlopen(self.url + "/", timeout=2).read().decode()
+            return re.findall(r'<span class="meta">([^<]*)</span>', body)
+
+        self.assertEqual(meta(), ["1 open · Changed"])
+        human = Path(one["root"], one["spec"] + ".review", "human")
+        tick = os.stat(human)
+        self.spool_event(one, "human", 200, id="so", event="status", respondsTo="o", threadId="o", status="resolved")
+        os.utime(human, ns=(tick.st_atime_ns, tick.st_mtime_ns))  # the second write inside the first one's tick
+        self.assertEqual(meta(), ["1 resolved · Changed"])
+
     def test_thread_counts_refold_only_when_a_spool_directory_changes(self):
-        """review-index #index-entry-cost: the spool reading kept per spool, keyed by human/ and agent/ mtimes."""
+        """review-index #index-entry-cost: the spool reading kept per spool, keyed by human/ and agent/ mtimes, once
+        those times are old enough that no later write can share them."""
         import importlib.util
         import os
+        import time
         from unittest import mock
+
+        def written_long_ago(folder):
+            past = time.time_ns() - 5_000_000_000
+            os.utime(folder, ns=(past, past))
 
         spec = importlib.util.spec_from_file_location("review_serve_threads", SERVER)
         module = importlib.util.module_from_spec(spec)
@@ -839,10 +866,12 @@ class MultiReviewServeTest(unittest.TestCase):
         with mock.patch.object(module.spool, "fold_threads", lambda events: folds.append(1) or fold(events)):
             self.assertEqual(module._spool_reading(mount, path)["counts"], (0, 0))
             self.seed_every_status(mount)
+            agent = Path(path + ".review", "agent")
+            written_long_ago(agent)
+            written_long_ago(agent.parent / "human")
             self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
             self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
             self.assertEqual(len(folds), 2)
-            agent = Path(path + ".review", "agent")
             info = os.stat(agent)
             os.utime(agent, ns=(info.st_atime_ns, info.st_mtime_ns + 1))
             self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
@@ -924,6 +953,8 @@ class MultiReviewServeTest(unittest.TestCase):
         mount = self.make_resource("ann181")
         mount["base"] = git(mount["root"], "rev-parse", "HEAD")
         path = str(Path(mount["root"]) / mount["spec"])
+        past = os.stat(path).st_mtime_ns - 5_000_000_000  # written long enough ago that no later write shares its time
+        os.utime(path, ns=(past, past))
         calls = []
         status, page = module._review_status, module._spec_page
         with mock.patch.object(module, "_review_status", lambda m: calls.append("git") or status(m)), \
