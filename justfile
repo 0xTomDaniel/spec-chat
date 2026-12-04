@@ -5,7 +5,7 @@ set positional-arguments
 default:
     @just --list
 
-# Every test file, serially, with the leftover-process check after each (CI's test job runs this).
+# The whole suite (scripts/run-tests); CI's test job runs this.
 check:
     sh scripts/run-tests
 

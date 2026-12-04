@@ -27,23 +27,19 @@ just check                  # every test file
 just test tests/<name>.py   # the files named (any of .py, .sh, .mjs), same run
 ```
 
-Both run `scripts/run-tests`, the one definition of the run; CI's test job
-runs `just check` (`.github/workflows/test.yml`). Without `just`,
+Both run `scripts/run-tests`, the one definition of the run: which files, in
+what order, serially, and what fails it (its header). CI's test job runs
+`just check` (`.github/workflows/test.yml`). Without `just`,
 `scripts/run-tests [FILE...]` from the repo root is the same run.
-
-Tests run serially, one process at a time, `tests/*.py`, `tests/*.sh`,
-`tests/*.mjs` in that order, lexicographic within each glob. No parallel
-runner. Exit is non-zero when any file fails or leaves a process running.
 
 There is no fast tier (`just fast`): nothing in this python3/node/sh stack
 picks the tests a change can affect from recorded coverage, so `just check`
 is the gate on every head: the kit's integrate, finding no `fast` recipe, runs
 it in full each time.
 
-Every temp file of the run lives in one run directory, so a server a test starts names it on its command line;
-`tests/leftover-processes` fails the test file that leaves one running, stops
-it, and runs again on exit or interrupt. A test stops what it starts, also
-when it fails. On exit `python3` removes the run directory, only one directly
+A test stops what it starts, also when it fails: a server it starts names the
+run directory (its TMPDIR) on its command line, and `tests/leftover-processes`
+fails the file that leaves one running. On exit `python3` removes the run directory, only one directly
 in `/tmp`; `rm -rf` on a variable path stops agents on a permission prompt.
 
 ### Run a single test

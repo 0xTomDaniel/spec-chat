@@ -1242,12 +1242,14 @@ class CiTest(unittest.TestCase):
         """review-service #acceptance-ci-alone: every push and pull request runs every test, this fresh-install test
         among them, under a fresh HOME with no XDG state or config, so no other box tool and no provider file; each
         provider has its file present / absent contract test."""
+        # Wiring only: CI's job runs `just check`, and just resolves that recipe to scripts/run-tests with no file
+        # named (the whole suite). What that run does is test_run_tests_runs_each_file_and_fails_on_failure_or_leak.
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
-        run_tests = (ROOT / "scripts/run-tests").read_text(encoding="utf-8")
         self.assertIn("on: [push, pull_request]", workflow)
         self.assertIn("just check", workflow)
-        self.assertIn("check:\n    sh scripts/run-tests\n", (ROOT / "justfile").read_text(encoding="utf-8"))
-        self.assertIn("set -- tests/*.py tests/*.sh tests/*.mjs", run_tests)
+        dry = subprocess.run(["just", "--dry-run", "check"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertEqual(dry.stderr.strip().splitlines(), ["sh scripts/run-tests"])
         self.assertIn('export HOME="$RUNNER_TEMP/home"', workflow)
         self.assertIn("unset XDG_STATE_HOME XDG_CONFIG_HOME", workflow)
         for test, name in (("review-serve-evidence.py", "def test_provider_plugs_and_unplugs_live("),
@@ -1258,9 +1260,6 @@ class CiTest(unittest.TestCase):
     def test_a_test_file_that_leaves_a_process_running_fails_the_run(self):
         """review-service #acceptance-ci-alone: the suite runs in one temp directory, and a test file that leaves a
         process naming it running fails, and the process is stopped."""
-        run_tests = (ROOT / "scripts/run-tests").read_text(encoding="utf-8")
-        self.assertIn('export TMPDIR="$SPEC_CHAT_TEST_TMP"', run_tests)
-        self.assertIn("sh tests/leftover-processes || ", run_tests)
         check = ROOT / "tests/leftover-processes"
         with tempfile.TemporaryDirectory(prefix="spec-chat-leftover-") as temp:
             env = {**os.environ, "SPEC_CHAT_TEST_TMP": str(Path(temp).resolve())}
@@ -1276,6 +1275,61 @@ class CiTest(unittest.TestCase):
             self.assertIn(str(server.pid), left.stderr)
             self.assertIsNotNone(server.wait(timeout=5), "the check stops what it finds")
             self.assertEqual(subprocess.run(["sh", str(check)], env=env).returncode, 0)
+
+    def test_run_tests_runs_each_file_and_fails_on_failure_or_leak(self):
+        """scripts/run-tests, the gate's run (`just check`, `just test`): each file named runs once, serially, in the
+        order named, by its kind (.mjs node, .sh sh, .py python3), in one run directory under /tmp that is its TMPDIR;
+        a failing file or one leaving a process naming that directory fails the run, the process is stopped, the run
+        goes on, and the directory is removed on exit."""
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        with tempfile.TemporaryDirectory(prefix="spec-chat-run-tests-") as temp:
+            temp = Path(temp)
+            log, pidfile = temp / "ran.log", temp / "leak.pid"
+            files = {
+                "pass.mjs": f'import {{ appendFileSync }} from "node:fs";\n'
+                            f'appendFileSync({json.dumps(str(log))}, `pass.mjs ${{process.env.TMPDIR}}\\n`);\n',
+                "fail.sh": f'set -eu\necho "fail.sh $TMPDIR" >> {shlex.quote(str(log))}\nexit 3\n',
+                "leak.py": "import os, subprocess, sys, time\n"
+                           f"open({str(log)!r}, 'a').write('leak.py ' + os.environ['TMPDIR'] + '\\n')\n"
+                           "server = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)',"
+                           " os.environ['TMPDIR']], start_new_session=True)\n"
+                           f"open({str(pidfile)!r}, 'w').write(str(server.pid))\n",
+            }
+            for name, text in files.items():
+                (temp / name).write_text(text, encoding="utf-8")
+            named = [str(temp / name) for name in files]
+
+            run = subprocess.run(["sh", "scripts/run-tests", *named], cwd=ROOT, env=env,
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+            self.assertEqual([l for l in run.stdout.splitlines() if l.startswith(("ok ", "FAIL "))],
+                             [f"ok {named[0]}", f"FAIL {named[1]}", f"ok {named[2]}",
+                              f"FAIL {named[2]} left processes running"])
+            ran = [line.split(" ", 1) for line in log.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([name for name, _ in ran], ["pass.mjs", "fail.sh", "leak.py"])
+            run_dirs = {d for _, d in ran}
+            self.assertEqual(len(run_dirs), 1, ran)
+            run_dir = run_dirs.pop()
+            self.assertEqual(os.path.dirname(run_dir), os.path.realpath("/tmp"))
+            self.assertTrue(os.path.basename(run_dir).startswith("spec-chat-tests."), run_dir)
+            self.assertFalse(os.path.exists(run_dir), "the run directory is removed on exit")
+            pid = int(pidfile.read_text(encoding="utf-8"))
+            deadline = time.monotonic() + 5
+            while True:  # gone, or a zombie its new parent has yet to reap
+                try:
+                    state = Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1][:1]
+                except (FileNotFoundError, ProcessLookupError):
+                    break
+                if state == "Z":
+                    break
+                self.assertLess(time.monotonic(), deadline, f"leaked process {pid} still running")
+                time.sleep(0.1)
+
+            # The passing file alone: exit 0.
+            alone = subprocess.run(["sh", "scripts/run-tests", named[0]], cwd=ROOT, env=env,
+                                   capture_output=True, text=True, timeout=60)
+            self.assertEqual(alone.returncode, 0, alone.stdout + alone.stderr)
+            self.assertEqual(alone.stdout.splitlines(), [f"ok {named[0]}"])
 
 
 if __name__ == "__main__":
