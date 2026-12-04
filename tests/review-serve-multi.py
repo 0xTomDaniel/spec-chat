@@ -775,6 +775,21 @@ class MultiReviewServeTest(unittest.TestCase):
         self.spool_event(resource, "agent", 121, id="rr", event="reply", respondsTo="r", status="acknowledged", text="ok")
         self.spool_event(resource, "human", 130, id="s", event="status", respondsTo="r", threadId="r", status="resolved")
 
+    def index_rows(self):
+        """GET / as a reviewer reads it: (each row's text, title first, by title; seconds the load took)."""
+        import html as html_lib
+        import re
+
+        started = time.monotonic()
+        with urllib.request.urlopen(self.url + "/", timeout=2) as response:
+            body = response.read().decode()
+        elapsed = time.monotonic() - started
+        rows = {}
+        for item in re.findall(r'<li class="spec"[^>]*>(.*?)</li>', body, re.S):
+            parts = [p.strip() for p in html_lib.unescape(re.sub(r"<[^>]+>", "\n", item)).splitlines() if p.strip()]
+            rows[parts[0]] = parts[1:]
+        return rows, elapsed
+
     def test_index_rows_show_open_then_resolved_count_pills(self):
         """review-index #acceptance-index-threads, #acceptance-index-threads-none,
         #acceptance-index-threads-refresh, #index-threads, #index-threads-refresh."""
@@ -824,65 +839,55 @@ class MultiReviewServeTest(unittest.TestCase):
         self.assertNotEqual(fresh, etag)
 
     def test_index_counts_follow_two_writes_inside_one_timestamp_tick(self):
-        """review-index #acceptance-index-threads-refresh, #index-entry-cost: a status written inside the timestamp tick
-        of the comment before it leaves human/ at the time the last load read, and the index still counts it."""
+        """review-index #acceptance-index-threads-refresh, #index-entry-cost: a comment, a load, then a status written
+        inside the same timestamp tick, so human/ keeps the time the load read; the next load still counts the status.
+        The tick is now, set right before each load, so the case holds however long the service took to start."""
         import os
-        import re
 
         one = self.make_resource("ann614") | {"project": "sc"}
         self.spool_event(one, "human", 100, id="o", event="comment", anchorId="x", text="o", browser="b", author="Kiwi")
         self.start([one])
-
-        def meta():
-            body = urllib.request.urlopen(self.url + "/", timeout=2).read().decode()
-            return re.findall(r'<span class="meta">([^<]*)</span>', body)
-
-        self.assertEqual(meta(), ["1 open · Changed"])
         human = Path(one["root"], one["spec"] + ".review", "human")
-        tick = os.stat(human)
+        tick = time.time_ns()
+        os.utime(human, ns=(tick, tick))
+        self.assertEqual(self.index_rows()[0]["ann614"], ["Draft not sent", "1 open · Changed"])
         self.spool_event(one, "human", 200, id="so", event="status", respondsTo="o", threadId="o", status="resolved")
-        os.utime(human, ns=(tick.st_atime_ns, tick.st_mtime_ns))  # the second write inside the first one's tick
-        self.assertEqual(meta(), ["1 resolved · Changed"])
+        os.utime(human, ns=(tick, tick))  # the second write inside the first one's tick
+        self.assertEqual(self.index_rows()[0]["ann614"], ["Ready to accept", "1 resolved · Changed"])
 
-    def test_thread_counts_refold_only_when_a_spool_directory_changes(self):
-        """review-index #index-entry-cost: the spool reading kept per spool, keyed by human/ and agent/ mtimes, once
-        those times are old enough that no later write can share them."""
-        import importlib.util
+    def test_index_counts_follow_each_spool_write_and_a_warm_load_answers_in_budget(self):
+        """review-index #index-threads-refresh, #index-entry-cost: counts current at each load, written long ago or just
+        now, and a warm load under 200 ms either way; a spec with no spool folders shows no count."""
         import os
-        import time
-        from unittest import mock
 
-        def written_long_ago(folder):
+        def written_long_ago(resource):
             past = time.time_ns() - 5_000_000_000
-            os.utime(folder, ns=(past, past))
+            for actor in ("human", "agent"):
+                os.utime(Path(resource["root"], resource["spec"] + ".review", actor), ns=(past, past))
 
-        spec = importlib.util.spec_from_file_location("review_serve_threads", SERVER)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        mount = self.make_resource("ann612")
-        path = str(Path(mount["root"]) / mount["spec"])
-        folds = []
-        fold = module.spool.fold_threads
-        with mock.patch.object(module.spool, "fold_threads", lambda events: folds.append(1) or fold(events)):
-            self.assertEqual(module._spool_reading(mount, path)["counts"], (0, 0))
-            self.seed_every_status(mount)
-            agent = Path(path + ".review", "agent")
-            written_long_ago(agent)
-            written_long_ago(agent.parent / "human")
-            self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
-            self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
-            self.assertEqual(len(folds), 2)
-            info = os.stat(agent)
-            os.utime(agent, ns=(info.st_atime_ns, info.st_mtime_ns + 1))
-            self.assertEqual(module._spool_reading(mount, path)["counts"], (3, 1))
-            self.assertEqual(len(folds), 3)
-        # No spool at all: nothing to read, no threads.
-        bare = self.make_resource("ann613")
-        bare_path = str(Path(bare["root"]) / bare["spec"])
+        busy = self.make_resource("ann612") | {"project": "sc"}
+        self.seed_every_status(busy)
+        written_long_ago(busy)
+        bare = self.make_resource("ann613") | {"project": "sc"}
         for actor in ("human", "agent"):
-            os.rmdir(bare_path + ".review/" + actor)
-        self.assertEqual(module._spool_reading(bare, bare_path), {"counts": (0, 0), "waiting": frozenset(), "accepted": None,
-                                                               "accepted_mockups": ()})
+            os.rmdir(Path(bare["root"], bare["spec"] + ".review", actor))
+        self.start([busy, bare])
+        cold, _ = self.index_rows()
+        self.assertEqual(cold["ann612"], ["Reply waiting", "3 open · 1 resolved · Changed"])
+        self.assertEqual(cold["ann613"], ["Ready to accept", "Changed"])
+        warm, elapsed = self.index_rows()
+        self.assertEqual(warm, cold)
+        self.assertLess(elapsed, 0.2, "a warm load with no spool written")
+        self.spool_event(busy, "human", 140, id="n", event="comment", anchorId="x", text="n", browser="b1", author="Mango")
+        fresh, elapsed = self.index_rows()
+        self.assertEqual(fresh["ann612"], ["Reply waiting", "4 open · 1 resolved · Changed"])
+        self.assertLess(elapsed, 0.2, "a warm load right after a spool write")
+        self.spool_event(busy, "agent", 150, id="rn", event="reply", respondsTo="n", status="acknowledged", text="ok")
+        written_long_ago(busy)
+        self.assertEqual(self.index_rows()[0]["ann612"], ["Reply waiting", "4 open · 1 resolved · Changed"])
+        self.spool_event(busy, "human", 160, id="sn", event="status", respondsTo="n", threadId="n", status="resolved")
+        written_long_ago(busy)
+        self.assertEqual(self.index_rows()[0]["ann612"], ["Reply waiting", "3 open · 2 resolved · Changed"])
 
     def test_index_settles_specs_served_without_a_row_in_a_closed_disclosure(self):
         """review-index #acceptance-index-sections: row-less specs go in one closed Settled (n)."""
@@ -941,39 +946,33 @@ class MultiReviewServeTest(unittest.TestCase):
         git(mount["root"], "commit", "-q", "-m", "drop spec")
         self.assertTrue(module._review_status(mount))
 
-    def test_index_row_rereads_only_on_new_file_identity_or_base(self):
-        """review-index #index-entry-cost."""
-        import importlib.util
+    def test_index_row_follows_its_spec_file_and_base(self):
+        """review-index #index-entry-cost: a row's title, open decisions and status follow each edit of its spec, also
+        one rewriting it at the same size inside the timestamp tick of the load before, and its row base; a warm load
+        answers under 200 ms."""
         import os
-        from unittest import mock
 
-        spec = importlib.util.spec_from_file_location("review_serve_cache", SERVER)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        mount = self.make_resource("ann181")
-        mount["base"] = git(mount["root"], "rev-parse", "HEAD")
-        path = str(Path(mount["root"]) / mount["spec"])
-        past = os.stat(path).st_mtime_ns - 5_000_000_000  # written long enough ago that no later write shares its time
+        row = self.make_resource("ann181") | {"project": "sc"}
+        row["base"] = git(row["root"], "rev-parse", "HEAD")
+        path = Path(row["root"], row["spec"])
+        self.start([row])
+        tick = time.time_ns()
+        os.utime(path, ns=(tick, tick))
+        self.assertEqual(self.index_rows()[0], {"ann181": ["Ready to accept", "Changed"]})
+        path.write_text(path.read_text().replace("ann181", "ann999"))  # the same size, inside the same tick
+        os.utime(path, ns=(tick, tick))
+        self.assertEqual(self.index_rows()[0], {"ann999": ["Ready to accept", "Changed"]})
+        path.write_text('<title>Renamed</title><p data-spec-tbd>x</p><p data-spec-tbd="later">y</p>\n')
+        self.assertEqual(self.index_rows()[0], {"Renamed": ["Decision open", "Changed"]})
+        past = time.time_ns() - 5_000_000_000
         os.utime(path, ns=(past, past))
-        calls = []
-        status, page = module._review_status, module._spec_page
-        with mock.patch.object(module, "_review_status", lambda m: calls.append("git") or status(m)), \
-                mock.patch.object(module, "_spec_page", lambda p: calls.append("title") or page(p)):
-            row = module._index_row(mount, path, True)
-            self.assertEqual(row[:3], (True, "ann181", 0))
-            self.assertEqual(module._index_row(mount, path, True), row)
-            self.assertEqual(calls, ["git", "title"])
-            # The title and the open decisions are reread together (#index-entry-cost).
-            Path(path).write_text('<title>Renamed</title><p data-spec-tbd>x</p><p data-spec-tbd="later">y</p>\n')
-            self.assertEqual(module._index_row(mount, path, True)[:3], (True, "Renamed", 1))
-            self.assertEqual(len(calls), 4)
-            head = git(mount["root"], "commit", "-qam", "reviewed") or git(mount["root"], "rev-parse", "HEAD")
-            self.assertEqual(module._index_row(mount | {"base": head}, path, True)[:2], (False, "Renamed"))
-            self.assertEqual(len(calls), 6)
-            info = os.stat(path)
-            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 1))
-            module._index_row(mount | {"base": head}, path, True)
-            self.assertEqual(len(calls), 8)
+        self.index_rows()
+        rows, elapsed = self.index_rows()
+        self.assertEqual(rows, {"Renamed": ["Decision open", "Changed"]})
+        self.assertLess(elapsed, 0.2, "a warm load")
+        git(row["root"], "commit", "-qam", "reviewed")
+        self.write_registry([row | {"base": git(row["root"], "rev-parse", "HEAD")}])
+        self.assertEqual(self.index_rows()[0], {"Renamed": ["Decision open"]})
 
     def test_index_row_with_ref_base_matches_uncached_after_the_ref_moves(self):
         """review-index #index-entry-cost: a legacy ref row base is compared uncached."""
