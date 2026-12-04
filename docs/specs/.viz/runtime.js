@@ -193,7 +193,7 @@ const ui = {
   gone: new Set(),       // thread ids whose quote the page's text no longer holds, as it answered
   sent: '',              // the marks last sent to that frame
   lastTbd: null,         // the question Next TBD last showed
-  picked: null,          // the thread a pin picked before its page's threads were read, focused once they are
+  picked: null,          // the pick that came before its page's threads were read, taken once they are
 };
 const SHELL_PAGE = { hello: (origin, data) => shellHello(origin, data), message: data => shellMessage(data) };
 
@@ -7682,10 +7682,11 @@ function takePick(data) {
   // A pin on a page whose threads are not read yet, as when the shell relayed another page last: its thread is focused
   // once they are (focusPicked).
   const pending = Boolean(id && !th && !state.eventsRendered);
-  if (pending) ui.picked = id;
+  if (pending) ui.picked = data;
   const spot = spotOf(data);
   if (page.items) {
     const item = liveItems().find(it => it.subject === (spot.subject || (th && th.ev.subject)));
+    if (!item && !state.eventsRendered) return void (ui.picked = data); // its scope not read yet: taken once it is (focusPicked)
     if (!item) return; // no row has its scope: it takes no comment
     layer.open = item;
     if (th) return selectThread(th, false);
@@ -7708,12 +7709,13 @@ function takePick(data) {
   Object.assign(state.composer, spotFields(spot), pickedPicture(data, spot));
 }
 
-// The thread a pin picked before its page's threads were read, focused once a read of them has: kept across that read,
+// A pick that came before its page's threads were read, taken once a read of them has: kept across that read, a pin's
 // gone when the read holds no such thread.
 function focusPicked() {
-  const th = ui.picked && state.threads.get(ui.picked);
+  const data = ui.picked;
   ui.picked = null;
-  if (th) selectThread(th, false);
+  const id = data && str(data.thread, 200);
+  if (data && (!id || state.threads.has(id))) takePick(data);
 }
 
 // threads #box-picture-what: a pick's picture of its boxed spot, for its comment to carry; none for a spot with no box.

@@ -430,6 +430,41 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.tab.close();
 }
 
+// #acceptance-shell-host-item, a pick before the comment UI page's first read lands: the comment UI page's scope reads are
+// held until the pick has reached it, and it shows the item's conversation once they land.
+{
+  let release;
+  const released = new Promise(res => { release = res; });
+  const late = async route => {
+    if (new URL(route.request().frame().url()).pathname === '/comments') await released;
+    await route.continue();
+  };
+  const scopeRead = url => url.pathname.endsWith('/api/events') && url.searchParams.has('scope');
+  await desktop.route(scopeRead, late);
+  try {
+    const shell = await openShell('shell-host-item', 'docs/pane.html', { held: false });
+    const control = () => shell.frame.evaluate(() => {
+      const overlay = document.querySelector('[data-spec-chat="comment-layer"]');
+      return Boolean(overlay && overlay.shadowRoot.querySelector('.hx-layer-control[aria-label="Comment on Agent turn 42"]'));
+    });
+    await until(control, 'the held host page shows the item control');
+    await until(() => shell.tab.evaluate(() => window.shellLog.some(m => m.data.type === 'spec-chat-publish')), 'the page published');
+    // Registered after the runtime's own listener, so it hears the pick once the comment UI page has taken it.
+    await shell.ui.evaluate(() => addEventListener('message', e => { if (e.data && e.data.type === 'spec-chat-pick') window.pickTaken = true; }));
+    await shell.frame.evaluate(() => document.querySelector('[data-spec-chat="comment-layer"]').shadowRoot.querySelector('.hx-layer-control[aria-label="Comment on Agent turn 42"]').click());
+    await until(() => shell.ui.evaluate(() => window.pickTaken === true), 'the comment UI page took the pick');
+    assert.equal(await shell.ui.evaluate(() => document.querySelectorAll('#hx-threads > .hx-entry[data-thread]').length), 0, 'no thread read before the pick');
+    release();
+    await until(() => shell.ui.evaluate(() => document.querySelectorAll('#hx-threads > .hx-entry[data-thread]').length === 2), 'the item\'s conversation once the read lands');
+    assert.deepEqual((await conversation(shell.ui)).map(e => e.texts[0]), ['Question: why a CSV and not a sheet?', 'Change: name the columns after the report.']);
+    assert.match(await shell.ui.textContent('#hx-count'), /^Agent turn 42 · 2 threads/);
+    await shell.tab.close();
+  } finally {
+    release();
+    await desktop.unroute(scopeRead, late);
+  }
+}
+
 // #acceptance-shell-host-item: a held host page's item control: the comment UI page shows the item's conversation with
 // both threads' first messages; the host page draws no comment box.
 {
