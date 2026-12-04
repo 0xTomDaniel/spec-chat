@@ -1243,8 +1243,11 @@ class CiTest(unittest.TestCase):
         among them, under a fresh HOME with no XDG state or config, so no other box tool and no provider file; each
         provider has its file present / absent contract test."""
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        run_tests = (ROOT / "scripts/run-tests").read_text(encoding="utf-8")
         self.assertIn("on: [push, pull_request]", workflow)
-        self.assertIn("for f in tests/*.py tests/*.sh tests/*.mjs; do", workflow)
+        self.assertIn("just check", workflow)
+        self.assertIn("check:\n    sh scripts/run-tests\n", (ROOT / "justfile").read_text(encoding="utf-8"))
+        self.assertIn("set -- tests/*.py tests/*.sh tests/*.mjs", run_tests)
         self.assertIn('export HOME="$RUNNER_TEMP/home"', workflow)
         self.assertIn("unset XDG_STATE_HOME XDG_CONFIG_HOME", workflow)
         for test, name in (("review-serve-evidence.py", "def test_provider_plugs_and_unplugs_live("),
@@ -1255,9 +1258,9 @@ class CiTest(unittest.TestCase):
     def test_a_test_file_that_leaves_a_process_running_fails_the_run(self):
         """review-service #acceptance-ci-alone: the suite runs in one temp directory, and a test file that leaves a
         process naming it running fails, and the process is stopped."""
-        workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
-        self.assertIn('export TMPDIR="$SPEC_CHAT_TEST_TMP"', workflow)
-        self.assertIn("sh tests/leftover-processes || ", workflow)
+        run_tests = (ROOT / "scripts/run-tests").read_text(encoding="utf-8")
+        self.assertIn('export TMPDIR="$SPEC_CHAT_TEST_TMP"', run_tests)
+        self.assertIn("sh tests/leftover-processes || ", run_tests)
         check = ROOT / "tests/leftover-processes"
         with tempfile.TemporaryDirectory(prefix="spec-chat-leftover-") as temp:
             env = {**os.environ, "SPEC_CHAT_TEST_TMP": str(Path(temp).resolve())}

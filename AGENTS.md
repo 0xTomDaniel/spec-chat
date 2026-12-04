@@ -20,34 +20,27 @@ DESIGN.md            consensus design document
 
 ## Commands
 
-### Run all tests (serial, CI-identical)
+### Run all tests (serial, CI-identical): the gate
 
 ```sh
-export SPEC_CHAT_TEST_TMP="$(cd "$(mktemp -d /tmp/spec-chat-tests.XXXXXX)" && pwd -P)"
-export TMPDIR="$SPEC_CHAT_TEST_TMP"
-cleanup() {
-  sh tests/leftover-processes
-  python3 -c 'import os, shutil; d = os.environ["SPEC_CHAT_TEST_TMP"]; os.path.dirname(d) == os.path.realpath("/tmp") and shutil.rmtree(d)'
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-fail=0
-for f in tests/*.py tests/*.sh tests/*.mjs; do
-  case "$f" in
-    *.py)  run="python3 $f" ;;
-    *.sh)  run="sh $f" ;;
-    *.mjs) run="node $f" ;;
-  esac
-  if $run; then echo "ok $f"; else echo "FAIL $f"; fail=1; fi
-  sh tests/leftover-processes || { echo "FAIL $f left processes running"; fail=1; }
-done
-exit $fail
+just check                  # every test file
+just test tests/<name>.py   # the files named (any of .py, .sh, .mjs), same run
 ```
 
-Tests run serially, one process at a time. No parallel runner; order is
-lexicographic within each glob. CI uses exactly this loop
-(`.github/workflows/test.yml`). Every temp file of the run lives in one run
-directory, so a server a test starts names it on its command line;
+Both run `scripts/run-tests`, the one definition of the run; CI's test job
+runs `just check` (`.github/workflows/test.yml`). Without `just`,
+`scripts/run-tests [FILE...]` from the repo root is the same run.
+
+Tests run serially, one process at a time, `tests/*.py`, `tests/*.sh`,
+`tests/*.mjs` in that order, lexicographic within each glob. No parallel
+runner. Exit is non-zero when any file fails or leaves a process running.
+
+There is no fast tier (`just fast`): nothing in this python3/node/sh stack
+picks the tests a change can affect from recorded coverage, so `just check`
+is the gate on every head: the kit's integrate, finding no `fast` recipe, runs
+it in full each time.
+
+Every temp file of the run lives in one run directory, so a server a test starts names it on its command line;
 `tests/leftover-processes` fails the test file that leaves one running, stops
 it, and runs again on exit or interrupt. A test stops what it starts, also
 when it fails. On exit `python3` removes the run directory, only one directly
