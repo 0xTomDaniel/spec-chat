@@ -737,7 +737,8 @@ class _Held:
 def _settled(mtime_ns):
     """True when a file time is old enough that any later write changes it (git's racy-git rule): a time as recent
     as WAKE_RACY_NS may be shared by a write made just after the read inside one coarse timestamp tick, so a reading
-    under it is not kept (review-index #index-entry-cost)."""
+    under it is held under no key, which no later read matches (review-index #index-entry-cost); held all the same, so
+    what the service holds per spec does not depend on when its files were written (review-service #steady-bound)."""
     return time.time_ns() - mtime_ns >= WAKE_RACY_NS
 
 
@@ -761,8 +762,8 @@ def _mockup_page(path):
     parser, version = _read_page(path)
     screen = MOCKUP_TITLE_RE.sub("", parser.title) or os.path.basename(path)[:-len(MOCKUP_SUFFIX)]
     value = (screen, version, parser.illustrates, parser.steps, parser.open_tbds, parser.route, parser.directions)
-    if key is not None and version is not None and _settled(info.st_mtime_ns):
-        _MOCKUP_PAGES.put(path, key, value)
+    if key is not None and version is not None:
+        _MOCKUP_PAGES.put(path, key if _settled(info.st_mtime_ns) else None, value)
     return value
 
 
@@ -1304,8 +1305,8 @@ def _index_row(mount, path, row):
     if cached and cached[0] == key:
         return cached[1]
     value = ((_review_status(mount) if row else None),) + _spec_page(path)
-    if (base is None or _COMMIT_ID.fullmatch(base)) and _settled(info.st_mtime_ns):
-        _ROW_CACHE[path] = (key, value)
+    if base is None or _COMMIT_ID.fullmatch(base):
+        _ROW_CACHE[path] = (key if _settled(info.st_mtime_ns) else None, value)
     return value
 
 
