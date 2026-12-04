@@ -1,0 +1,122 @@
+{
+  "spec": "review-state.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-live-comment": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-concurrent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-concurrent-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-name": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-name-collision": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-name-collision-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-edit-race": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-edit-race-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lost-response": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-handoff-own": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-handoff-own-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-anchor-moved": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-anchor-changed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-anchor-gone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-anchor-stale-page": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-scan": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-cursor": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-cursor-scan": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-offline-save": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-offline-reconnect": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-offline-reconnect-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-offline-closed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-offline-closed-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-typed-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-presence": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-edit-banner": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-local-file": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-local-file-scan": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-legacy-author": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}
