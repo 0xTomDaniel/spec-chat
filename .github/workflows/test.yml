@@ -27,5 +27,5 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           unset XDG_STATE_HOME XDG_CONFIG_HOME
           mkdir -p "$HOME"
-          # The serial suite (scripts/run-tests): one ::group:: per file under GITHUB_ACTIONS.
+          # The whole suite: scripts/run-tests.
           just check
