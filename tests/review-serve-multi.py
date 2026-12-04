@@ -841,14 +841,15 @@ class MultiReviewServeTest(unittest.TestCase):
     def test_index_counts_follow_two_writes_inside_one_timestamp_tick(self):
         """review-index #acceptance-index-threads-refresh, #index-entry-cost: a comment, a load, then a status written
         inside the same timestamp tick, so human/ keeps the time the load read; the next load still counts the status.
-        The tick is now, set right before each load, so the case holds however long the service took to start."""
+        The tick is an hour ahead of the service's clock, so it stays as recent as a write just made however long the
+        test pauses between its steps."""
         import os
 
         one = self.make_resource("ann614") | {"project": "sc"}
         self.spool_event(one, "human", 100, id="o", event="comment", anchorId="x", text="o", browser="b", author="Kiwi")
         self.start([one])
         human = Path(one["root"], one["spec"] + ".review", "human")
-        tick = time.time_ns()
+        tick = time.time_ns() + 3600 * 10**9
         os.utime(human, ns=(tick, tick))
         self.assertEqual(self.index_rows()[0]["ann614"], ["Draft not sent", "1 open · Changed"])
         self.spool_event(one, "human", 200, id="so", event="status", respondsTo="o", threadId="o", status="resolved")
