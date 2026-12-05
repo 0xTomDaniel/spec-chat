@@ -44,7 +44,8 @@ const open = async collection => {
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(url(collection));
   await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
-  await page.waitForSelector('#hx-threads .hx-entry', { state: 'attached' });
+  // The thread's entry, not the page's own TBD questions, which the conversation shows before the review is read.
+  await page.waitForSelector('#hx-threads .hx-entry:not(.hx-question)', { state: 'attached' });
   return page;
 };
 // The one thread's mark as the page shows it, beside the service's place for it.

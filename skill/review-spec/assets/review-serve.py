@@ -734,6 +734,14 @@ class _Held:
                 del self._values[name]
 
 
+def _settled(mtime_ns):
+    """True when a file time is old enough that any later write changes it (git's racy-git rule): a time as recent
+    as WAKE_RACY_NS may be shared by a write made just after the read inside one coarse timestamp tick, so a reading
+    under it is held under no key, which no later read matches (review-index #index-entry-cost); held all the same, so
+    what the service holds per spec does not depend on when its files were written (review-service #steady-bound)."""
+    return time.time_ns() - mtime_ns >= WAKE_RACY_NS
+
+
 _MOCKUP_PAGES = _Held(64)  # mockup pages whose reading is kept
 
 
@@ -755,7 +763,7 @@ def _mockup_page(path):
     screen = MOCKUP_TITLE_RE.sub("", parser.title) or os.path.basename(path)[:-len(MOCKUP_SUFFIX)]
     value = (screen, version, parser.illustrates, parser.steps, parser.open_tbds, parser.route, parser.directions)
     if key is not None and version is not None:
-        _MOCKUP_PAGES.put(path, key, value)
+        _MOCKUP_PAGES.put(path, key if _settled(info.st_mtime_ns) else None, value)
     return value
 
 
@@ -1298,7 +1306,7 @@ def _index_row(mount, path, row):
         return cached[1]
     value = ((_review_status(mount) if row else None),) + _spec_page(path)
     if base is None or _COMMIT_ID.fullmatch(base):
-        _ROW_CACHE[path] = (key, value)
+        _ROW_CACHE[path] = (key if _settled(info.st_mtime_ns) else None, value)
     return value
 
 
@@ -1308,7 +1316,8 @@ _SPOOL_CACHE = _Held(1024)
 
 def _spool_reading(mount, path):
     """One served spec's or mockup's spool as the index reads it, `path` the file as it is served, refolded only when
-    its human/ or agent/ directory modification time changes (review-index #index-entry-cost); None when unreadable.
+    its human/ or agent/ directory modification time changes, and never kept under a time recent enough to hide a
+    second write (_settled) (review-index #index-entry-cost); None when unreadable.
     `counts` is (open, resolved) (#index-threads); `waiting` the statuses of its open threads; `accepted` the version
     its newest hand-off accepted when that hand-off is Accept spec, the one with no `events` list (review-state
     #live-accept), else None; `accepted_mockups` the (mockup path, version) pairs that hand-off names in the set beside
@@ -1341,7 +1350,8 @@ def _spool_reading(mount, path):
             "accepted": accepted if isinstance(accepted, str) else None,
             "accepted_mockups": tuple(spool.accepted_mockups(path, accept)),
         }
-    _SPOOL_CACHE.put(review, key, reading)
+    settled = all(at is None or _settled(at) for at in times)
+    _SPOOL_CACHE.put(review, key if settled else None, reading)
     return reading
 
 
