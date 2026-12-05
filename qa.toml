@@ -11,10 +11,9 @@ url = "https://github.com/0xTomDaniel/spec-chat.git"
 
 [services.review]
 # The real review-serve.py on the fixture registry, Jev answered by the rules test's
-# fake provider (tests/fixtures/qa/serve.py). Box state isolated: HOME, XDG state and
-# config under $QA_ROOT, no Herdr socket, so no provider file or records, but for reset.sh's
-# fake wake provider: every owner is present, and each wake is a line in $QA_ROOT/wakes.log.
-command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state" "$QA_ROOT/config" && cd "$QA_REPO_SPEC_CHAT" && exec env -u HERDR_SOCKET_PATH HOME="$QA_ROOT/home" XDG_STATE_HOME="$QA_ROOT/state" XDG_CONFIG_HOME="$QA_ROOT/config" python3 tests/fixtures/qa/serve.py "$QA_ROOT/serve/registry.toml" "$PORT"'
+# fake provider, box state isolated under $QA_ROOT (tests/fixtures/qa/review.sh, which
+# qc.toml's review service runs too).
+command = 'exec sh "$QA_REPO_SPEC_CHAT/tests/fixtures/qa/review.sh"'
 url = "http://127.0.0.1:{port}"
 ready = "/qa-fixture/docs/specs/report.spec.html"
 

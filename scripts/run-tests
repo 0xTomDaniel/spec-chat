@@ -1,0 +1,36 @@
+#!/bin/sh
+# Usage: scripts/run-tests [FILE...]   (from the repo root)
+# The one definition of the serial test run (`just check`, `just test FILE...`, CI, AGENTS.md Commands): every
+# tests/*.py, tests/*.sh, tests/*.mjs in that order (bytewise within each glob), or the files named in their order,
+# one process at a time. Every temp file of the run lives in one run directory (SPEC_CHAT_TEST_TMP, TMPDIR), so a
+# file that leaves a process naming it fails (tests/leftover-processes). Exits 1 when any file fails or leaves a process running. Under GitHub Actions each
+# file is a ::group:: and each failure an ::error:: annotation.
+set -u
+export SPEC_CHAT_TEST_TMP="$(cd "$(mktemp -d /tmp/spec-chat-tests.XXXXXX)" && pwd -P)"
+export TMPDIR="$SPEC_CHAT_TEST_TMP"
+cleanup() {
+  sh tests/leftover-processes
+  python3 -c 'import os, shutil; d = os.environ["SPEC_CHAT_TEST_TMP"]; os.path.dirname(d) == os.path.realpath("/tmp") and shutil.rmtree(d)'
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+# fail FILE [WHY]
+fail() {
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$1 ${2:-failed}"; else echo "FAIL $1${2:+ $2}"; fi
+  status=1
+}
+[ $# -gt 0 ] || set -- tests/*.py tests/*.sh tests/*.mjs
+status=0
+for f in "$@"; do
+  case "$f" in
+    *.py)  run="python3 $f" ;;
+    *.sh)  run="sh $f" ;;
+    *.mjs) run="node $f" ;;
+    *) fail "$f" "is not a .py, .sh or .mjs test"; continue ;;
+  esac
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::group::$f"
+  if $run; then echo "ok $f"; else fail "$f"; fi
+  sh tests/leftover-processes || fail "$f" "left processes running"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::endgroup::"
+done
+exit $status
