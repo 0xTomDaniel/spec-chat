@@ -1,0 +1,78 @@
+{
+  "spec": "served-pages.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-served-threads": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-handoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-reload-handoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-reload-outbox": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-storage-service": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-storage-return": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-storage-stored": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-storage-host-named": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-index": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-focus": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-location": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-served-move": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-direct-rewrite": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-no-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-direct": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-other-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-private-no-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-origin-safe": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

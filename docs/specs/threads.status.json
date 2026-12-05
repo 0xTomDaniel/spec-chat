@@ -1,0 +1,162 @@
+{
+  "spec": "threads.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-stream-rule": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stream-order": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-sides": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-replies-folded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-replies-open": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-focus": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-focus-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-focus-pin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-focus-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-chip-jump": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-sent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-draft": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-seen": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-done": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-done-resolve": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-done-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-done-scan": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-orphaned": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-resolved": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-waiting-root": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-waiting-pin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-question-bubble": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-question-answer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-question-same": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-supersede": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-video-moment": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-video-box": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-video-chip": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-video-layer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-layer-stream": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-box-picture": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scan-picture": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-tag": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-reply-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stage-none": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scan-spot": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

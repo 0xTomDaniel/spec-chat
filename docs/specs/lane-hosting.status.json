@@ -1,0 +1,42 @@
+{
+  "spec": "lane-hosting.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-second-root": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-second-root-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-path-field": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-same-project": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-same-project-others": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-legacy-row": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-remove": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-review-state": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-review-state-other": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

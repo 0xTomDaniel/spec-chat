@@ -1,0 +1,74 @@
+{
+  "spec": "compared-range.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-bar": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-bar-focus": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-bar-dirty": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pick": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pick-reload": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-paste": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-paste-unknown": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-paste-option": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-list": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-kept-clean": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-accepted": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-past": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-default": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reviewed-default-clear": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-compat": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mobile": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

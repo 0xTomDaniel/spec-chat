@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ADR: a comment is sent as it is written</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../specs/.style/spec.css">
+<script defer src="../specs/.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">A comment is sent as it is written</h1>
+<nav data-anchor="breadcrumbs">docs / adr / sent-as-written.spec.html</nav>
+<p data-anchor="behind">Decision behind <a href="../specs/review-state.spec.html#live-handoff">sending</a>.</p>
+</header>
+
+<section data-anchor="context">
+<h2>Context</h2>
+<p data-anchor="context-two-presses">A reviewer saved comments as drafts and then pressed Hand off to send them as one batch; only the hand-off woke the agent.</p>
+<p data-anchor="context-flow">A reviewer tuning a running interface writes one comment, watches its change, and writes the next, so a second press per comment, and a batch to decide on, stood between each comment and its change.</p>
+<p data-anchor="context-record">Owner wake, the agent&rsquo;s scan, the last reviewed version, and a caller&rsquo;s record of an acceptance all read the hand-off record.</p>
+</section>
+
+<section data-anchor="decision">
+<h2>Decision</h2>
+<p data-anchor="decision-sent">Sending a comment, a reply, an edit, or an answer stores it and its own hand-off at once, on every reviewed page; no page offers a Hand off button, and a draft is only text typed and not yet sent, kept in the reviewer&rsquo;s browser.</p>
+</section>
+
+<section data-anchor="why">
+<h2>Why</h2>
+<p data-anchor="why-flow">One act per comment keeps the reviewer in flow, and the agent starts on a comment while the reviewer writes the next.</p>
+<p data-anchor="why-record">Keeping the hand-off record, one per sent message, leaves wake, the scan, the last reviewed version, and acceptance reading what they read before.</p>
+<p data-anchor="why-one-way">One way to send on every page means a reviewer never learns which pages batch and which do not.</p>
+</section>
+
+<section data-anchor="alternatives">
+<h2>Alternatives rejected</h2>
+<div class="table-scroll" data-anchor="alternatives-table-scroll">
+<table data-anchor="alternatives-table">
+<thead><tr><th>Option</th><th>Rejected because</th></tr></thead>
+<tbody>
+<tr data-anchor="alt-prototype-only"><td>Send at once on prototype pages only, batches elsewhere</td><td>Two ways to send, and a comment on a spec clause would wait while one on its screen did not</td></tr>
+<tr data-anchor="alt-keep-button"><td>Keep Hand off beside sending at once</td><td>A button that does nothing once every comment is already sent</td></tr>
+<tr data-anchor="alt-no-record"><td>Drop the hand-off record and wake on any stored comment</td><td>Wake, the scan, the reviewed version, and callers that quote an acceptance would each need a new source</td></tr>
+<tr data-anchor="alt-delay"><td>A short delay or an unsend after sending</td><td>It adds the wait the change removes; an edit or a resolve already corrects a mistaken comment</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section data-anchor="consequences">
+<h2>Consequences</h2>
+<p data-anchor="cons-no-batch">A reviewer no longer chooses what the agent reads together: the agent takes whatever is sent when it is free.</p>
+<p data-anchor="cons-hosts">A host that relied on a comment waiting unsent, such as one read later by another action, now has that comment wake its owner when it is sent.</p>
+<p data-anchor="cons-mistake">A mistaken comment has already reached the agent; the reviewer corrects it by an edit or withdraws it by resolving it.</p>
+</section>
+
+</article>
+</body>
+</html>

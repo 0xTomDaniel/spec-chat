@@ -1,0 +1,90 @@
+{
+  "spec": "spec-page-design.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-token-block": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-button-system": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-button-system-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-color-consistency": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-levels": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-warning": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-contrast": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-content-change": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-content-change-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dark-mode": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-one-surface": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-one-surface-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dark-document": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-key-tooltip": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-key-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-icons": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-receipt-case": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-icons-dock": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-focus-set": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-error-repeat": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-error-phone": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}
