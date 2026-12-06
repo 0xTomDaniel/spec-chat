@@ -265,58 +265,73 @@
     "acceptance-prototype-commit": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T172840Z-57742c0a",
-      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "record": "20261206T223942Z-c8feaf07",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
       "tests": []
     },
     "acceptance-prototype-commit-working": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T172840Z-44f56efd",
-      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "record": "20261206T223942Z-f519ca74",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
       "tests": []
     },
     "acceptance-prototype-commit-root": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T172840Z-67e3d71a",
-      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "record": "20261206T223942Z-849298fe",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
       "tests": []
     },
     "acceptance-prototype-commit-new": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T172841Z-e2bd227f",
-      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "record": "20261206T223943Z-814f247b",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
       "tests": []
     },
     "acceptance-prototype-updated": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223943Z-bc96c4b8",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-live-loop": {
       "status": "planned",
       "pr": null
     },
     "acceptance-live-write": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223943Z-2fa80700",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-live-no-channel": {
       "status": "planned",
       "pr": null
     },
     "acceptance-live-reload": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223943Z-915bb4ac",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-unreachable": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223944Z-83d032ca",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-unreachable-open": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223944Z-69d9f60b",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-round-video": {
       "status": "planned",
@@ -331,8 +346,11 @@
       "pr": null
     },
     "acceptance-round-video-none": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223944Z-394b00c8",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-round-video-comment": {
       "status": "planned",

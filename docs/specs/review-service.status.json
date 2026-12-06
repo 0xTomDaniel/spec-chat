@@ -359,28 +359,46 @@
       "pr": null
     },
     "acceptance-prototype-write": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223939Z-7bce3c28",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-socket": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223939Z-d52df68e",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-stream": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223939Z-62aa9d16",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-port": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223939Z-8d11cb8b",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-port-kept": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223939Z-73a74521",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-prototype-no-range": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T223940Z-ce4e5567",
+      "commit": "06d38634e7cd7d8d8d41167d9aa390ffbb75e2bf",
+      "tests": []
     },
     "acceptance-stores": {
       "status": "planned",
