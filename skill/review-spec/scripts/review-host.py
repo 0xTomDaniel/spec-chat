@@ -43,14 +43,14 @@ _serve_spec.loader.exec_module(_serve_module)
 SLUG_RE = _serve_module.SLUG_RE
 SAFE_CURSOR_RE = re.compile(r"[^/\\]+\Z")
 PROCESS_FIELDS = ("pid", "port", "bind", "host", "commit", "url", "public_base", "unit", "shells", "public_bind",
-                  "public_host")
-SETUP_FIELDS = ("public_base", "unit", "shells")
+                  "public_host", "prototype_ports")
+SETUP_FIELDS = ("public_base", "unit", "shells", "prototype_ports")
 # The public visibility and proof host kept while an HTTPS public base holds the listener on loopback.
 KEPT_FIELDS = ("public_bind", "public_host")
 DEFAULT_CURSOR = ".cursor-owner"
 RESOURCE_FIELDS = (
-    "id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "prototype_root", "owner",
-    "checker", "cursor_name", "test", "registered_at", "updated_at",
+    "id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "prototype_root",
+    "prototype_port", "owner", "checker", "cursor_name", "test", "registered_at", "updated_at",
 )
 
 
@@ -758,6 +758,36 @@ def prototype_root(value: str) -> str:
     return str(path)
 
 
+def prototype_ports(value: str) -> str:
+    """Box setup's prototype ports (review-service #box-setup): <first>-<last>, a range of TCP ports; "" clears it."""
+    value = value.strip()
+    if not value:
+        return ""
+    ports = _serve_module.prototype_range(value.replace(" ", ""))
+    if not ports:
+        raise LauncherError(f"prototype ports must be a range of TCP ports, as 7510-7519: {value}")
+    return f"{ports[0]}-{ports[-1]}"
+
+
+def assign_prototype_ports(rows: Sequence[dict[str, Any]], ports: str | None, bind: str,
+                           process: Mapping[str, Any] | None) -> None:
+    """review-service #prototype-proxy, by port: a lane takes a free port of the range box setup names when a row of
+    its slug first names a prototype, and keeps it while a row names its slug, as each of its rows' prototype_port
+    (#published-rows); a lane finding the range used up holds none, and with no range named no row holds one."""
+    span = _serve_module.prototype_range(ports)
+    held = _serve_module.lane_ports(rows, span)
+    taken = {*held.values(), (process or {}).get("port")}
+    for row in rows:
+        row.pop("prototype_port", None)
+        if span and row["slug"] not in held and row.get("prototype") and not is_scope_row(row):
+            with contextlib.suppress(LauncherError):  # none free: the range is used up
+                held[row["slug"]] = select_port([port for port in span if port not in taken], bind)
+                taken.add(held[row["slug"]])
+    for row in rows:
+        if row["slug"] in held and not is_scope_row(row):
+            row["prototype_port"] = held[row["slug"]]
+
+
 def shell_origins(values: Sequence[str]) -> list[str]:
     """Box setup's shell origins (shell #shell-setting-rule): each an http(s) origin, scheme and host with any
     port, no path, query, or fragment, in the order given, each once; any "" clears them all."""
@@ -778,7 +808,8 @@ def shell_origins(values: Sequence[str]) -> list[str]:
 def setup_fields(process: Mapping[str, Any] | None, args: argparse.Namespace) -> dict[str, Any]:
     """Public base, service unit, and shell origins: what box setup gave, else what is recorded."""
     recorded = process or {}
-    given = {"public_base": args.public_base, "unit": args.unit, "shells": args.shell}
+    given = {"public_base": args.public_base, "unit": args.unit, "shells": args.shell,
+             "prototype_ports": args.prototype_ports}
     values = {key: recorded.get(key) if given[key] is None else given[key] for key in SETUP_FIELDS}
     return {key: value for key, value in values.items() if value}
 
@@ -940,19 +971,45 @@ def print_access(process: Mapping[str, Any]) -> None:
         print(f"warning: public review page {where} has no login; anyone who can reach it can read and comment",
               file=sys.stderr)
     else:
-        print(f"private: loopback only; reach it with ssh -L {port}:127.0.0.1:{port} <box>, "
+        # review-service #prototype-proxy: by port, one more forward per prototype port
+        forwards = "".join(f" -L {p}:127.0.0.1:{p}" for p in _serve_module.prototype_range(
+            process.get("prototype_ports")) or ())
+        print(f"private: loopback only; reach it with ssh -L {port}:127.0.0.1:{port}{forwards} <box>, "
               "or restart with --public <tailscale-address>")
 
 
 def print_urls(process: Mapping[str, Any], additions: list[dict[str, str]], state: Path) -> None:
     url = process["url"]
+    await_prototype_ports(process, additions)
     environ = service_environ(process["pid"])
     print(f"review URL: {url}")
     for item in additions:
         owner = item["owner"]
         wake = wake_status(owner, state, environ)
         where = f"scope {item['slug']}" if is_scope_row(item) else f"URL: {url.rstrip('/')}{stable_path(item)}"
-        print(f"{item['id']} {where} wake={wake} owner={owner}")
+        print(f"{item['id']} {where} wake={wake} owner={owner}{prototype_shown(process, item)}")
+
+
+def await_prototype_ports(process: Mapping[str, Any], additions: Sequence[Mapping[str, Any]]) -> None:
+    """Wait, a few seconds at most, until the service listens at each prototype port the registered rows hold, as it
+    does once it reads the registry naming them (review-service #prototype-proxy), so the origin reported answers."""
+    deadline = time.monotonic() + 5
+    for port in {item["prototype_port"] for item in additions if item.get("prototype_port")}:
+        while time.monotonic() < deadline:
+            with contextlib.suppress(OSError), socket.create_connection((process["host"], port), 1):
+                break
+            time.sleep(0.1)
+
+
+def prototype_shown(process: Mapping[str, Any], item: Mapping[str, Any]) -> str:
+    """review-service #lane-command-prototype-root: beside a review link, the lane's prototype origin while its row
+    names a prototype, from the service's address (the service's own rule, prototype_origin); none when it has none."""
+    if not item.get("prototype"):
+        return ""
+    by_port = _serve_module.prototype_range(process.get("prototype_ports"))
+    port = item.get("prototype_port") if by_port else None
+    origin = None if by_port and not port else _serve_module.prototype_origin(process["url"], item["slug"], port)
+    return f" prototype={origin or 'none'}"
 
 
 def prove_resources(listener: str, parsed: Sequence[Mapping[str, Any]]) -> None:
@@ -969,16 +1026,14 @@ def register(args: argparse.Namespace) -> int:
         args.public_base = public_base(args.public_base)
     if args.shell is not None:
         args.shell = shell_origins(args.shell)
+    if args.prototype_ports is not None:
+        args.prototype_ports = prototype_ports(args.prototype_ports)
     if args.prototype is not None:
         # review-service #lane-command: the specs' rows name where the lane's prototype answers; again, it changes.
         address = prototype_address(args.prototype)
         for item in parsed:
             if is_scope_row(item):
                 raise LauncherError("--prototype names where a lane's specs' prototype runs: give a spec path")
-            if address and not _serve_module.prototype_label(item["slug"]):
-                # review-service #prototype-proxy: its prototype origin's first label, <slug>-prototype, is a DNS label
-                raise LauncherError(f"slug {item['slug']} is too long for a prototype origin: <slug>-prototype passes "
-                                    f"{_serve_module.PROTOTYPE_LABEL_MAX} characters; give --slug a shorter lane key")
             item["prototype"] = address
     if args.prototype_root is not None:
         # review-service #lane-command-prototype-root: the checkout the prototype runs from; again, it changes.
@@ -1086,6 +1141,14 @@ def register_locked(args: argparse.Namespace, registry: Path, log_path: Path, pa
     candidate = [item for item in existing if item["id"] not in replacement_ids] + additions
     validate_records(candidate, replacement_ids)
     setup = setup_fields(process, args)
+    if args.prototype and not setup.get("prototype_ports"):
+        for item in parsed:
+            if not _serve_module.prototype_label(item["slug"]):
+                # review-service #prototype-proxy: by host name, its prototype origin's first label, <slug>-prototype,
+                # is a DNS label
+                raise LauncherError(f"slug {item['slug']} is too long for a prototype origin: <slug>-prototype passes "
+                                    f"{_serve_module.PROTOTYPE_LABEL_MAX} characters; give --slug a shorter lane key")
+    assign_prototype_ports(candidate, setup.get("prototype_ports"), listen_bind(args, process), process)
     unit = setup.get("unit")
     child: subprocess.Popen[str] | None = None
     try:
@@ -1176,7 +1239,7 @@ def register_locked(args: argparse.Namespace, registry: Path, log_path: Path, pa
 
 # No box setup given: every start takes the recorded setup.
 RECORDED_SETUP = argparse.Namespace(public=None, private=False, proof_host=None, public_base=None, unit=None,
-                                    shell=None)
+                                    shell=None, prototype_ports=None, prototype=None)
 
 
 def serve(args: argparse.Namespace) -> int:
@@ -1417,10 +1480,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--shell", action="append", metavar="ORIGIN",
                      help="box setup: an origin that may hold the service's pages as a shell; give again for more; "
                           "'' clears them")
+    sub.add_argument("--prototype-ports", metavar="FIRST-LAST",
+                     help="box setup: the ports lanes' prototypes are served at, each lane's at a port of them; "
+                          "without them, at <slug>-prototype. before the service's host name; '' clears them")
     sub.add_argument("--prototype", metavar="ADDRESS",
                      help="where the lane's running prototype answers at its root, e.g. http://127.0.0.1:5173, "
                           "for the specs' prototype mockups, which the service serves at the lane's prototype "
-                          "origin, <slug>-prototype. before its host name; given again, it changes; '' clears it")
+                          "origin, which registration prints; given again, it changes; '' clears it")
     sub.add_argument("--prototype-root", metavar="PATH",
                      help="the checkout the lane's prototype runs from when it is not the spec's worktree, whose "
                           "commit its prototype mockups name; given again, it changes; '' clears it")
