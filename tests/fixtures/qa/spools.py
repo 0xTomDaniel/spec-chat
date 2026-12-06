@@ -84,7 +84,7 @@ WALKTHROUGHS = {
 # collection's first round, then a second round's commit; its spool holds both rounds' videos, the second written last,
 # each with the walkthrough's captions (videos/). Its row names the prototype's address (reset.sh), but prototype-down's
 # a closed port, whose mockup holds Mango's thread on the team panel, as screens-index's does (mockups #screen-index);
-# in prototype-updated the agent commits to the lane branch once the open page first checks its file (WATCHED_COMMIT,
+# in prototype-updated the agent commits to the lane branch once the open page has checked its file twice (WATCHED_COMMIT,
 # serve.py). They are served on their own registry, a service private on loopback (reset.sh, qa.toml review-prototype),
 # so each lane's prototype origin is <slug>-prototype.localhost at its port (review-service #prototype-proxy).
 # prototype-own-chrome's lane runs its own review service as its prototype, the one serving it (OWN_CHROME): its set also
@@ -123,8 +123,13 @@ WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtu
 PROTOTYPE_WORKING = ("prototype-commit-working",)
 PROTOTYPE_ROOTS = ("prototype-commit-root",)
 PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
+# Live collections (mockups #prototype-updated, #acceptance-live-write): their rows name the fixture's prototype run live
+# (prototype.py <port> <code>, qa.toml prototype-live, reset.sh), its code prototype-updated's PROTOTYPE_CODE, so its
+# weekly report shows that code's first line and a field saving a weekly goal, and reloads itself as that code changes:
+# in prototype-updated the agent's commit (WATCHED_COMMIT) changes it; prototype-write's reviewer saves a goal.
+PROTOTYPE_LIVE = ("prototype-updated", "prototype-write")
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
-              "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
+              "prototype-write", "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
     + PROTOTYPE_WORKING + PROTOTYPE_ROOTS
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
@@ -955,9 +960,14 @@ def land_watched_edit(page):
 
 
 def land_watched_commit(page):
-    """The agent commits a change to the prototype on the lane branch once the open page has checked its file (serve.py,
-    after each HEAD of a page), so the page loaded at the commit before it (mockups #prototype-updated)."""
+    """The agent commits a change to the prototype on the lane branch once the open page has checked its file twice
+    (serve.py, after each HEAD of a page), a poll after it loaded, so its frames run the commit before it, and the product,
+    run live, reloads itself in them (mockups #prototype-updated)."""
     try:
+        with open(page + WATCHED_COMMIT, "r+", encoding="utf-8") as marker:
+            if not marker.read():
+                marker.write("checked once\n")
+                return
         os.remove(page + WATCHED_COMMIT)
     except FileNotFoundError:
         return
