@@ -40,6 +40,14 @@ const spoolEvents = collection => {
   const dir = join(qaRoot, 'site', collection, REPORT + '.review', 'human');
   return readdirSync(dir).sort().map(name => JSON.parse(readFileSync(join(dir, name), 'utf8')));
 };
+// The spool's human events once it holds `count` status events: the page shows a move at once from its outbox, which
+// sends each event in order after, so the last status event lands after the page already shows it resolved.
+const storedStatuses = async (collection, count) => {
+  for (let start = Date.now(); ; await new Promise(r => setTimeout(r, 50))) {
+    const events = spoolEvents(collection);
+    if (events.filter(e => e.event === 'status').length >= count || Date.now() - start > 10000) return events;
+  }
+};
 
 const browser = await chromium.launch();
 const errors = [];
@@ -101,7 +109,7 @@ try {
   let shown = await threads(page);
   assert.equal(shown.filter(t => t.resolved).length, 1, 'the orphaned thread shows as resolved');
   assert.deepEqual(shown.filter(t => !t.resolved).map(t => [t.text, t.receipt]), [['Keep this as it reads.', 'Sent']], 'the moved comment, sent');
-  let events = spoolEvents('jev-move');
+  let events = await storedStatuses('jev-move', 1);
   let moved = events.filter(e => e.event === 'comment' && e.anchorId === 'totals-pinned');
   assert.deepEqual(moved.map(e => e.quote), [MOVED_A], 'at the section it moved to, quoting the original');
   assert.deepEqual(events.filter(e => e.event === 'handoff' && e.events.includes(moved[0].id)).map(e => e.events), [[moved[0].id]], 'sent with its own hand-off');
@@ -120,7 +128,7 @@ try {
   shown = await threads(page);
   assert.deepEqual(shown.filter(t => !t.resolved).map(t => [t.text, t.receipt]).sort(),
     [['Keep this as it reads.', 'Sent'], ['Keep this as it reads.', 'Sent'], ['Round the totals to whole units.', 'Sent']], 'two moved comments sent, the other thread as it was');
-  events = spoolEvents('jev-move-all');
+  events = await storedStatuses('jev-move-all', 2);
   moved = events.filter(e => e.event === 'comment' && ['totals-pinned', 'export-week'].includes(e.anchorId));
   assert.deepEqual(moved.map(e => [e.anchorId, e.quote]).sort(), [['export-week', MOVED_B], ['totals-pinned', MOVED_A]]);
   for (const comment of moved) assert.deepEqual(events.filter(e => e.event === 'handoff' && e.events.includes(comment.id)).map(e => e.events), [[comment.id]], 'each sent with its own hand-off');
