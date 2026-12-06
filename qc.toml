@@ -72,6 +72,21 @@ fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
 
+# The prototype port criteria (review-service #prototype-proxy) are driven through the lane command, review-host register,
+# on a service of their own with its state under the test's own directory, and a running prototype the test starts
+# (tests/review-host.py); no browser and no fixture.
+[demo."review-service#acceptance-prototype-port"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_a_range_of_prototype_ports_serves_each_lanes_prototype_at_a_port_of_it"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."review-service#acceptance-prototype-port-kept"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_a_lanes_prototype_port_is_kept_across_registering_again_and_a_restart"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."review-service#acceptance-prototype-no-range"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_with_no_range_the_prototype_origin_names_the_slug_before_the_service_host"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
 # The live reload, unreachable, and no round video criteria (mockups #prototype-reload-control, #prototype-unreachable,
 # #round-video-none) are driven by the same test: Reload frames at the second step on prototype-frames;
 # prototype-unreachable behind the fixture's login front (tests/fixtures/qa/front.py), which the test starts before its

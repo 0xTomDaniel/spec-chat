@@ -6920,6 +6920,11 @@ function ownPrototype(origin, data) {
   if (!Array.isArray(data.regions)) return false;
   let at, parent;
   try { at = new URL(prototypeOrigin()); parent = new URL(origin); } catch (_) { return false; }
+  // By port (review-service #prototype-proxy): the origin is the service's own host at a prototype port, and the page
+  // holding it the service the layer loads from.
+  if (PROTOTYPE_BASE && at.hostname === LAYER_SERVICE.hostname && at.port !== LAYER_SERVICE.port) {
+    return parent.origin === LAYER_SERVICE.origin;
+  }
   const [label, ...rest] = at.hostname.split('.');
   const host = rest.join('.');
   if (!label.endsWith('-prototype') || !host || parent.protocol !== at.protocol || parent.port !== at.port) return false;
