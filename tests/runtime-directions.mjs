@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,8 @@ const [port, prototypesPort, prototypePort] = [await freePort(), await freePort(
 const service = `http://127.0.0.1:${port}`, prototypes = `http://127.0.0.1:${prototypesPort}`;
 const PROTOTYPE_COLLECTIONS = new Set(['directions', 'directions-pick', 'directions-pick-panel']); // spools.py PROTOTYPE_DIRECTIONS
 const qaRoot = mkdtempSync(join(tmpdir(), 'directions-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended.
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
   QA_URL_REVIEW_PROTOTYPE: prototypes };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
@@ -49,7 +51,7 @@ const ready = async url => {
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)]),
   start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(prototypesPort)]),
   start([join(fixture, 'prototype.py'), String(prototypePort)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 await ready(`${service}/directions-drawn/${SPEC}`);
 await ready(`${prototypes}/directions/${SPEC}`);
 await ready(`http://127.0.0.1:${prototypePort}/`);

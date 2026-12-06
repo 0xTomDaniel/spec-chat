@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -19,6 +19,8 @@ assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const repo = mkdtempSync(join(tmpdir(), 'mockup-page-'));
+// Removed on exit (AGENTS.md, Run all tests), after the server's stop below, which is prepended.
+process.on('exit', () => rmSync(repo, { recursive: true, force: true, maxRetries: 5 }));
 const specs = join(repo, 'docs/specs');
 const set = join(specs, 'mockups/plans');
 mkdirSync(set, { recursive: true });
@@ -135,7 +137,7 @@ const port = await new Promise(res => { const s = createServer(); s.listen(0, '1
 const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-serve.py'), join(repo, 'docs'), String(port)], {
   stdio: 'ignore', env: { ...process.env, HOME: join(repo, '.home'), XDG_STATE_HOME: join(repo, '.state'), XDG_CONFIG_HOME: join(repo, '.config'), HERDR_SOCKET_PATH: '' },
 });
-process.on('exit', () => server.kill());
+process.prependListener('exit', () => server.kill());
 const SET = `http://127.0.0.1:${port}/specs/mockups/plans/`;
 const PLAN = SET + '01-plan-page.mockup.html', USAGE = SET + '02-usage-on-phone.mockup.html', INVOICES = SET + '03-invoice-list.mockup.html';
 const TEAM = SET + '04-team-panel.mockup.html', ASKS = SET + '05-team-questions.mockup.html', SIXES = SET + '06-export-flow.mockup.html';
