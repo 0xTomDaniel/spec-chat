@@ -946,10 +946,11 @@ def prototype_commit(rows, mount):
 # label of at most 63 characters, so a lane whose slug makes it longer has no prototype origin.
 PROTOTYPE_LABEL = "-prototype"
 PROTOTYPE_LABEL_MAX = 63
-# The request headers a prototype read forwards: what a browser's read negotiates, revalidates, and seeks with
-# (review-service #published-ranges); never a cookie or a credential (served-pages #acceptance-origin-safe).
-PROTOTYPE_REQUEST_HEADERS = ("Accept", "Accept-Language", "User-Agent", "If-None-Match", "If-Modified-Since",
-                             "Range", "If-Range")
+# The request headers the proxy never forwards: hop-by-hop ones, those it writes itself, and a cookie, a credential, or
+# the origin and address the request came from (served-pages #acceptance-origin-safe); every other one goes.
+PROTOTYPE_UNSENT = {"host", "connection", "keep-alive", "proxy-connection", "te", "trailer", "transfer-encoding",
+                    "upgrade", "expect", "content-length", "accept-encoding", "cookie", "authorization",
+                    "proxy-authorization", "origin", "referer"}
 # The answer's headers it never forwards: hop-by-hop ones, a cookie or a login, and those the service writes itself.
 PROTOTYPE_DROPPED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
                      "transfer-encoding", "upgrade", "set-cookie", "set-cookie2", "www-authenticate", "content-length",
@@ -1093,6 +1094,43 @@ def with_comment_layer(body, service, origin, nonce):
         if match:
             return body[:match.end()] + tag + body[match.end():]
     return tag + body
+
+
+def _when_left(browser, upstream, done):
+    """Until `done`, ends the read of `upstream` once `browser` closes its end of the connection, so an answer passed on
+    from the prototype stops when its reader leaves, however long the prototype waits to send (review-service
+    #prototype-proxy)."""
+    while not done.is_set():
+        if not select.select([browser], [], [], 0.5)[0]:
+            continue
+        try:
+            left = not browser.recv(1, socket.MSG_PEEK)
+        except OSError:
+            left = True
+        if left:
+            with contextlib.suppress(OSError):
+                upstream.shutdown(socket.SHUT_RDWR)
+        return
+
+
+def _carry(one, other):
+    """Carries what each of two connected sockets receives to the other until either end closes (review-service
+    #prototype-proxy: a WebSocket)."""
+    other.settimeout(None)
+    peer = {one: other, other: one}
+    try:
+        while True:
+            # TLS may hold decrypted bytes the socket no longer signals
+            ready = [sock for sock in peer if getattr(sock, "pending", lambda: 0)()] or select.select(list(peer), [], [])[0]
+            for sock in ready:
+                data = sock.recv(65536)
+                if not data:
+                    return
+                peer[sock].sendall(data)
+    finally:
+        for sock in peer:
+            with contextlib.suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
 
 
 def _review_status(mount):
@@ -2967,9 +3005,11 @@ listenHost();
         return self._json({"slug": slug}) if slug else self._json({"error": "no lane's prototype origin"}, 404)
 
     def _prototype(self, slug):
-        """GET or HEAD at a lane's prototype origin: its running prototype, read from the address its rows last named
-        at the same route, so it runs at its root as it ships (review-service #prototype-proxy). Only reads go: no
-        cookie either way and no login, a page's answer with the comment layer's script added unless it runs Spec
+        """Any request at a lane's prototype origin: forwarded to its running prototype at the address its rows last
+        named, at the same route, so it runs at its root as it ships (review-service #prototype-proxy). Every method
+        goes with its body and its headers, an upgrade to a WebSocket is carried both ways until either end closes it
+        (_prototype_socket), and an answer passes on as it arrives (_relay), but for a whole page the layer is added
+        to; no cookie either way and no login. A page's answer has the comment layer's script added unless it runs Spec
         Chat's runtime of its own (mockups #prototype-route), its Content-Security-Policy and X-Frame-Options letting
         that script load and its mockup page, and a shell holding it, frame it, and nothing more (layer_policies). A
         read's Range goes, with its If-Range, only when it asks one byte range; a page the layer is added to is not the
@@ -2982,31 +3022,50 @@ listenHost();
             return self._prototype_down("none")
         at = urlsplit(address)
         root = at.path.rstrip("/")
+        ranged = bool(_one_range(self.headers.get("Range")))  # none or several: the prototype answers whole
+        headers = {name: value for name, value in self.headers.items() if name.lower() not in PROTOTYPE_UNSENT
+                   and (ranged or name.lower() not in ("range", "if-range"))}
+        path = root + self.path
+        upgrade = {word.strip().lower() for word in (self.headers.get("Connection") or "").split(",")}
+        if "upgrade" in upgrade and self.headers.get("Upgrade"):
+            return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
+        try:
+            sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        except ValueError:
+            return self.send_error(400)
+        headers["Accept-Encoding"] = "identity"  # the comment layer's script goes into the page as sent
         connection = (http.client.HTTPSConnection if at.scheme == "https" else http.client.HTTPConnection)(
             at.netloc, timeout=PROTOTYPE_TIMEOUT_SECONDS)
-        headers = {name: self.headers[name] for name in PROTOTYPE_REQUEST_HEADERS if self.headers.get(name)}
-        if not _one_range(headers.get("Range")):  # none or several: the prototype answers whole
-            headers.pop("Range", None)
-            headers.pop("If-Range", None)
-        headers["Accept-Encoding"] = "identity"  # the comment layer's script goes into the page as sent
-        path = root + self.path
+        body = None  # the answer's body once read whole; an answer that is no page passes on as it arrives
         try:
             # A HEAD is read as a GET, so its answer names the length the page is served at.
-            connection.request("GET", path, headers=headers)
+            connection.request("GET" if self.command == "HEAD" else self.command, path, body=sent or None,
+                               headers=headers)
+            upstream = connection.sock
             answer = connection.getresponse()
-            body = answer.read()
-            if "Range" in headers and (answer.status == 416 or answer.status == 206 and _prototype_page(answer)):
+            if ranged and (answer.status == 416 or answer.status == 206 and _prototype_page(answer)):
                 # A 416 names no type of its own, so the whole read decides: a page's is answered, a video's passes on.
-                whole = {name: value for name, value in headers.items() if name not in ("Range", "If-Range")}
+                body = answer.read()
+                whole = {name: value for name, value in headers.items() if name.lower() not in ("range", "if-range")}
                 connection.request("GET", path, headers=whole)
+                upstream = connection.sock
                 again = connection.getresponse()
                 if answer.status == 206 or again.status == 200 and _prototype_page(again):
-                    answer, body = again, again.read()
+                    answer, body = again, None
+            if body is None and answer.status == 200 and _prototype_page(answer):
+                body = answer.read()
         except (OSError, http.client.HTTPException):
+            connection.close()
             return self._prototype_down("down")
+        try:
+            self._prototype_answer(slug, at, root, path, answer, body, upstream)
         finally:
             connection.close()
-        page = answer.status == 200 and _prototype_page(answer) and not runs_spec_chat(body)
+
+    def _prototype_answer(self, slug, at, root, path, answer, body, upstream):
+        """The prototype's answer as the browser gets it (_prototype): `body` when read whole, else passed on from
+        `upstream`, the socket it arrives on, as it arrives."""
+        page = body is not None and answer.status == 200 and _prototype_page(answer) and not runs_spec_chat(body)
         if page:
             nonce = secrets.token_urlsafe(18)
             body = with_comment_layer(body, self._service_address(), self._prototype_origin(slug), nonce)
@@ -3036,11 +3095,71 @@ listenHost();
             for value in layer_policies(policies, options, own[0], nonce,
                                         own + [o for o in self.server.mount_state.shells() if o not in own]):
                 self.send_header("Content-Security-Policy", value)
+        chunked = False
         if answer.status not in (204, 304):
-            self.send_header("Content-Length", str(len(body)))
+            if body is not None or answer.length is not None:
+                self.send_header("Content-Length", str(len(body) if body is not None else answer.length))
+            elif self.request_version == "HTTP/1.0":
+                self.close_connection = True  # its end ends the answer
+            else:
+                chunked = True
+                self.send_header("Transfer-Encoding", "chunked")
         self.end_headers(answer.getheader("Cache-Control") or "no-cache")
-        if self.command != "HEAD" and answer.status not in (204, 304):
-            self.wfile.write(body)
+        if self.command == "HEAD" or answer.status in (204, 304):
+            return
+        if body is not None:
+            return self.wfile.write(body)
+        self._relay(answer, upstream, chunked)
+
+    def _relay(self, answer, upstream, chunked):
+        """review-service #prototype-proxy: an answer passed on as it arrives, each part as the prototype sends it, for as
+        long as it streams, until it ends or the browser leaves, which ends the prototype's read too."""
+        upstream.settimeout(None)  # a stream may wait long between its parts
+        done = threading.Event()
+        threading.Thread(target=_when_left, args=(self.connection, upstream, done), daemon=True).start()
+        try:
+            while True:
+                part = answer.read1(65536)
+                if not part:
+                    break
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part) if chunked else part)
+            if chunked:
+                self.wfile.write(b"0\r\n\r\n")
+        except (OSError, http.client.HTTPException):
+            self.close_connection = True
+        finally:
+            done.set()
+
+    def _prototype_socket(self, at, path, headers):
+        """review-service #prototype-proxy: an upgrade to a WebSocket goes to the prototype as asked, its answer comes
+        back with no cookie, and the connection is carried both ways until either end closes it."""
+        try:
+            upstream = socket.create_connection((at.hostname, at.port or (443 if at.scheme == "https" else 80)),
+                                                timeout=PROTOTYPE_TIMEOUT_SECONDS)
+            if at.scheme == "https":
+                upstream = ssl.create_default_context().wrap_socket(upstream, server_hostname=at.hostname)
+            asked = ["GET %s HTTP/1.1" % path, "Host: %s" % at.netloc, "Connection: Upgrade"]
+            upstream.sendall(("\r\n".join(asked + ["%s: %s" % item for item in headers.items()]) + "\r\n\r\n")
+                             .encode("latin-1"))
+            head = b""
+            while b"\r\n\r\n" not in head and len(head) < 65536:
+                part = upstream.recv(65536)
+                if not part:
+                    raise ConnectionError("the prototype closed before it answered")
+                head += part
+        except (OSError, UnicodeError):
+            return self._prototype_down("down")
+        head, _, rest = head.partition(b"\r\n\r\n")
+        kept = [line for line in head.split(b"\r\n")
+                if line.split(b":", 1)[0].strip().lower() not in (b"set-cookie", b"set-cookie2")]
+        self.close_connection = True
+        try:
+            self.wfile.write(b"\r\n".join(kept) + b"\r\n\r\n" + rest)
+            _carry(self.connection, upstream)
+        except OSError:
+            pass
+        finally:
+            upstream.close()
 
     def _prototype_down(self, why):
         """mockups #prototype-down: a frame loading the route reads Prototype not running with the route at once, as
@@ -3108,9 +3227,21 @@ listenHost();
     def do_HEAD(self):
         return self.do_GET()
 
+    def __getattr__(self, name):
+        """Any other method at a lane's prototype origin goes to its prototype (review-service #prototype-proxy); else
+        the server lacks it."""
+        if name.startswith("do_") and "headers" in self.__dict__:
+            slug = self._prototype_slug()
+            if slug:
+                return functools.partial(self._prototype, slug)
+        raise AttributeError(name)
+
     def do_OPTIONS(self):
         """Another origin's preflight; GET, HEAD, and POST are safelisted, so its JSON body type is all it needs.
         Any other OPTIONS keeps the answer of a method the server lacks."""
+        slug = self._prototype_slug()
+        if slug:  # review-service #prototype-proxy: the prototype's own
+            return self._prototype(slug)
         if not self.cross_origin:
             return self.send_error(501, "Unsupported method (%r)" % self.command)
         self.send_response(204)
@@ -3118,18 +3249,14 @@ listenHost();
         self.end_headers()
 
     def do_POST(self):
+        slug = self._prototype_slug()
+        if slug:  # review-service #prototype-proxy: a write at a lane's prototype origin is its prototype's
+            return self._prototype(slug)
         try:
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         except ValueError:
             return self.send_error(400)
         parsed = urlparse(self.path)
-        if self._prototype_slug():
-            # review-service #prototype-proxy: a lane's prototype is only read through the service.
-            self.send_response(405)
-            self.send_header("Allow", "GET, HEAD")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
         if parsed.path == "/api/jev/offer":
             return self._post_offer(parse_qs(parsed.query), body)
         if parsed.path != "/api/events":

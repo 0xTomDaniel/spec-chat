@@ -19,8 +19,10 @@ import { rewritingProduct } from './fixtures/rewriting-product.mjs';
 // OWN_CHROME). The mockup page frames the route at the lane's prototype origin, <slug>-prototype.localhost at the
 // service's port, which Chromium reaches on loopback, held across the two origins by the shell messages, at desktop and
 // phone width; on a desktop and a phone. The prototype serves its route with helmet's default Content-Security-Policy and
-// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). Headless Chromium. Needs
-// PLAYWRIGHT_CORE=<path to playwright-core>.
+// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). prototype-updated's and
+// prototype-write's rows name the same prototype run live (spools.py PROTOTYPE_LIVE): its code prototype-updated's
+// prototype-round.txt, its report showing that code's line and a field saving a weekly goal, reloading itself over its
+// own WebSocket as the code changes. Headless Chromium. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
@@ -29,7 +31,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const MOCKUP = 'docs/specs/mockups/report-page/06-weekly-report.mockup.html';
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const [port, prototypePort, productPort] = [await freePort(), await freePort(), await freePort()];
+const [port, prototypePort, productPort, livePort] = [await freePort(), await freePort(), await freePort(), await freePort()];
 const service = `http://127.0.0.1:${port}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
 // Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended; SIGINT and SIGTERM exit
@@ -37,7 +39,7 @@ const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
 process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
-  QA_URL_REVIEW_PROTOTYPE: service };
+  QA_URL_REVIEW_PROTOTYPE: service, QA_URL_PROTOTYPE_LIVE: `http://127.0.0.1:${livePort}` };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
 const start = argv => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
@@ -51,11 +53,13 @@ const ready = async url => {
   }
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(port)]),
-  start([join(fixture, 'prototype.py'), String(productPort)])];
+  start([join(fixture, 'prototype.py'), String(productPort)]),
+  start([join(fixture, 'prototype.py'), String(livePort), join(qaRoot, 'site/prototype-updated/prototype-round.txt')])];
 process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 const product = await rewritingProduct(prototypePort, productPort);
 await ready(`${service}/prototype-frames/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
+await ready(`http://127.0.0.1:${livePort}/`);
 
 const site = join(qaRoot, 'site');
 const git = (collection, ...args) => execFileSync('git', ['-C', join(site, collection), ...args], { encoding: 'utf8' }).trim();
@@ -565,16 +569,56 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.close();
 }
 
-// #acceptance-prototype-updated: the agent commits to the lane branch while the page is open: within 5 seconds (plus a
-// poll's slack) Prototype updated by agent with Reload, and the frames keep what they loaded until Reload.
+// #acceptance-prototype-updated, #prototype-updated: the agent commits a change to the prototype's code while the page is
+// open, a poll after it loaded, and the product, run live, reloads itself over its own connection through the proxy: both
+// frames show the change, reloaded by the product itself and held again, with no notice and nothing pressed.
 {
   const before = git('prototype-updated', 'rev-parse', 'HEAD');
-  const page = await open('prototype-updated');
-  await inFrame(page, 'desktop', () => { window.kept = true; });
-  await page.waitForFunction(() => /Prototype updated by agent/.test(document.getElementById('hx-banner')?.textContent || ''), null, { timeout: 6500 });
+  const page = await open('prototype-updated', { shows: '#code' });
+  const code = viewport => inFrame(page, viewport, () => document.querySelector('[data-spec-chat]')
+    && performance.getEntriesByType('navigation')[0].type + ' ' + document.getElementById('code')?.textContent).catch(() => null);
+  await until(async () => (await code('desktop')) === 'reload round 3: the export dialog names the file'
+    && (await code('phone')) === 'reload round 3: the export dialog names the file', 'both frames show the change', 15000);
   assert.notEqual(git('prototype-updated', 'rev-parse', 'HEAD'), before, 'the fixture agent committed');
-  assert.equal(await page.locator('#hx-banner button', { hasText: 'Reload' }).count(), 1);
-  assert.equal(await inFrame(page, 'desktop', () => window.kept === true), true, 'the frames keep what they loaded');
+  assert.equal(await page.locator('#hx-banner').count(), 0, 'no notice');
+  await page.close();
+}
+
+// #acceptance-live-write: with comment mode off, a value typed into the product's goal field in the desktop frame and its
+// Save goal pressed: the write reaches the product through the proxy, and the frame shows the goal saved as the product
+// shows it.
+{
+  const page = await open('prototype-write', { shows: '#goal' });
+  await clickInFrame(page, 'desktop', '#goal-value');
+  await page.keyboard.type('42');
+  await clickInFrame(page, 'desktop', '#goal-save');
+  await until(() => inFrame(page, 'desktop', () => document.getElementById('goal-saved').textContent === 'Goal saved: 42'),
+    'the frame shows the goal saved');
+  assert.equal(await page.locator('.hx-composer textarea').count(), 0, 'no comment began');
+  await page.close();
+}
+
+// review-service #acceptance-prototype-socket, #acceptance-prototype-stream: a page at the lane's prototype origin opens a
+// WebSocket to its own server, sends a message, and gets the prototype's reply on the same connection; it reads an answer
+// the prototype sends in three parts over time, each part as it is sent, before the answer ends.
+{
+  const page = await desktop.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://prototype-write-prototype.localhost:${port}/reports/weekly`);
+  const reply = await page.evaluate(() => new Promise((done, failed) => {
+    const socket = new WebSocket(location.origin.replace(/^http/, 'ws') + '/live/echo');
+    socket.addEventListener('open', () => socket.send('hello'));
+    socket.addEventListener('message', event => { done(event.data); socket.close(); });
+    socket.addEventListener('error', () => failed(new Error('the socket failed')));
+  }));
+  assert.equal(reply, 'echo: hello');
+  const read = await page.evaluate(async () => {
+    const reader = (await fetch('/reports/parts')).body.pipeThrough(new TextDecoderStream()).getReader(), parts = [];
+    for (let part = await reader.read(); !part.done; part = await reader.read()) parts.push({ text: part.value, at: performance.now() });
+    return { parts, end: performance.now() };
+  });
+  assert.deepEqual(read.parts.map(part => part.text), ['Payments 1,284\n', 'Search 962\n', 'Mobile 731\n']);
+  assert.ok(read.end - read.parts[0].at > 1000 && read.parts[1].at - read.parts[0].at > 400, 'each part as it was sent');
   await page.close();
 }
 

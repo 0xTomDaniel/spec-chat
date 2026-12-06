@@ -136,7 +136,6 @@ const DIRECTIONS_SHOWN = 2; // a mockup's directions list shows from two directi
 const PROTOTYPE_ROUTE = MOCKUP_SPEC ? ((document.querySelector('meta[name="mockup-prototype"]') || {}).content || '').trim() || null : null;
 const proto = {
   base: null,            // the lane's prototype origin, as the page's answer names it while its prototype answers
-  commit: null,          // the lane branch commit the page loaded at (#prototype-updated)
   at: null,              // the commit the prototype runs from, {id, working}, as the page's answer names it (#prototype-commit)
   down: false,           // the prototype does not answer, or no address names it (#prototype-down)
   rounds: [],            // the round videos, newest first (#round-video-show)
@@ -5349,21 +5348,19 @@ async function refresh() {
 }
 
 async function watchSpec() {
-  let m, commit = null;
+  let m;
   try {
-    if (PROTOTYPE_ROUTE) { // its answer names the lane branch commit too (mockups #prototype-updated)
-      const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }); // a 304 names the commit too
+    if (PROTOTYPE_ROUTE) { // a prototype shows a change to its code by itself, so only the mockup file is watched
+      const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }); // (mockups #prototype-updated)
       m = new Date(answer.headers.get('Last-Modified') || 0).getTime();
-      commit = answer.headers.get('X-Spec-Chat-Commit');
     } else m = await state.transport.specModified();
   } catch (_) { return; } // offline: the next poll checks
-  const moved = Boolean(commit && proto.commit && commit !== proto.commit);
-  if ((moved || (m && state.specMtime && m > state.specMtime)) && !document.getElementById('hx-banner')) {
+  if (m && state.specMtime && m > state.specMtime && !document.getElementById('hx-banner')) {
     const b = document.createElement('div');
     b.className = 'hx-banner';
     b.id = 'hx-banner';
-    // mockups #review-banner, #prototype-updated: the page keeps what it loaded until Reload.
-    b.innerHTML = (moved ? 'Prototype' : MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
+    // mockups #review-banner: the page keeps what it loaded until Reload.
+    b.innerHTML = (MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(b);
   }
@@ -6394,7 +6391,6 @@ async function mountPrototype() {
   readRounds();
   const answer = await servedPage();
   const named = (answer && answer.headers.get('X-Spec-Chat-Prototype')) || '';
-  proto.commit = answer && answer.headers.get('X-Spec-Chat-Commit');
   const at = ((answer && answer.headers.get('X-Spec-Chat-Prototype-Commit')) || '').split(' ');
   proto.at = /^[0-9a-f]{7,64}$/.test(at[0]) ? { id: at[0], working: at[1] === 'working' } : null;
   try { proto.base = /^https?:\/\//.test(named) ? new URL(named) : null; } catch (_) { proto.base = null; }
