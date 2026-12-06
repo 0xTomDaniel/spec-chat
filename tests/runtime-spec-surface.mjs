@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -255,8 +255,8 @@ try {
     // no Hand off button (review-state #live-handoff).
     const labels = await page.evaluate(() => [...document.querySelectorAll('.hx-toolbar button')].filter(b => b.checkVisibility())
       .map(b => ({ id: b.id, text: b.textContent, title: b.getAttribute('title') })));
-    assert.deepEqual(labels.map(l => l.id), ['hx-mode', 'hx-handoff', 'hx-reading'], 'the toolbar holds Comment, the panel\'s one hand-off control, and Reading view');
-    assert.equal(labels[1].text, 'TBD open (2)', 'with no thread and its two TBDs open, the control reads TBD open, never Hand off');
+    assert.deepEqual(labels.map(l => l.id), ['hx-mode', 'hx-next-tbd', 'hx-reading'], 'the toolbar holds Comment, the panel\'s one hand-off control, and Reading view');
+    assert.equal(labels[1].text, 'Next TBD (2)', 'with no thread and its two TBDs open, the control reads Next TBD, never Hand off or TBD open');
     assert.deepEqual([labels[0].text, labels[2].text], ['Comment', 'Reading view'], 'they read Comment and Reading view');
     for (const label of labels) {
       assert.doesNotMatch(label.text, /\([A-Z]\)|⌘|Ctrl|Shift/, 'no key in a label: ' + label.text);
@@ -272,6 +272,155 @@ try {
     await page.click('#hx-panel-toggle');
     assert.equal(await linkShown(), true, 'closing the panel shows it again');
     await close();
+  }
+
+  // prompt-first-shaping #finish-current: the review panel's one hand-off control, its bar: its note, Next TBD while a TBD
+  // is open, stepping through the open TBDs in document order and wrapping, Accept spec once the spec can be accepted,
+  // and no Hand off button or TBD open label, on a desktop and a phone.
+  {
+    // The bar's note and every shown hand-off control on the screen, each marked when it is not in the bar.
+    const bar = page => page.evaluate(() => {
+      const note = document.getElementById('hx-drafts'), own = note.closest('.hx-handoff');
+      return { note: note.checkVisibility() ? note.textContent : null, controls: [...document.querySelectorAll('button')]
+        .filter(b => b.checkVisibility() && /Hand off|Next TBD|TBD open|Accept spec/.test(b.textContent)).map(b => (own.contains(b) ? '' : 'elsewhere: ') + b.textContent) };
+    });
+    const highlighted = page => page.evaluate(() => ['export-format', 'export-name', 'export-schedule']
+      .filter(anchor => getComputedStyle(document.querySelector(`[data-anchor="${anchor}"]`)).outlineStyle !== 'none'));
+    const focused = (page, anchor) => page.waitForFunction(anchor => {
+      const el = document.activeElement, box = el.getBoundingClientRect();
+      return el.dataset.anchor === anchor && box.top >= 0 && box.bottom <= innerHeight;
+    }, anchor, { timeout: 5000 });
+    const visit = async (collection, spec, viewport, options = {}) => {
+      const context = await browser.newContext({ viewport, ...options });
+      const page = await context.newPage();
+      page.on('pageerror', e => errors.push(String(e)));
+      await page.goto(`${service}/${collection}/docs/specs/${spec}.spec.html`);
+      await ready(page);
+      return { page, close: () => context.close() };
+    };
+    const panelOpen = page => page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open'));
+    const openPanel = async page => { if (!await panelOpen(page)) await page.click('#hx-dock-open'); await page.waitForSelector('.hx-panel.open'); };
+    const send = async (page, block, text, tap = false) => {
+      if (tap && await panelOpen(page)) await page.tap('#hx-panel-toggle');
+      await page[tap ? 'tap' : 'click']('#hx-mode');
+      await page[tap ? 'tap' : 'click'](`[data-anchor="${block}"]`);
+      await page.fill('.hx-composer textarea', text);
+      await page[tap ? 'tap' : 'click']('.hx-composer [data-act=save]');
+      await page.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+        .some(t => t.querySelector('.hx-text')?.textContent === text && t.querySelector('.hx-receipt')?.textContent === 'Sent'), text, { timeout: 5000 });
+    };
+    const notice = page => page.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Sent, agent notified', null, { timeout: 5000 });
+
+    // #acceptance-tbd-open-highlight: two open TBDs, one later, no thread: Next TBD (2), the open ones highlighted.
+    // #acceptance-one-handoff-rule-desktop: its note, Next TBD, no Hand off. #acceptance-tbd-open-jump, -wrap: pressed
+    // once, twice, three times: the first, the second, the first again, in view and focused, the bar unchanged.
+    {
+      const { page, close } = await visit('tbd-open-highlight', 'report', DESKTOP);
+      await openPanel(page);
+      assert.deepEqual(await bar(page), { note: 'No open threads', controls: ['Next TBD (2)'] }, 'Next TBD (2) its one action, no Hand off');
+      assert.deepEqual(await highlighted(page), ['export-format', 'export-name'], 'both open TBDs highlighted, the later one not');
+      for (const anchor of ['export-format', 'export-name', 'export-format']) {
+        await page.click('#hx-next-tbd');
+        await focused(page, anchor);
+        assert.deepEqual(await bar(page), { note: 'No open threads', controls: ['Next TBD (2)'] }, 'the bar still shows Next TBD (2)');
+      }
+      await close();
+    }
+    // #acceptance-tbd-open-single: one open TBD: Next TBD with no count.
+    {
+      const { page, close } = await visit('tbd-open-single', 'one-open', DESKTOP);
+      await openPanel(page);
+      assert.deepEqual(await bar(page), { note: 'No open threads', controls: ['Next TBD'] });
+      await close();
+    }
+    // #acceptance-next-tbd, -next-tbd-handoff, -next-tbd-step: a comment sent: the notice, its receipt Sent, the note 1 open
+    // thread, Next TBD (2) with no Hand off, both TBDs still open and highlighted; Next TBD (2) goes to the first.
+    {
+      const { page, close } = await visit('next-tbd', 'report', DESKTOP);
+      await send(page, 'report-totals', 'Sent on a desktop.');
+      await notice(page);
+      await openPanel(page);
+      assert.deepEqual(await bar(page), { note: '1 open thread', controls: ['Next TBD (2)'] });
+      assert.deepEqual(await highlighted(page), ['export-format', 'export-name']);
+      await page.click('#hx-next-tbd');
+      await focused(page, 'export-format');
+      await close();
+    }
+    // #acceptance-one-handoff-rule-desktop: once the spec can be accepted, Accept spec, its one control.
+    {
+      const { page, close } = await visit('tbd-later', 'later-only', DESKTOP);
+      await openPanel(page);
+      await page.waitForFunction(() => document.getElementById('hx-handoff').checkVisibility(), null, { timeout: 6000 });
+      assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
+      await close();
+    }
+    // On a phone, the bar in the bottom toolbar. #acceptance-mobile-review, -mobile-one-control, -mobile-next-tbd,
+    // -one-handoff-rule: a comment sent: the note 1 open thread and Next TBD (2), every toolbar control 44 pixels tall, no
+    // Hand off; the panel open, exactly one Next TBD (2); tapped, the first open TBD in view and focused.
+    const PHONE_OPTIONS = { isMobile: true, hasTouch: true };
+    {
+      const { page, close } = await visit('mobile-one-control', 'report', PHONE, PHONE_OPTIONS);
+      await send(page, 'report-totals', 'Sent on a phone.', true);
+      await notice(page); // #acceptance-mobile-handoff
+      const toolbar = await page.evaluate(() => ({ note: document.querySelector('.hx-toolbar #hx-drafts')?.textContent,
+        controls: [...document.querySelectorAll('.hx-toolbar button')].filter(b => b.checkVisibility()).map(b => [b.textContent, b.getBoundingClientRect().height >= 44]) }));
+      assert.deepEqual(toolbar, { note: '1 open thread', controls: [['Comment', true], ['Next TBD (2)', true], ['Reading view', true]] });
+      await openPanel(page);
+      assert.deepEqual(await bar(page), { note: '1 open thread', controls: ['Next TBD (2)'] }, 'exactly one Next TBD (2), no Hand off');
+      await page.tap('.hx-toolbar #hx-next-tbd');
+      await focused(page, 'export-format');
+      await close();
+    }
+    // #acceptance-mobile-count: two comments sent: 2 open threads.
+    {
+      const { page, close } = await visit('mobile-count', 'report', PHONE, PHONE_OPTIONS);
+      await send(page, 'report-totals', 'First on a phone.', true);
+      await send(page, 'story-export', 'Second on a phone.', true);
+      assert.equal(await page.textContent('.hx-toolbar #hx-drafts'), '2 open threads');
+      await close();
+    }
+    // #acceptance-one-handoff-rule: on a phone too, Accept spec once the spec can be accepted.
+    {
+      const { page, close } = await visit('tbd-later-handoff', 'later-only', PHONE, PHONE_OPTIONS);
+      await page.waitForFunction(() => document.querySelector('.hx-toolbar #hx-handoff')?.checkVisibility(), null, { timeout: 6000 });
+      assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
+      await close();
+    }
+    // #finish-current, the note's waits in their order: each spec below has no open TBD.
+    const settles = (page, note) => page.waitForFunction(note => document.getElementById('hx-drafts')?.textContent === note,
+      note, { timeout: 12000 });
+    // #acceptance-accept-open-thread: its one thread answered as done is still open: no Accept spec, 1 open thread.
+    {
+      const { page, close } = await visit('accept-open-thread', 'later-only', DESKTOP);
+      await openPanel(page);
+      await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent.startsWith('Done'), null, { timeout: 6000 });
+      assert.deepEqual(await bar(page), { note: '1 open thread', controls: [] }, 'a done thread holds Accept spec');
+      await close();
+    }
+    // #acceptance-accept-uncommitted: every thread resolved, the spec's edit uncommitted in the lane's checkout: no Accept
+    // spec, Agent is changing this spec.
+    {
+      const { page, close } = await visit('accept-uncommitted', 'later-only', DESKTOP);
+      await openPanel(page);
+      await settles(page, 'Agent is changing this spec');
+      assert.deepEqual(await bar(page), { note: 'Agent is changing this spec', controls: [] }, 'an uncommitted change holds Accept spec');
+      await close();
+    }
+    // #acceptance-accept-stale: every thread resolved, Accept spec offered; the agent edits the spec while the panel is
+    // open: no Accept spec, Reload to see the newest version (first, though the edit is also uncommitted).
+    {
+      const { page, close } = await visit('accept-stale', 'later-only', DESKTOP);
+      await openPanel(page);
+      await settles(page, 'Ready to accept');
+      assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
+      const spec = join(qaRoot, 'site/accept-stale/docs/specs/later-only.spec.html');
+      writeFileSync(spec, readFileSync(spec, 'utf8').replace('</article>', '<p data-anchor="filter-edit">The agent edits.</p>\n</article>'));
+      const later = Date.now() / 1000 + 2;
+      utimesSync(spec, later, later);
+      await settles(page, 'Reload to see the newest version');
+      assert.deepEqual(await bar(page), { note: 'Reload to see the newest version', controls: [] }, 'a newer version holds Accept spec');
+      await close();
+    }
   }
 
   // reading-place #acceptance-place-restore: scrolled to a later section, a reader returns there at the same offset
@@ -315,7 +464,7 @@ try {
     const shownBar = (bar, hit) => {
       const parts = [...bar.children].filter(el => el.checkVisibility());
       const boxes = parts.map(el => el.getBoundingClientRect());
-      return { text: parts.filter(el => el.matches('button')).map(el => el.textContent).join(' '), visible: parts.length > 0, top: parts.every(hit),
+      return { text: parts.filter(el => el.matches('button')).map(el => el.textContent).join(' '), note: parts.find(el => el.id === 'hx-drafts')?.textContent ?? null, visible: parts.length > 0, top: parts.every(hit),
         rect: { left: Math.min(...boxes.map(b => b.left)), top: Math.min(...boxes.map(b => b.top)), right: Math.max(...boxes.map(b => b.right)), bottom: Math.max(...boxes.map(b => b.bottom)) } };
     };
     const handoff = document.querySelector('.hx-toolbar .hx-handoff');
@@ -459,7 +608,8 @@ try {
   }
 
   // #acceptance-error-phone: on a phone, an error as the page opens: the overlay shows under the top line, and the bottom
-  // toolbar shows its hand-off control in full: Next TBD, the report spec's two TBDs being open, and no Hand off button.
+  // toolbar shows its hand-off control in full: its note, Next TBD, the report spec's two TBDs being open, and no Hand off
+  // button.
   {
     const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true });
     await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { throw new Error('induced as the page opens'); }));
@@ -475,6 +625,7 @@ try {
     assert.ok(at.handoff.rect.top >= 0 && at.handoff.rect.bottom <= at.view.height && at.handoff.rect.left >= 0
       && at.handoff.rect.right <= at.view.width, 'in full');
     assert.equal(at.handoff.text, 'Next TBD (2)', 'its one action, no Hand off: ' + at.handoff.text);
+    assert.equal(at.handoff.note, '3 open threads', 'and its note, qa-1 holding three threads not resolved');
     assert.ok(!overlap(at.errors, at.toolbar) && !overlap(at.errors, at.handoff.rect), 'the overlay covers no part of the toolbar');
     // The open panel covers the page: the overlay hides under it as the top line does, so it covers no panel control.
     await page.click('#hx-dock-open');

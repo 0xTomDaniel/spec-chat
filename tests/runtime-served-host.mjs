@@ -135,10 +135,11 @@ const phoneComment = async (frame, block, text, status = 'Sent') => {
   await frame.tap('.hx-composer [data-act=save]');
   await shows(frame, text, status);
 };
-// The bottom toolbar's shown buttons, and every shown hand-off control on the screen.
+// The bottom toolbar's note and shown buttons, and every shown hand-off control on the screen.
 const toolbar = frame => frame.evaluate(() => {
   const bar = document.querySelector('.hx-toolbar');
   return {
+    note: bar.querySelector('#hx-drafts')?.textContent ?? null,
     buttons: [...bar.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => ({ text: b.textContent, tall: b.getBoundingClientRect().height >= 44 })),
   };
 });
@@ -209,13 +210,14 @@ try {
   await served(frame, address);
   await page.close();
 
-  // Phone, served directly. #acceptance-mobile-review: a comment sent, the toolbar holds Comment, Next TBD (2), and
-  // Reading view, every control 44 pixels tall, and no Hand off button (review-state #live-handoff).
+  // Phone, served directly. #acceptance-mobile-review: a comment sent, the toolbar holds the bar's note, 1 open thread,
+  // Comment, Next TBD (2), and Reading view, every control 44 pixels tall, and no Hand off button (review-state
+  // #live-handoff).
   ({ page, frame } = await open('mobile-handoff', { on: phone, direct: true }));
   await phoneComment(frame, TOTALS, 'Saved on a phone.');
   // #acceptance-mobile-handoff: the notice Sent, agent notified.
   await notice(frame, SENT);
-  assert.deepEqual(await toolbar(frame), { buttons: [
+  assert.deepEqual(await toolbar(frame), { note: '1 open thread', buttons: [
     { text: 'Comment', tall: true }, { text: 'Next TBD (2)', tall: true }, { text: 'Reading view', tall: true },
   ] }, 'the panel\'s one hand-off bar in the bottom toolbar, every control 44 pixels tall, no Hand off');
   // #acceptance-mobile-one-control: with the panel open, one Next TBD (2) on the screen and no Hand off.
@@ -241,6 +243,7 @@ try {
   await phoneComment(frame, STORY, 'Second on a phone.');
   await handedOff('mobile-count', 'First on a phone.');
   await handedOff('mobile-count', 'Second on a phone.');
+  assert.equal((await toolbar(frame)).note, '2 open threads');
   // #acceptance-one-handoff-rule-desktop: at desktop width the same one control, from the same review state, ends the panel.
   await page.setViewportSize({ width: 1280, height: 800 });
   await frame.waitForFunction(() => document.querySelector('#hx-panel-content > .hx-handoff:last-child #hx-next-tbd')?.checkVisibility(), null, { timeout: 5000 });
@@ -292,10 +295,10 @@ try {
   await deskComment(frame, TOTALS, 'Saved offline in the host frame.', 'Waiting to send');
   await offlineNote(frame, 'Offline: 1 change waiting');
   await page.click('header button:text-is("Service 2")');
-  await frame.waitForURL(url => !url.href.startsWith(host), { timeout: 5000 }); // the browser's offline page
+  await until(() => !frame.url().startsWith(host), 'the browser\'s offline page');
   await context.setOffline(false);
   frame = await press(page, 2, `${second}/served-storage-return/${REPORT}`);
-  assert.deepEqual(await threads(frame), [], 'the second spec shows no draft of the comment');
+  assert.deepEqual(await threads(frame), [], 'the second spec shows no thread of the comment');
   assert.equal(await frame.textContent('#hx-offline'), '', 'nor waits to send it');
   assert.deepEqual(spoolEvents('served-storage-return'), [], 'and no service stored it');
   frame = await press(page, 1, `${service}/served-storage-return/${REPORT}`);
@@ -307,7 +310,7 @@ try {
   // on the first service's spec while the frame cannot reach it waits; Service 2 pressed while offline takes the frame to
   // the browser's offline page, and pressed again opens the second service's spec. The frame's own offline state ends as
   // the frame leaves the first page, which, still running, sends its comment to its own service: here the move waits
-  // until it has, so the first service always holds it. The second service's page shows no draft of it, and the second
+  // until it has, so the first service always holds it. The second service's page shows no thread of it, and the second
   // service, whose spool is its own (reset.sh), stores nothing.
   ({ page, frame } = await open('served-storage-service'));
   await served(frame, `${service}/served-storage-service/${REPORT}`);
@@ -328,7 +331,7 @@ try {
   await until(() => !frame.url().startsWith(host), 'the browser\'s offline page');
   frame = await press(page, 2, `${second}/served-storage-service/${REPORT}`);
   await sleep(2500); // the second page's next read, after any send it would make
-  assert.deepEqual(await threads(frame), [], 'the second spec shows no draft of the comment');
+  assert.deepEqual(await threads(frame), [], 'the second spec shows no thread of the comment');
   assert.equal(await frame.textContent('#hx-offline'), '', 'nor waits to send it');
   assert.deepEqual(spoolEvents('served-storage-service', 'site-second'), [], 'and the second service stored nothing');
   await page.close();

@@ -11,6 +11,7 @@ usage: spool.py batch REVIEW_DIR CURSOR_NAME   (prints the batch's file names, o
        spool.py accept REVIEW_DIR < file names (prints accept<TAB>name<TAB>mockup path<TAB>version)
        spool.py spot REVIEW_DIR < file names   (prints spot<TAB>name<TAB>step<TAB>moment<TAB>box<TAB>picture)
        spool.py stage REVIEW_DIR < file names  (prints stage<TAB>name<TAB>words)
+       spool.py resolved REVIEW_DIR < file names (prints resolved<TAB>name)
        spool.py answer REVIEW_DIR < file names (prints answer<TAB>name<TAB>#question<TAB>about<TAB>step<TAB>words,
                                                 a Pick's #question the directions list, and
                                                 superseded<TAB>name<TAB>newer answer name)
@@ -112,7 +113,7 @@ def thread_lane(review, message_id):
 
 # The statuses an event may name (references/event-schema.md): an agent reply's, and the human's resolve. Any other
 # value is no status: an agent reply naming none acknowledges, a status event naming none changes nothing.
-NAMED_STATUSES = ("acknowledged", "orphaned", "resolved")
+NAMED_STATUSES = ("acknowledged", "done", "orphaned", "resolved")
 
 
 def fold_threads(events):
@@ -366,6 +367,14 @@ def stage_rows(review, names):
     return [(name, stage_of[name]) for name in names if stage_of.get(name)]
 
 
+def resolved_rows(review, names):
+    """`(name,)` for each named event of a thread now resolved (threads #acceptance-done-scan): a reviewer who resolved
+    their thread before the agent read it withdrew it, so the agent makes no change for it."""
+    resolved = {event["name"] for thread in fold_threads(read_events(review)).values() if thread["status"] == "resolved"
+                for event in thread["events"]}
+    return [(name,) for name in names if name in resolved]
+
+
 _PLACE = []
 
 
@@ -499,7 +508,7 @@ def read_cursor(review, cursor_name):
 
 
 def main(argv):
-    lines = {"host": host_rows, "accept": accept_rows, "spot": spot_rows, "stage": stage_rows}
+    lines = {"host": host_rows, "accept": accept_rows, "spot": spot_rows, "stage": stage_rows, "resolved": resolved_rows}
     if len(argv) == 2 and (argv[0] in lines or argv[0] == "answer"):
         try:
             names = sys.stdin.read().splitlines()
@@ -512,7 +521,7 @@ def main(argv):
             print("\t".join(row))
         return 0
     if len(argv) != 3 or argv[0] != "batch":
-        print("usage: spool.py batch REVIEW_DIR CURSOR_NAME | spool.py host|accept|spot|stage|answer REVIEW_DIR < file names",
+        print("usage: spool.py batch REVIEW_DIR CURSOR_NAME | spool.py host|accept|spot|stage|resolved|answer REVIEW_DIR < file names",
               file=sys.stderr)
         return 2
     review, cursor_name = argv[1], argv[2]

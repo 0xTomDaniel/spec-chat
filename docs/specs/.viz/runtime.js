@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -113,6 +113,8 @@ const state = {
   mockups: [],           // the spec's mockup set as the service last told it (#chip-source); null until it first answers
   mockupAsk: false,      // an HTTP page asks for its set, a mockup page its spec's, with each read; a page that is no spec is told so and stops
   mockupAsking: false,
+  uncommitted: false,    // the service read an uncommitted change in the lane's checkout with the set (#finish-committed)
+  stale: false,          // the agent edited the spec since this page loaded: it shows no longer the newest version
   mockupChips: '',       // what the drawn chips show, so a read that changes only open counts redraws none
   screenIndex: '[]',     // what the drawn Screens index shows (mockups #screen-index-live)
 };
@@ -485,7 +487,13 @@ async function requestMockups() {
       return showMockups([]);
     }
     const result = response.ok ? await response.json() : null;
-    if (result && Array.isArray(result.mockups)) showMockups(result.mockups.filter(mockupEntry));
+    if (result && Array.isArray(result.mockups)) {
+      // prompt-first-shaping #finish-committed: the service reads the lane checkout's Git state with each ask.
+      const moved = state.uncommitted !== (result.uncommitted === true);
+      state.uncommitted = result.uncommitted === true;
+      showMockups(result.mockups.filter(mockupEntry));
+      if (moved && !MOCKUP_SPEC) renderPanel();
+    }
   } catch (_) { /* offline: the set last told stands */
   } finally {
     state.mockupAsking = false;
@@ -1443,7 +1451,7 @@ function saveAnswer(holder, el, choice, spot = {}) {
 function foldThreads(events, unsent = new Set()) {
   // The statuses an event may name (event schema): an agent reply's, and the human's resolve. Any other value is no
   // status: an agent reply naming none acknowledges, a status event naming none changes nothing.
-  const NAMED = ['acknowledged', 'orphaned', 'resolved'];
+  const NAMED = ['acknowledged', 'done', 'orphaned', 'resolved'];
   const threads = new Map();
   const drafts = draftIds(events);
   const ids = new Set(events.map(e => e.body.id));
@@ -1476,6 +1484,9 @@ function foldThreads(events, unsent = new Set()) {
         markDraft(th, e);
       } else if (b.respondsTo === th.latestHumanId) {
         th.status = NAMED.includes(b.status) ? b.status : 'acknowledged';
+        // threads #receipts: a done thread's time, from the sending of the message answered to the done reply.
+        const answered = messageSlot.get(b.respondsTo);
+        th.doneIn = th.status === 'done' && answered ? Date.parse(b.createdAt) - Date.parse(answered.th.messages[answered.index].body.createdAt) : null;
       }
       return;
     }
@@ -1686,9 +1697,18 @@ function conversationEntries(threads, questions) {
 }
 
 // threads #receipts: a thread's status read as a receipt.
-const RECEIPTS = { draft: 'Draft', waiting: 'Waiting to send', pending: 'Sent', acknowledged: 'Seen', orphaned: 'Seen', resolved: 'Resolved' };
-function receiptWord(status) {
-  return RECEIPTS[status] || 'Sent';
+const RECEIPTS = { draft: 'Draft', waiting: 'Waiting to send', pending: 'Sent', acknowledged: 'Seen', orphaned: 'Seen', done: 'Done', resolved: 'Resolved' };
+function receiptWord(status, doneIn) {
+  return (RECEIPTS[status] || 'Sent') + (status === 'done' && doneIn >= 0 ? ' in ' + durationWords(doneIn) : '');
+}
+
+// How long a change took, as a done receipt reads it: Done in 9 s, 4 min, 2 h, or 3 d.
+function durationWords(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return seconds + ' s';
+  if (seconds < 3600) return Math.round(seconds / 60) + ' min';
+  if (seconds < 86400) return Math.round(seconds / 3600) + ' h';
+  return Math.round(seconds / 86400) + ' d';
 }
 
 // threads #unread: a thread whose newest message is the agent's, and that is not resolved, waits on the reviewer.
@@ -1727,17 +1747,19 @@ function threadDockEntries(threads) {
 }
 
 function acknowledgedReplyCount(threads) {
-  return [...threads.values()].filter(thread => thread.status === 'acknowledged').length;
+  return [...threads.values()].filter(thread => ['acknowledged', 'done'].includes(thread.status)).length;
 }
 
 // With open TBDs the action is TBD open once settled; until then Next TBD sits beside Hand off.
 // `browser` counts only that browser's draft threads: its Hand off hands off only its own drafts.
 // `mockupOpen`, the open threads and questions of the spec's mockups (mockupOpen): the review settles only at 0 (mockups #accept-gate).
-function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 0) {
+// `changing`, a newer version than the page shows or an uncommitted change in the lane: it settles only without
+// (prompt-first-shaping #finish-ready).
+function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 0, changing = false) {
   const values = [...threads.values()];
   const drafts = values.filter(thread => browser ? thread.draftBy?.has(browser) || thread.draftBy?.has('') : thread.status === 'draft').length;
   const unsent = values.some(thread => thread.status === 'draft');
-  const settled = !unsent && mockupOpen === 0 && values.every(thread => thread.status === 'resolved');
+  const settled = !unsent && !changing && mockupOpen === 0 && values.every(thread => thread.status === 'resolved');
   const finish = !openTbds && settled;
   const tbd = openTbds > 0 && settled;
   return { drafts, openTbds, finish, tbd, nextTbd: openTbds > 0 && !tbd, enabled: drafts > 0 || finish || tbd };
@@ -1786,7 +1808,7 @@ function advanceTbd(st, open) {
 
 // Open TBDs and the addressed anchor share one highlight; the addressed one keeps it while it is the address.
 function renderHighlight() {
-  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups));
+  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
   if (COMMENT_UI) return handoffState; // the comment UI page draws on no page (shell #shell-review-actions)
   const openTbds = openTbdMarkers(document.querySelectorAll('[data-spec-tbd]'));
   const addressed = addressPlace();
@@ -1839,7 +1861,8 @@ function ingest(events, force = false) {
   state.eventsRendered = true;
   if (changed) {
     state.events.sort((a, b) => a.name < b.name ? -1 : 1);
-    state.threads = LAYER_SERVICE || uiHost() ? foldLayerThreads(state.events) : foldThreads(state.events, unsentIds(outboxEntries()));
+    const unsent = unsentIds(outboxEntries());
+    state.threads = LAYER_SERVICE || uiHost() ? foldLayerThreads(state.events, unsent) : foldThreads(state.events, unsent);
     state.authors = authorNames(state.events);
     if (state.reviewer && state.reviewer.address) state.reviewer.author = earlierAuthor(state.events, state.reviewer.browser) || state.reviewer.author;
     if (state.focusThread && !state.threads.has(state.focusThread)) state.focusThread = null;
@@ -2948,7 +2971,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 .hx-dock-threads::-webkit-scrollbar{display:none}
 .hx-dock-thread{font:var(--ui-weight-semibold) var(--ui-text-xs)/1 var(--ui-mono)}
 .hx-dock-thread[data-s=draft],.hx-dock-thread[data-s=waiting],.hx-dock-thread[data-s=pending]{border-color:var(--ui-draft);color:var(--ui-draft);background:var(--ui-draft-soft)}
-.hx-dock-thread[data-s=acknowledged]{border-color:var(--ui-ack);color:var(--ui-ack);background:var(--ui-ack-soft)}
+.hx-dock-thread[data-s=acknowledged],.hx-dock-thread[data-s=done]{border-color:var(--ui-ack);color:var(--ui-ack);background:var(--ui-ack-soft)}
 .hx-dock-thread[data-s=resolved]{border-color:var(--ui-resolved);color:var(--ui-resolved);background:var(--ui-resolved-soft)}
 .hx-dock-thread.active{box-shadow:0 0 0 2px var(--ui-pin-ring)}
 /* conversation (threads #stream, spec-page-design #surface-panel): one column of bubbles, oldest thread at the top and
@@ -2978,7 +3001,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 .hx-replies:hover{text-decoration:underline;text-underline-offset:2px}
 .hx-receipt{padding:0 var(--ui-space-3);font:var(--ui-weight-semibold) var(--ui-text-xs)/1.5 var(--ui-font)}
 .hx-receipt[data-s=draft],.hx-receipt[data-s=waiting],.hx-receipt[data-s=pending]{color:var(--ui-draft)}
-.hx-receipt[data-s=acknowledged],.hx-receipt[data-s=orphaned]{color:var(--ui-ack)}
+.hx-receipt[data-s=acknowledged],.hx-receipt[data-s=orphaned],.hx-receipt[data-s=done]{color:var(--ui-ack)}
 .hx-receipt[data-s=resolved]{color:var(--ui-resolved)}
 .hx-resolved-line{align-self:stretch;box-sizing:border-box;margin:0;padding:var(--ui-space-1) var(--ui-space-3);border:0;border-top:1px solid var(--ui-border);border-bottom:1px solid var(--ui-border);background:none;color:var(--ui-muted);font:var(--ui-text-xs)/1.5 var(--ui-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .hx-resolved-line .hx-receipt{padding:0}
@@ -3031,7 +3054,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 :is(.hx-pin,.hx-qmark):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus)!important;outline-offset:var(--ui-focus-offset)!important}
 .hx-pin{position:absolute!important;z-index:700!important;width:24px!important;height:24px!important;border-radius:50% 50% 50% 4px!important;border:none!important;font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font)!important;color:var(--ui-page)!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 2px 8px var(--ui-shadow)!important}
 .hx-pin[data-s=draft],.hx-pin[data-s=waiting],.hx-pin[data-s=pending]{background:var(--ui-draft)!important}
-.hx-pin[data-s=acknowledged]{background:var(--ui-ack)!important}
+.hx-pin[data-s=acknowledged],.hx-pin[data-s=done]{background:var(--ui-ack)!important}
 .hx-pin[data-s=resolved]{background:var(--ui-surface)!important;color:var(--ui-resolved)!important;border:2px solid var(--ui-resolved)!important}
 .hx-pin.active{box-shadow:0 0 0 3px var(--ui-pin-ring),0 2px 8px var(--ui-shadow)!important}
 [data-anchor]:where(:not(.hx-mockup-fit *)){position:relative}
@@ -3122,7 +3145,7 @@ body.hx-comment [data-anchor] video{cursor:crosshair;touch-action:none}
 .hx-video-rail{position:relative;display:block;box-sizing:border-box;height:28px;margin-top:var(--ui-space-2);border-bottom:1px solid var(--ui-border)}
 .hx-video-mark{position:absolute;top:2px;width:22px;height:22px;transform:translateX(-50%);margin:0;padding:0;border:none;border-radius:50% 50% 50% 4px;display:grid;place-items:center;cursor:pointer;color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font)}
 .hx-video-mark[data-s=draft],.hx-video-mark[data-s=waiting],.hx-video-mark[data-s=pending]{background:var(--ui-draft)}
-.hx-video-mark[data-s=acknowledged]{background:var(--ui-ack)}
+.hx-video-mark[data-s=acknowledged],.hx-video-mark[data-s=done]{background:var(--ui-ack)}
 .hx-video-mark[data-s=resolved]{background:var(--ui-surface);color:var(--ui-resolved);border:2px solid var(--ui-resolved)}
 .hx-video-mark.active{box-shadow:0 0 0 4px var(--ui-pin-ring)}
 .hx-video-time{position:absolute;right:0;top:4px;color:var(--ui-muted);font:var(--ui-text-xs) var(--ui-mono)}
@@ -3273,8 +3296,7 @@ a.hx-jev-pop-text{text-decoration:underline;text-underline-offset:2px}
 .hx-layer-box .hx-stream{flex:1 1 auto}
 .hx-layer-box .hx-stream:has(>.hx-focused){min-height:min(60vh,420px)}
 .hx-layer-box .hx-threads>[data-act=comment]{align-self:flex-start;margin:0}
-.hx-layer-box .hx-handoff{flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2)}
-.hx-layer-box .hx-offline{font-size:var(--ui-text-xs);font-weight:var(--ui-weight-semibold);color:var(--ui-draft)}
+.hx-layer-box .hx-offline{border-top:1px solid var(--ui-border);padding:var(--ui-space-2) var(--ui-space-3);font-size:var(--ui-text-xs);font-weight:var(--ui-weight-semibold);color:var(--ui-draft)}
 .hx-layer .hx-toast{bottom:18px}
 /* the comment UI page a shell frames (shell #shell-ui-page): the panel is the whole page, its head closing it */
 .hx-comment-ui{margin:0;background:var(--ui-page)}
@@ -3849,11 +3871,17 @@ function renderPanel() {
   document.getElementById('hx-count').textContent = (named ? named + ' · ' : '') + conversationCount(shown.size, questions.length);
   const handoffState = host ? layerHandoffState() : pageHandoffState(renderHighlight());
   const drafts = handoffState.drafts;
-  document.getElementById('hx-drafts').textContent = handoffState.finish ? 'Ready to accept' : drafts + ' draft' + (drafts === 1 ? '' : 's');
+  // mockups #review-chrome: a mockup page sends each message as written, so its bar's note counts its open threads; a
+  // spec page's note is its own (specHandoffState).
+  const openThreads = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length;
+  document.getElementById('hx-drafts').textContent = handoffState.note || (handoffState.finish ? 'Ready to accept'
+    : MOCKUP_SPEC && sendsAsWritten() ? mockupOpenCounts({ open: openThreads, questions: 0 }) || 'No open threads'
+    : drafts + ' draft' + (drafts === 1 ? '' : 's'));
   const handoffButton = document.getElementById('hx-handoff');
   handoffButton.disabled = !handoffState.enabled;
-  // review-state #live-handoff: a spec page sends each message as written, so its one control is TBD open or Accept spec.
-  handoffButton.hidden = !host && sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
+  // review-state #live-handoff: every page sends each message as written, so its one control is Next TBD, TBD open, or
+  // Accept spec, and no Hand off.
+  handoffButton.hidden = sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
   handoffButton.textContent = handoffState.finish ? 'Accept spec' : handoffState.tbd ? tbdCountLabel('TBD open', handoffState.openTbds) : 'Hand off to agent →';
   const nextButton = document.getElementById('hx-next-tbd');
   nextButton.hidden = !handoffState.nextTbd;
@@ -3941,7 +3969,7 @@ function receiptOf(th) {
   const receipt = document.createElement('span');
   receipt.className = 'hx-receipt';
   receipt.dataset.s = th.status;
-  receipt.textContent = receiptWord(th.status);
+  receipt.textContent = receiptWord(th.status, th.doneIn);
   return receipt;
 }
 
@@ -4057,6 +4085,12 @@ function threadEntry(th, ctx) {
     d.dataset.waiting = '';
     first.querySelector('.hx-bubble').appendChild(waitingDot());
   }
+  if (th.status === 'done') { // threads #receipts: Resolve on a done thread's first bubble, this thread alone
+    const actions = first.appendChild(document.createElement('div'));
+    actions.className = 'hx-msg-actions';
+    actions.innerHTML = '<button class="hx-btn" type="button" data-act="resolve">Resolve</button>';
+    actions.firstChild.addEventListener('click', e => { e.stopPropagation(); resolveThread(th); });
+  }
   const place = ctx.place(th);
   if (ctx.chip !== false) d.appendChild(spotChip(spotWords(th, place), () => goToSpot(th)));
   for (const note of threadNotes(th, place)) d.appendChild(note);
@@ -4167,7 +4201,7 @@ function renderFocus(stream, holder, sheet) {
   if (q) return renderFocusedQuestion(card, q);
   delete card.dataset.question;
   card.dataset.thread = th.id;
-  if (th.status === 'acknowledged') {
+  if (['acknowledged', 'done'].includes(th.status)) {
     const resolve = head.appendChild(document.createElement('button'));
     resolve.className = 'hx-btn';
     resolve.type = 'button';
@@ -5110,13 +5144,13 @@ function renderBoxes(video, entries) {
 // A hand-off as a page writes it: `listed` its list of events, or for Accept spec the mockups it accepts.
 const handoffBody = listed => Object.assign({ id: humanId('h'), event: 'handoff', anchorId: '', target: null, quote: null, text: 'batch from ' + state.transport.mode, actor: 'human', createdAt: new Date().toISOString(), schemaVersion: 1 }, listed);
 
-// review-state #live-handoff (docs/adr/sent-as-written): a spec page sends each comment, reply, edit, and answer as it is
-// written; the mockup page, the comment layer, and the comment UI page still save drafts their Hand off sends.
-const sendsAsWritten = () => !LAYER_SERVICE && !COMMENT_UI && !reviewsMockup();
+// review-state #live-handoff (docs/adr/sent-as-written): every page, the spec page, the mockup page, a host page's
+// comment layer, and the comment UI page, sends each comment, reply, edit, answer, and Pick as it is written.
+const sendsAsWritten = () => true;
 
 function handoff() {
-  if (uiHost()) return handoffLayer(); // a held host page's drafts, as on the page (#ui-handoff)
-  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups));
+  if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
+  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
   const action = pageHandoffState(reviewed);
   if (action.tbd) return nextTbd();
   if (state.handoffPosting || !action.enabled) return;
@@ -5274,7 +5308,9 @@ const outboxEvents = () => outboxEntries().filter(inContext).map(outboxEvent);
 // stores both, and wake, the scan, and the last reviewed version read that hand-off as they read a batch.
 function save(body, route) {
   const sent = sendsAsWritten() && MESSAGE_EVENTS.includes(body.event);
-  const entries = [savedEntry(body, route)].concat(sent ? [savedEntry(handoffBody({ events: [body.id] }), route)] : []);
+  const entry = savedEntry(body, route);
+  // on a host page, its hand-off goes into the message's store, with its scope and subject (comment-layer #ui-handoff)
+  const entries = [entry].concat(sent ? [savedEntry(handoffBody({ events: [body.id] }), entry.scope ? entry : route)] : []);
   setOutbox(outboxEntries().concat(entries));
   ingest(entries.map(outboxEvent));
   flushOutbox();
@@ -5296,7 +5332,7 @@ async function drainOutbox() {
     try { result = await state.transport.postEvent(entry); } catch (_) { state.outboxBlocked = true; return; }
     setOutbox(outboxEntries().filter(waiting => waiting.name !== entry.name));
     if (result === 'refused') forgetEvent(entry.name);
-    else if (!LAYER_SERVICE && !uiHost() && !shell.held && sentEntry(entry)) ingest([], true); // its thread no longer waits to send (threads #receipts)
+    else if (!shell.held && sentEntry(entry)) ingest([], true); // its thread no longer waits to send (threads #receipts)
   }
   state.outboxBlocked = false;
 }
@@ -5367,7 +5403,7 @@ async function refresh() {
     state.lanes = (!Array.isArray(listed) && listed.stages) || { lane: null, stages: {} };
     if (!COMMENT_UI) keepLoaded(events);
     ingest(events.concat(outboxEvents()));
-    if (COMMENT_UI) { focusPicked(); sendMarks(); }
+    if (COMMENT_UI) { focusPicked(); takeTypedOnce(); sendMarks(); }
     const agentEvents = state.events.filter(e => e.actor === 'agent');
     const observation = handoffObservation(state.events, Date.now());
     document.getElementById('hx-agent').textContent = handoffAgentText(observation, wake, agentEvents[agentEvents.length - 1]);
@@ -5401,6 +5437,12 @@ async function watchSpec() {
     b.innerHTML = (moved ? 'Prototype' : MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(b);
+    // prompt-first-shaping #finish-current: Accept spec waits until the page shows the newest version; a plain file
+    // waits on threads and TBDs alone (#finish-plain-file).
+    if (!moved && state.transport.mode === 'http') {
+      state.stale = true;
+      renderPanel();
+    }
   }
   if (m) state.specMtime = state.specMtime || m;
 }
@@ -5502,7 +5544,7 @@ function keepPlace() {
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave, after the kept place's (saveTyped)
   if (sendsAsWritten()) { // its kept draft back in its box (keepTyped)
     takeTyped();
-    window.addEventListener('pageshow', e => { if (e.persisted) try { reviewStorage().setItem(TYPED_KEY, '{}'); } catch (_) { /* none */ } });
+    window.addEventListener('pageshow', typedShown);
   }
   renderHighlight();
   window.addEventListener('hashchange', arriveAtAddress);
@@ -5703,10 +5745,25 @@ function fitMockup() {
   return changed;
 }
 
-// #review-chrome: a mockup page's Hand off never becomes Accept spec or TBD open: it hands off this browser's drafts, with
-// Next TBD beside it while one of its questions is open.
+// #review-chrome: a mockup page's bar never offers Accept spec or TBD open: it shows its note, with Next TBD beside it
+// while one of its questions is open, and no Hand off, each message going as it is written (sendsAsWritten).
 function pageHandoffState(action) {
+  if (!COMMENT_UI && !reviewsMockup()) return specHandoffState(action); // the spec page's own bar
   return reviewsMockup() ? { ...action, finish: false, tbd: false, nextTbd: action.openTbds > 0, enabled: action.drafts > 0 } : action;
+}
+
+// prompt-first-shaping #finish-current: a spec page sends each message as written, so its bar holds no Hand off: Next
+// TBD while a TBD is open, Accept spec once the spec can be accepted, and a note saying what Accept spec waits on, the
+// first that holds: its open threads and its mockups' counted, as 2 open threads (the panel lists each mockup by its
+// screen, mockups #accept-gate); Reload to see the newest version once the agent edited the spec; Agent is changing this
+// spec while the lane's checkout holds an uncommitted change; No open threads while only open TBDs or mockup questions
+// remain; Ready to accept.
+function specHandoffState(action) {
+  const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
+    + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
+  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : state.stale ? 'Reload to see the newest version'
+    : state.uncommitted ? 'Agent is changing this spec' : action.finish ? 'Ready to accept' : 'No open threads';
+  return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }
 
 // The mockup's spec, beside its set's folder, at the same compared range (#review-chrome).
@@ -5718,8 +5775,8 @@ function mockupSpecAddress() {
 // at the start of the range bar's row, after the spec link, and on a phone at the end of the row under the range (CSS).
 // Shown only while the set told holds more than one screen and lists this page; Previous on the first and Next on the
 // last are disabled. Each opens its screen at once as that screen's Screens index row does (mockupHref, read on the
-// press, so at the base this page compares then), what was typed going as drafts as the page is left (#next-screen-press,
-// saveTyped), and its tooltip names the screen and its key, none on a phone (spec-page-design #keys-rule). Drawn again
+// press, so at the base this page compares then), what was typed kept in this browser as the page is left, sending
+// nothing (#next-screen-press, keepTyped), and its tooltip names the screen and its key, none on a phone (spec-page-design #keys-rule). Drawn again
 // only when what it shows changes (#next-screen-live).
 function renderPager(set) {
   mockup.set = set;
@@ -7307,28 +7364,52 @@ function saveTyped() {
 // browser's draft, no event: kept in this page's storage as the page is left, sending nothing, and shown in its box when
 // the page opens again. An Edit box left as it opened keeps nothing. The box keeps its text, so a page shown again from
 // the browser's cache shows it there; the kept copy is dropped once shown (takeTyped), so it is only ever in one place.
-const TYPED_KEY = 'spec-chat:typed:' + REVIEW_DIR;
+// Kept per page: a spec page's by its spool, a host page's by its address, and on the comment UI page by the address
+// of the page it shows.
+const typedKey = () => 'spec-chat:typed:' + (COMMENT_UI ? (ui.page ? ui.page.page : '') : LAYER_SERVICE ? location.href.split('#')[0] : REVIEW_DIR);
 function keepTyped() {
+  if ((LAYER_SERVICE || COMMENT_UI) && typedTaken !== typedKey()) return; // its kept draft not yet shown: it stays
   const c = state.composer;
   const th = state.focusThread && state.threads.get(state.focusThread);
   const text = c && (c.text || '').trim();
   const kept = {};
   if (text && !(c.kind === 'edit' && text === c.opened.trim())) kept.composer = Object.assign({}, c, { text: c.text });
   if (th && replyVerb(th) && focusView.text.trim()) kept.reply = { threadId: th.id, text: focusView.text };
-  try { reviewStorage().setItem(TYPED_KEY, JSON.stringify(kept)); } catch (_) { /* nothing to keep it in */ }
+  try { reviewStorage().setItem(typedKey(), JSON.stringify(kept)); } catch (_) { /* nothing to keep it in */ }
 }
 
-// The kept draft, shown in its box: a comment's at its block in the conversation, a reply's or an edit's in its thread
-// focused once the thread is read.
+// A page shown again from the browser's cache shows its draft in its box: its kept copy is dropped.
+function typedShown(e) {
+  if (e.persisted) try { reviewStorage().setItem(typedKey(), '{}'); } catch (_) { /* none */ }
+}
+
+// On a host page and the comment UI page, the kept draft is taken once the page's items and threads are read, once per
+// page shown.
+let typedTaken = null;
+function takeTypedOnce() {
+  if (typedTaken === typedKey()) return;
+  typedTaken = typedKey();
+  takeTyped();
+}
+
+// The kept draft, shown in its box: a comment's at its block in the conversation, or on a host page in its item's box;
+// a reply's or an edit's in its thread focused once the thread is read.
 function takeTyped() {
   let kept = null;
   try {
-    kept = JSON.parse(reviewStorage().getItem(TYPED_KEY) || 'null');
-    reviewStorage().setItem(TYPED_KEY, '{}');
+    kept = JSON.parse(reviewStorage().getItem(typedKey()) || 'null');
+    reviewStorage().setItem(typedKey(), '{}');
   } catch (_) { return; }
   if (!plainObject(kept)) return;
   const c = plainObject(kept.composer) && typeof kept.composer.text === 'string' ? kept.composer : null;
   const reply = plainObject(kept.reply) && typeof kept.reply.text === 'string' && typeof kept.reply.threadId === 'string' ? kept.reply : null;
+  if (c && c.kind === 'comment' && plainObject(c.route)) {
+    const item = liveItems().find(it => sameItem(it, c.route));
+    if (!item) return;
+    state.composer = Object.assign({}, c, { route: { scope: item.scope, subject: item.subject, store: storeOf(item) } });
+    layer.open = item;
+    return LAYER_SERVICE ? renderLayer(true) : renderPanel();
+  }
   if (c && c.kind === 'comment' && typeof c.anchorId === 'string') {
     return openComposer(c.anchorId, c.target || null, c.quote || null, c.text, spotFields(c));
   }
@@ -7337,11 +7418,14 @@ function takeTyped() {
   if (c && c.kind === 'edit') state.composer = c;
   if (reply) focusView.text = reply.text;
   state.focusThread = state.activeThread = threadId;
+  const th = state.threads.get(threadId); // on a host page, read before its draft is taken
+  if (th && (LAYER_SERVICE || uiHost())) layer.open = liveItems().find(item => sameItem(item, th.ev)) || layer.open;
+  if (LAYER_SERVICE) return renderLayer(true);
   openPanel(true);
   renderPanel();
 }
 
-// #shell-roles-held, #shell-roles-late: text typed in its composer saved as a draft, then its comment UI removed.
+// #shell-roles-held, #shell-roles-late: text typed in its composer kept as this browser's draft, then its comment UI removed.
 function becomeHeld() {
   shell.held = true; // before the saves: a held page reads no thread, so its outbox only sends them
   saveTyped();
@@ -7397,7 +7481,7 @@ function shellMessage(data) {
   if (data.type === 'spec-chat-marks') return takeMarks(data);
 }
 
-const MARK_STATUSES = ['draft', 'pending', 'acknowledged', 'resolved'];
+const MARK_STATUSES = ['pending', 'acknowledged', 'done', 'resolved'];
 // #shell-fields-marks: a thread as a held page draws it: its spot, number, review status, and whether it waits. A host
 // page's thread is its item's by subject.
 function markThread(t) {
@@ -7624,6 +7708,7 @@ async function bootCommentUI() {
   setInterval(refresh, 2000);
   window.addEventListener('online', refresh);
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave
+  window.addEventListener('pageshow', typedShown);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (state.composer) { state.composer = null; renderPanel(); } else if (state.focusThread || state.focusQuestion) closeFocus(false);
@@ -7717,6 +7802,7 @@ function takePublish(data) {
 }
 
 function showPage(page, fresh) {
+  if (fresh && ui.page && typedTaken === typedKey()) keepTyped(); // the page it showed is left (review-state #offline-leave)
   ui.frame = page.frame;
   ui.page = page;
   ui.sent = ''; // a page that published again drew nothing yet
@@ -7834,9 +7920,9 @@ function sendMarks() {
 /* ---------------- comment layer (comment-layer.spec.html) ----------------
  * A host page loads this runtime from <url>/static/comment-layer.js (#load). Each element the host anchors with a
  * subject, a scope, and a kind (#anchor-table) gets a comment control, and the spec page's pins, thread cards,
- * composer, Hand off, fruit names, live read, and outbox above draw on that element, in an overlay of the layer's own
- * (#ui, #ui-style). Only items whose store the service names get a control, so every save names the store it goes to
- * and Hand off writes one hand-off into each (#ui-handoff): with the service unreachable, refusing this origin, or no
+ * composer, fruit names, live read, and outbox above draw on that element, in an overlay of the layer's own
+ * (#ui, #ui-style). Only items whose store the service names get a control, so every message sent names the store it
+ * goes to, and its own hand-off goes there with it (#ui-handoff): with the service unreachable, refusing this origin, or no
  * scope answered, nothing draws (#scope-rule, #ui-absent).
  */
 const LAYER_ANCHOR = '[data-comment-subject][data-comment-scope][data-comment-kind]';
@@ -7890,6 +7976,7 @@ async function bootLayer() {
   window.addEventListener('resize', scheduleLayerPlace);
   window.addEventListener('online', readLayer);
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave
+  window.addEventListener('pageshow', typedShown);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && layer.open) closeLayerBox(); });
   readLayer();
 }
@@ -8059,6 +8146,7 @@ async function refreshLayer() {
   }
   if (COMMENT_UI && subjects !== layer.subjects) return; // the shell relayed another page meanwhile
   ingest(read.concat(outboxEvents()), storesChanged || learned);
+  if (!failed) takeTypedOnce();
   renderOffline();
   if (COMMENT_UI) { focusPicked(); return sendMarks(); }
   scheduleLayerPlace(); // a host's text may have moved under its marks since the last read
@@ -8068,14 +8156,14 @@ async function refreshLayer() {
 // names the store the service named for its subject before it was written, so one not yet read back folds there too.
 const layerStore = e => (e.scope || '') + '\n' + (e.store || '');
 
-function foldLayerThreads(events) {
+function foldLayerThreads(events, unsent) {
   const stores = new Map();
   for (const e of events) {
     const key = layerStore(e);
     if (!stores.has(key)) stores.set(key, []);
     stores.get(key).push(e);
   }
-  const threads = [...stores.values()].flatMap(list => [...foldThreads(list).values()]);
+  const threads = [...stores.values()].flatMap(list => [...foldThreads(list, unsent).values()]);
   threads.sort((a, b) => a.ev.name < b.ev.name ? -1 : 1);
   return new Map(threads.map(th => [th.id, th]));
 }
@@ -8085,35 +8173,6 @@ function layerRoute(event, route) {
   if (route) return { scope: route.scope, subject: route.subject, store: route.store };
   const th = state.threads.get(event.threadId) || state.threads.get(event.respondsTo);
   return th ? { scope: th.ev.scope, subject: th.ev.subject, store: th.ev.store } : {};
-}
-
-// #ui-handoff: this browser's drafts on the page, one hand-off into each store that holds them, each listing its own.
-// The outbox is shared by every host page of this service in this browser: another page's waiting drafts stay drafts.
-function handoffLayer() {
-  if (state.handoffPosting) return;
-  const items = liveItems();
-  const stores = new Map();
-  for (const e of state.events) {
-    if (!items.some(item => item.scope === e.scope)) continue;
-    const key = layerStore(e);
-    if (!stores.has(key)) stores.set(key, []);
-    stores.get(key).push(e);
-  }
-  const drafts = layerDrafts();
-  let sent = 0;
-  for (const list of stores.values()) {
-    const mine = new Set(handoffEvents(list, state.reviewer.browser));
-    const listed = list.filter(e => mine.has(e.body.id) && items.some(item => sameItem(item, e)));
-    if (!listed.length) continue;
-    const { scope, subject, store } = listed[0];
-    save({ id: humanId('h'), event: 'handoff', anchorId: '', target: null, quote: null, text: 'batch from ' + state.transport.mode,
-      events: listed.map(e => e.body.id), actor: 'human', createdAt: new Date().toISOString(), schemaVersion: 1 }, { scope, subject, store });
-    sent++;
-  }
-  if (!sent) return;
-  state.handoffPosting = true; // until this hand-off's send settles: a double tap writes one
-  toast('Handed off ' + drafts + ' comment' + (drafts === 1 ? '' : 's') + ', agent notified');
-  refresh().finally(() => { state.handoffPosting = false; });
 }
 
 // This browser's draft threads on the page's items.
@@ -8255,26 +8314,13 @@ function renderLayerBox() {
     start.addEventListener('click', () => openLayerComposer(layer.open));
     nodes.push(start);
   }
-  // Hand off, and no Accept spec: a host page hands off drafts only (comment-layer #ui-same).
-  const bar = document.createElement('div');
-  bar.className = 'hx-handoff';
-  const drafts = layerDrafts();
-  const note = bar.appendChild(document.createElement('span'));
-  note.className = 'hx-note';
-  note.id = 'hx-drafts';
-  note.textContent = drafts + ' draft' + (drafts === 1 ? '' : 's');
-  const offline = bar.appendChild(document.createElement('span'));
+  // No hand-off control: a host page sends each comment as it is written (comment-layer #ui-same); only the offline
+  // notice, while changes wait to send (review-state #offline).
+  const offline = document.createElement('span');
   offline.className = 'hx-offline';
   offline.id = 'hx-offline';
   offline.setAttribute('role', 'status');
   offline.hidden = true;
-  const send = bar.appendChild(document.createElement('button'));
-  send.type = 'button';
-  send.className = 'hx-btn pri';
-  send.id = 'hx-handoff';
-  send.textContent = 'Hand off to agent →';
-  send.disabled = !drafts;
-  send.addEventListener('click', handoffLayer);
   // The stream and its conversation stay in the box, so a focused thread's field and a new comment's keep their typing
   // and their focus through a live read; the conversation stays where it was read, and at its bottom when it was there.
   const prior = stream.querySelector(':scope > .hx-threads');
@@ -8284,7 +8330,7 @@ function renderLayerBox() {
   drawChildren(list, nodes);
   for (const old of box.querySelectorAll(':scope > :not(.hx-stream,.hx-veil)')) old.remove();
   box.prepend(head);
-  box.append(bar);
+  box.append(offline);
   list.scrollTop = stick ? list.scrollHeight : top;
   renderFocus(stream, box, false);
   renderOffline();

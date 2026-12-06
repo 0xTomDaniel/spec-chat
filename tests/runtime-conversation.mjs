@@ -349,6 +349,54 @@ try {
   assert.equal(await page.locator('.hx-focused .hx-bubble').count(), 3);
   await page.close();
 
+  // #acceptance-receipt-done: the reviewer's sent comment the agent answered as done nine seconds later (spools.py
+  // agent_done): its receipt reads Done in 9 s, in the answered color, its bubble shows the waiting dot, and Resolve
+  // shows on that bubble's row.
+  page = await open('threads-done', { own: true });
+  await openPanel(page);
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts, e.dot]), [['me', ['Filter by region too?'], ['Done in 9 s'], true]]);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hx-threads > .hx-entry > .hx-msg [data-act=resolve]')]
+    .map(b => [b.textContent, b.closest('.hx-msg').querySelector('.hx-text').textContent])), [['Resolve', 'Filter by region too?']]);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.hx-pin')).backgroundColor),
+    await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color), 'Done in its pin\'s color');
+  await page.close();
+
+  // #acceptance-done-resolve: Resolve on the done thread's bubble folds it to one line, Resolved and its first message's
+  // first words, opening nothing; stored, a reload reads it so.
+  page = await open('threads-done-resolve', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads [data-act=resolve]');
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.resolved, e.bubbles]), [['Resolved · Filter by region too?', []]]);
+  assert.equal(await page.locator('.hx-focused').count(), 0, 'Resolve opens nothing');
+  await page.reload();
+  await openPanel(page);
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  assert.deepEqual((await conversation(page)).map(e => e.resolved), ['Resolved · Filter by region too?']);
+  await page.close();
+
+  // #acceptance-done-reply: a reply sent in the done thread reads Sent under it, and the thread shows no waiting dot, on
+  // its bubble or its pin: it is back with the agent.
+  page = await open('threads-done-reply', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads .hx-bubble');
+  await page.fill('.hx-focused textarea', 'Sort the regions by name.');
+  await page.click('.hx-focused [data-act=save]');
+  await page.waitForFunction(() => document.querySelectorAll('.hx-focused .hx-bubble').length === 3);
+  await page.waitForFunction(() => document.querySelector('.hx-focused .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.hx-focused .hx-msg')].map(m => [m.querySelector('.hx-text').textContent,
+    m.querySelector('.hx-receipt')?.textContent ?? null, Boolean(m.querySelector('.hx-dot'))])),
+  [['Filter by region too?', null, false], ['Done: the filter lists regions too.', null, false], ['Sort the regions by name.', 'Sent', false]]);
+  await page.click('.hx-focused [data-act=back]');
+  await page.waitForSelector('.hx-focused', { state: 'detached' });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.receipts, e.dot]), [[['Sent'], false]]);
+  assert.equal(await page.locator('#hx-threads [data-act=resolve]').count(), 0, 'no Resolve once it is back with the agent');
+  assert.equal(await page.locator('.hx-pin .hx-dot').count(), 0, 'no dot on its pin');
+  await page.close();
+
   // #acceptance-waiting-root: the thread whose last message is the agent's shows a dot on its first message; the one
   // ending with the reviewer's shows none. #acceptance-waiting-pin: with the panel closed, its block's pin shows the dot.
   page = await open('threads-waiting', { own: true });
@@ -574,7 +622,7 @@ try {
   await page.close();
 
   // #acceptance-video-layer, comment-layer #ui-same: on a host page, an anchored item's paused video; the item's comment
-  // control opened and a comment saved: the item's conversation shows its bubble with a chip reading that moment. The
+  // control opened and a comment sent: the item's conversation shows its bubble with a chip reading that moment. The
   // host's look stays its own: no rail and no box under its video (comment-layer #ui-place).
   page = await open('layer-video', { page: 'docs/pane.html' });
   const HOSTED = '.item[data-comment-label="Report walkthrough"] video';
@@ -657,7 +705,7 @@ try {
   await page.close();
 
   // #acceptance-stage-lane, -none, comment-layer #anchor-lane: an item in a scope that holds no spec; its anchor names a
-  // lane the box names at QA, or none. The comment saved through its control shows the tag QA, or no tag, and carries it.
+  // lane the box names at QA, or none. The comment sent through its control shows the tag QA, or no tag, and carries it.
   for (const [collection, scope, stage] of [['layer-stage-lane', 'stage-lane-evidence', 'QA'], ['layer-stage-none', 'stage-none-evidence', null]]) {
     page = await open(collection, { page: 'docs/pane.html' });
     await page.click('.hx-layer-control[aria-label="Comment on Weekly report QA run"]');
@@ -666,10 +714,10 @@ try {
     await page.waitForSelector('.hx-layer-box .hx-threads > .hx-entry');
     const author = await page.evaluate(() => JSON.parse(localStorage.getItem('spec-chat:reviewer')).author);
     assert.deepEqual(await heads(page, 'layer'), [['Which criteria did this run skip?', author, stage]], collection);
-    const stored = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
-      .map(e => e.body), scope), 1, collection + ': the comment');
-    assert.equal(stored.length, 1, collection + ': one comment stored');
-    const [hosted] = stored;
+    const sent = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
+      .map(e => e.body), scope), 2, collection + ': the comment and its hand-off');
+    const [hosted] = sent.filter(e => e.event === 'comment');
+    assert.deepEqual(sent.filter(e => e.event === 'handoff').map(e => e.events), [[hosted.id]], collection + ': one comment sent, with its own hand-off');
     assert.equal(hosted.stage ?? null, stage, collection + ': the comment carries its lane\'s stage');
     assert.equal(hosted.lane ?? null, stage ? 'qa-20' : null, collection + ': and records the lane it took it from');
     await page.close();

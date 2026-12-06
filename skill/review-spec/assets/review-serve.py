@@ -869,6 +869,27 @@ def _head_commit(mount):
     return commit
 
 
+def _uncommitted(mount):
+    """Whether local Git reports an uncommitted change in the row's checkout, a new file included, Spec Chat's own spools
+    (*.review) aside (prompt-first-shaping #finish-committed); False without Git, as a plain file reads none
+    (#finish-plain-file)."""
+    root = mount.get("root")
+    if not root or mount.get("git") is False:
+        return False
+    out = _git(root, "status", "--porcelain", "-z", "--", ".", optional=True)
+    if not out:
+        return False
+    entries = out.decode("utf-8", "surrogateescape").split("\0")
+    paths, skip = [], False
+    for entry in entries:
+        if skip or len(entry) < 4:  # a rename's source, or the end
+            skip = False
+            continue
+        skip = entry[0] in "RC"
+        paths.append(entry[3:])
+    return any(not any(part.endswith(".review") for part in path.rstrip("/").split("/")) for path in paths)
+
+
 def _mockup_version(mount, path):
     """The version a mockup's page shows, which Accept spec names (mockups #accept-set): a drawn mockup's page version;
     a prototype mockup's round's commit, its newest round video's, else the commit its lane is at."""
@@ -1390,9 +1411,7 @@ def _gate(open_tbds, reading, version, fact):
         return "Decision open", True, "attention"
     if waiting - {"draft", "pending"}:
         return "Reply waiting", True, "attention"  # an agent reply answers the thread's newest human message
-    if "draft" in waiting:
-        return "Draft not sent", True, "attention"
-    if "pending" in waiting:
+    if waiting & {"draft", "pending"}:  # a stored message no hand-off lists reads as sent
         return "With the agent", False, "running"
     if fact.get("accepted"):
         return "Accepted " + fact["accepted"][:7], False, "pass"
@@ -1730,6 +1749,7 @@ class WakeController:
     def __init__(self, server, runs=None):
         self.server = server
         self.stop_event = threading.Event()
+        self.stored = threading.Event()  # a hand-off was stored: poll at once (host-wake #wake-rule-poll)
         self.lock = threading.Lock()
         self.runs = ServiceRuns() if runs is None else runs  # the wake commands it starts, which stop ends
         self.states = {}  # resource id -> (state, reason), what /api/events reports
@@ -1742,6 +1762,7 @@ class WakeController:
         """Wake ends with the service: no wake command starts after this, and the one still running is ended, its
         whole process group, and reaped, so no wake command runs on or writes once the service is gone."""
         self.stop_event.set()
+        self.stored.set()
         self.runs.stop()
 
     def status(self, resource_id):
@@ -1931,13 +1952,19 @@ class WakeController:
         for resource_id in set(self.batches) - listed:
             del self.batches[resource_id]
 
+    def handed_off(self):
+        """host-wake #wake-rule-poll: the service stored a hand-off, so its batch is checked at once, not at the next
+        poll; one stored while a poll runs gets a poll of its own after it."""
+        self.stored.set()
+
     def run(self):
         while not self.stop_event.is_set():
+            self.stored.clear()
             try:
                 self.poll()
             except Exception as exc:  # keep waking other rows after an unexpected error
                 print("review-serve: wake poll failed: %s" % exc, file=sys.stderr, flush=True)
-            self.stop_event.wait(WAKE_POLL_SECONDS)
+            self.stored.wait(WAKE_POLL_SECONDS)
 
 
 class MountHandler(SimpleHTTPRequestHandler):
@@ -2462,7 +2489,8 @@ listenHost();
         steps, each spec anchor its walkthrough's steps name, to those steps' names in order; open, its open threads by
         the spool fold, None when its spool is unreadable; questions, its open questions, None when its file is
         unreadable. A spec with no set has none. The route reads each mockup again only after an edit and each spool
-        after a change."""
+        after a change. Beside the set, uncommitted: whether local Git reports an uncommitted change in the checkout
+        the spec's row names, read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
         mount, _, relative = self._resolve_path(query.get("path", [""])[0], spec_only=True)
         if not mount:
             return self._json({"error": "bad path"}, 400)
@@ -2479,7 +2507,7 @@ listenHost();
                            **({"route": route, "directions": directions} if version is not None else {}),
                            "illustrates": illustrates, "steps": steps, "open": reading["counts"][0] if reading else None,
                            "questions": questions if version is not None else None})
-        return self._json({"mockups": result})
+        return self._json({"mockups": result, "uncommitted": _uncommitted(mount)})
 
     def _jev(self, query):
         started = time.monotonic()
@@ -2681,6 +2709,8 @@ listenHost();
             return self._json({"error": "event not stored"}, 503)
         if not stored:
             return self._json({"error": "event file exists with different bytes"}, 409)
+        if event_name == "handoff":
+            self.server.wake_controller.handed_off()
         if placed is None and event_name == "handoff" and "events" not in event:
             # Accept spec writes the hand-off without a list: open candidates are recorded ignored (project-rules
             # #dismiss-trace). A failed trace never fails the stored hand-off.

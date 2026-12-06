@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,8 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 
 // The fixture: specs with one criterion a mockup part illustrates and one none does, each with its own set and spools.
 const repo = mkdtempSync(join(tmpdir(), 'spec-mockups-'));
+// Removed on exit (AGENTS.md, Run all tests), after the server's stop below, which is prepended.
+process.on('exit', () => rmSync(repo, { recursive: true, force: true, maxRetries: 5 }));
 const specs = join(repo, 'docs/specs');
 mkdirSync(specs, { recursive: true });
 cpSync(resolve(root, 'docs/specs/.viz'), join(specs, '.viz'), { recursive: true });
@@ -174,7 +176,7 @@ const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-
   stdio: 'ignore', env: { ...process.env, HOME: join(repo, '.home'), XDG_STATE_HOME: join(repo, '.state'), XDG_CONFIG_HOME: join(repo, '.config'), HERDR_SOCKET_PATH: '' },
 });
 // Stop the server on any exit, also when a step throws before the finally below.
-process.on('exit', () => server.kill());
+process.prependListener('exit', () => server.kill());
 const service = `http://127.0.0.1:${port}`;
 const url = name => `${service}/specs/${name}.spec.html`;
 const mockupUrl = name => `${service}/specs/mockups/${name}/01-host-page.mockup.html`;
@@ -266,8 +268,8 @@ try {
   await waits.click('#hx-dock-open');
   await waits.waitForSelector('.hx-panel .hx-mockup-open a');
   assert.deepEqual(await openList(waits), [{ text: 'Host page · 1 open thread', href: mockupUrl('waits'), shown: true }], 'the panel lists the mockup with its open thread as a link to its page');
-  assert.equal(await waits.textContent('#hx-handoff'), 'Hand off to agent →', 'no Accept spec while a mockup thread is open');
-  assert.equal(await waits.isDisabled('#hx-handoff'), true, 'nothing to hand off');
+  assert.equal(await waits.isVisible('#hx-handoff'), false, 'no Accept spec while a mockup thread is open, and no Hand off');
+  assert.equal(await waits.textContent('#hx-drafts'), '1 open thread', 'the bar\'s note counts the mockup\'s open thread');
   // #acceptance-accept-offered: the mockup's thread resolved, Accept spec is offered and the list is gone.
   resolveThread(mockupReview('waits'), 'u-mock', 'desktop-thread');
   await handoffText(waits, 'Accept spec');
@@ -295,7 +297,8 @@ try {
     return { inside: box.left >= 0 && box.right <= innerWidth, scroll: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
   });
   assert.deepEqual(fit, { inside: true, scroll: true }, 'the chip sits within the screen\'s width with no horizontal scrolling');
-  await small.waitForFunction(() => document.querySelector('.hx-toolbar #hx-handoff')?.textContent === 'Hand off to agent →');
+  await small.waitForFunction(() => document.querySelector('.hx-toolbar #hx-drafts')?.textContent === '1 open thread');
+  assert.equal(await small.isVisible('.hx-toolbar #hx-handoff'), false, 'no Accept spec while a mockup thread is open, and no Hand off');
   await small.tap('#hx-dock-open');
   await small.waitForSelector('.hx-panel .hx-mockup-open a');
   assert.deepEqual(await openList(small), [{ text: 'Host page · 1 open thread', href: mockupUrl('phone'), shown: true }], 'the phone panel lists the mockup as a link within the screen');
@@ -342,8 +345,8 @@ try {
   await asks.click('#hx-dock-open');
   await asks.waitForSelector('.hx-panel .hx-mockup-open a');
   assert.deepEqual(await openList(asks), [{ text: 'Host page · 1 open question', href: mockupUrl('asks'), shown: true }], 'the panel lists the mockup with its open question');
-  assert.equal(await asks.textContent('#hx-handoff'), 'Hand off to agent →', 'no Accept spec while a mockup question is open');
-  assert.equal(await asks.isDisabled('#hx-handoff'), true);
+  assert.equal(await asks.isVisible('#hx-handoff'), false, 'no Accept spec while a mockup question is open, and no Hand off');
+  assert.equal(await asks.textContent('#hx-drafts'), 'No open threads');
   // #acceptance-chip-step: the chip of a criterion the second step illustrates opens the mockup page at that step.
   assert.deepEqual(await chips(asks, 'acceptance-plain'), ['See mockup · Host page'], 'a step illustrating a criterion gives it a chip');
   await asks.click('#hx-panel-toggle');
@@ -471,6 +474,9 @@ try {
   await phoneScreens.waitForURL(`${service}/specs/mockups/screens/02-weekly-report.mockup.html?base=main`);
   await phoneScreens.close();
 
+  // The agent commits the screens it added: Accept spec waits on no uncommitted change (prompt-first-shaping #finish-committed).
+  git('add', '--', 'docs/specs/mockups/screens/03-settings.mockup.html', 'docs/specs/mockups/screens/04-empty-state.mockup.html');
+  git('commit', '-qm', 'screens added');
   // A spec with no set: no chip, and Accept spec names no mockup.
   const plain = await open(desktop, 'plain');
   // #acceptance-screen-index-none: no Screens index, and the first section follows the header.

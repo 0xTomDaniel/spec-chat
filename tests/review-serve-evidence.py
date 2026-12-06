@@ -461,13 +461,15 @@ class IndexGatesTest(ProviderHarness):
         (directory / ("%d-%s-%s.json" % (stamp, body["event"], body["id"]))).write_text(json.dumps(body))
 
     def thread(self, root, name, *steps):
-        """A comment, then each step: handoff, reply (the agent's), resolve."""
+        """A comment, then each step: handoff, reply (the agent's), done (the agent's reply as done), resolve."""
         self.event(root, name, "human", 100, id="c", event="comment", anchorId="x", text="c", browser="b")
         for stamp, step in enumerate(steps, 101):
             if step == "handoff":
                 self.event(root, name, "human", stamp, id="h%d" % stamp, event="handoff", events=["c"], browser="b")
             elif step == "reply":
                 self.event(root, name, "agent", stamp, id="r", event="reply", respondsTo="c", status="acknowledged")
+            elif step == "done":
+                self.event(root, name, "agent", stamp, id="r", event="reply", respondsTo="c", status="done")
             elif step == "resolve":
                 self.event(root, name, "human", stamp, id="s", event="status", respondsTo="c", threadId="c",
                            status="resolved")
@@ -493,20 +495,20 @@ class IndexGatesTest(ProviderHarness):
         return result, body
 
     def test_each_gate_word_and_its_part(self):
-        """#acceptance-index-gate-decision, -reply, -draft, -agent, -ready, -accepted, #acceptance-index-sections."""
+        """#acceptance-index-gate-decision, -reply, -done, -agent, -ready, -accepted, #acceptance-index-sections."""
         commit = "0123456789abcdef0123456789abcdef01234567"
         service = self.fake(body={"specs": {"abc7/docs/specs/accepted.spec.html": {"accepted": commit}}})
         url, root = self.lanes([
             ("abc1", "decision", spec_page("Decision", '<p data-spec-tbd>Which one?</p>')),
             ("abc2", "reply", spec_page("Reply")),
-            ("abc3", "draft", spec_page("Draft")),
+            ("abc3", "done", spec_page("Done")),
             ("abc4", "agent", spec_page("Agent", '<p data-spec-tbd="later">Later work.</p>')),
             ("abc5", "ready", spec_page("Ready")),
             ("abc7", "accepted", spec_page("Accepted")),
         ])
         self.thread(root, "decision", "handoff")
         self.thread(root, "reply", "handoff", "reply")
-        self.thread(root, "draft")
+        self.thread(root, "done", "handoff", "done")
         self.thread(root, "agent", "handoff")
         self.thread(root, "ready", "handoff", "reply", "resolve")
         with self.plugged(service.url):
@@ -514,7 +516,7 @@ class IndexGatesTest(ProviderHarness):
         self.assertEqual(lanes, {
             "ABC-1": ("Needs you", "1 needs you", None, {"Decision": ["Decision open", "1 open"]}),
             "ABC-2": ("Needs you", "1 needs you", None, {"Reply": ["Reply waiting", "1 open"]}),
-            "ABC-3": ("Needs you", "1 needs you", None, {"Draft": ["Draft not sent", "1 open"]}),
+            "ABC-3": ("Needs you", "1 needs you", None, {"Done": ["Reply waiting", "1 open"]}),
             "ABC-5": ("Needs you", "1 needs you", None, {"Ready": ["Ready to accept", "1 resolved"]}),
             "ABC-4": ("In progress", "Nothing needs you", None, {"Agent": ["With the agent", "1 open"]}),
             "ABC-7": ("In progress", "Nothing needs you", None, {"Accepted": ["Accepted 0123456"]}),
@@ -524,7 +526,7 @@ class IndexGatesTest(ProviderHarness):
         self.assertEqual(len(service.requests), 1)
         asked = urlparse(service.requests[0])
         self.assertEqual(asked.path, "/ev/review-facts")
-        pairs = (("abc1", "decision"), ("abc2", "reply"), ("abc3", "draft"), ("abc4", "agent"), ("abc5", "ready"),
+        pairs = (("abc1", "decision"), ("abc2", "reply"), ("abc3", "done"), ("abc4", "agent"), ("abc5", "ready"),
                  ("abc7", "accepted"))
         self.assertEqual(sorted(parse_qs(asked.query)["path"]), sorted("%s/docs/specs/%s.spec.html" % pair for pair in pairs))
         self.assertEqual(sorted(parse_qs(asked.query)["lane"]), sorted(slug for slug, _ in pairs))
@@ -803,7 +805,7 @@ class StageTest(ProviderHarness):
         # abc1 holds a lane's spec; main holds a spec under a slug that is no lane key; evidence and abc9 hold none.
         self.url = self.review_server([row("abc1"), row("main"), {"id": "scope:evidence", "slug": "evidence",
                                        "scope_row": True}, {"id": "scope:abc9", "slug": "abc9", "scope_row": True}])
-        self.servers[-1].wake_controller = type("Wake", (), {"status": lambda self, target: None})()
+        self.servers[-1].wake_controller = type("Wake", (), {"status": lambda self, target: None, "handed_off": lambda self: None})()
 
     def stages(self, path):
         """The X-Spec-Chat-Stages an events read answers, decoded, or None."""

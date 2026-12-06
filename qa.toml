@@ -220,11 +220,21 @@ path = "{review}/tbd-open-jump/docs/specs/report.spec.html"
 path = "{review}/tbd-open-wrap/docs/specs/report.spec.html"
 [nav.acceptance-mobile-composer]
 path = "{review}/mobile-composer/docs/specs/report.spec.html"
+# When Accept spec waits (prompt-first-shaping #finish-current): Report filters, no open TBD. accept-stale: its one thread
+# resolved; the agent edits the spec while the review panel is open. accept-uncommitted: so too, with the agent's edit
+# uncommitted in its worktree. accept-open-thread: its one thread answered as done (reset.sh, spools.py).
+[nav.acceptance-accept-stale]
+path = "{review}/accept-stale/docs/specs/later-only.spec.html"
+[nav.acceptance-accept-uncommitted]
+path = "{review}/accept-uncommitted/docs/specs/later-only.spec.html"
+[nav.acceptance-accept-open-thread]
+path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
-# viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A draft comment
-# on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Comment. The
-# bottom toolbar holds the drafts note, Next TBD (2), and "Hand off to agent →"; "Open review sidebar" opens the panel.
-# - mobile-one-control: after the draft, open the review panel.
+# viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
+# on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The
+# bottom toolbar holds the bar's note (1 open thread), Next TBD (2), and no Hand off button; "Open review sidebar" opens
+# the panel.
+# - mobile-one-control: after the comment, open the review panel.
 # - mobile-count: the first value on "The report page shows totals per week.", the second on another paragraph.
 # - mobile-handoff-wake: the owner's wake is a line the fixture's wake provider (reset.sh) logs; no screen shows it.
 # - mobile-handoff-frame, served-reload-*: the test host frames the spec with no origin; reloading the page is its frame
@@ -341,6 +351,20 @@ path = "{review}/agent-scan/docs/specs/report.spec.html"
 path = "{review}/name-reply/docs/specs/report.spec.html"
 [nav.acceptance-typed-kept]
 path = "{review}/typed-kept/docs/specs/report.spec.html"
+# Jev collections (tests/fixtures/qa/spools.py JEV_DOWN, MOVED; serve.py answers them):
+# - neutral: jev-down's report spec holds the criterion "The report prints its weekly totals on one page.", whose
+#   coverage question the fixture's Jev and general LLM both fail. Open its Jev marker's popover, then hover its note:
+#   Jev unavailable, muted, its sentence shown on hover. Comment stays available.
+# - move: jev-move's spec holds Papaya's sent comment on a passage the agent moved to the behavior section, removing its
+#   anchor. Open the review panel: under that thread's first message Jev reads Possibly moved to; press Move comment here.
+# - move-all: jev-move-all's holds two such comments and Mango's on the totals criterion. Open the review panel and
+#   press Move all (2) in the conversation.
+[nav.acceptance-neutral]
+path = "{review}/jev-down/docs/specs/report.spec.html"
+[nav.acceptance-move]
+path = "{review}/jev-move/docs/specs/report.spec.html"
+[nav.acceptance-move-all]
+path = "{review}/jev-move-all/docs/specs/report.spec.html"
 # spec-page-design #acceptance-icons, #acceptance-icons-dock, #acceptance-receipt-case: qa-1's report spec holds a
 # draft, a handed-off, a replied, and a resolved thread (spools.py every_status). Its page opens with the review panel
 # closed; the thread dock is the column of buttons at the top right, its first the one named "Open review sidebar".
@@ -395,7 +419,7 @@ path = "{review}/qa-4/docs/specs/later-only.spec.html"
 #   no spec there is served without a row; that case is proven by tests/review-serve-multi.py
 #   test_index_settles_specs_served_without_a_row_in_a_closed_disclosure.
 # - index-gate-decision: read QA-1's Weekly report row (open TBDs and a handed-off thread).
-# - index-gate-reply: read the QA-6 lane. index-gate-draft: read the QA-7 lane.
+# - index-gate-reply: read the QA-6 lane. index-gate-done: read the QA-7 lane, whose comment the agent answered as done.
 # - index-gate-agent: read the QA-3 lane. index-gate-ready, index-no-provider: read the QA-4 lane.
 # - index-gate-sent: click the QA-5 lane's "Report filters" title; on the spec page open the review
 #   sidebar with its "Open review sidebar" button (top right), click "Accept spec", then click
@@ -431,7 +455,7 @@ path = "{review-sections}/"
 path = "{review}/"
 [nav.acceptance-index-gate-reply]
 path = "{review}/"
-[nav.acceptance-index-gate-draft]
+[nav.acceptance-index-gate-done]
 path = "{review}/"
 [nav.acceptance-index-gate-agent]
 path = "{review}/"
@@ -516,24 +540,22 @@ path = "{host}/served-focus/docs/specs/report.spec.html"
 # "Totals per week" anchors the report spec's totals criterion in the collection's scope, "Agent turn 42" a subject that
 # names no spec, both with the starters Question, Change, and Approve; "Agent turn 43" names a scope no row has. An item's
 # comment control is the button at its top right, named "Comment on <item>"; its threads' pins sit left of it, named
-# "Open thread <n>: <item>, <status>"; the thread box opens beside the item, its bar holding the page's drafts and "Hand off
-# to agent →". Seeded comments are other browsers', but host-handoff's and host-handoff-two's drafts, whose start point
-# keeps Papaya's browser identity, the page's own saved state, so they are this browser's.
+# "Open thread <n>: <item>, <status>"; the thread box opens beside the item, with no Hand off: each comment is sent as it
+# is written, its receipt reading Sent. Seeded comments are other browsers'.
 # Capture hints, per criterion:
-# - host-draft: click "Comment on Totals per week", then the Question starter, type the value, click Comment; the
-#   draft begins with Question.
+# - host-draft: click "Comment on Totals per week", then the Question starter, type the value, click Send; the
+#   comment begins with Question.
 # - host-starters, host-only-comments: click "Comment on Totals per week".
-# - host-handoff: the draft is on Agent turn 42. Hand off is in the bar of an item's thread box, which a thread opened
-#   by its pin dims: open the box with "Comment on Agent turn 42".
-# - host-handoff-two: the drafts are on Totals per week and Agent turn 42. Open a box for Hand off with "Comment on
-#   Totals per week", as in host-handoff; then open Agent turn 42's thread with its pin.
+# - host-handoff: no thread. Click "Comment on Agent turn 42", type the value, click Send.
+# - host-handoff-two: no thread. Click "Comment on Totals per week", type the first value, click Send; then click
+#   "Comment on Agent turn 42", type the second value, click Send.
 # - host-reply, host-quote-gone: open Agent turn 42's thread with its pin.
 # - host-same-subject: the page is pane-other.html; Agent turn 42's thread was written on pane.html. Open it with its pin.
 # - host-quote: select the words "named the columns after the table headers" in Agent turn 42, then click "Comment on
-#   Agent turn 42", type the value, click Comment.
+#   Agent turn 42", type the value, click Send.
 # - host-frame: the test host serves pane.html in a frame with no origin. Click "Comment on Agent turn 42", type the
-#   value, click Comment, then "Hand off to agent →".
-# - one-thread-spec: click "Comment on Totals per week", type the first value, click Comment; then open the spec page at
+#   value, click Send.
+# - one-thread-spec: click "Comment on Totals per week", type the first value, click Send; then open the spec page at
 #   the second value and its thread "Open thread 1".
 # - one-thread-host: open Totals per week's thread with its pin; the comment was written on the spec page.
 # - no-scope: Agent turn 43 shows no control. no-service: the page loads its layer from a stopped review service.
@@ -546,10 +568,8 @@ path = "{review}/host-draft/docs/pane.html"
 path = "{review}/host-starters/docs/pane.html"
 [nav.acceptance-host-handoff]
 path = "{review}/host-handoff/docs/pane.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-host-handoff-two]
 path = "{review}/host-handoff-two/docs/pane.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-host-reply]
 path = "{review}/host-reply/docs/pane.html"
 [nav.acceptance-host-same-subject]
@@ -578,22 +598,21 @@ path = "{review}/host-place-grows/docs/pane.html"
 # Pages a shell holds (shell.spec.html#acceptance-shell-*): each criterion opens its shell-* collection (spools.py
 # SHELL, panes.py) in the test shell ({shell}, shell.py), which holds the page at the left and frames the comment UI page
 # at the right: its head reads Conversation, with the page's title and its counts; its bar under the conversation holds
-# Comment, the drafts, Next TBD, and "Hand off to agent →" or Accept spec; × at its head's right is its close control.
-# The held page shows its pins and no review panel, Comment, or Hand off of its own. Weekly report is report.spec.html,
+# Comment, its note, and Next TBD or Accept spec, and no Hand off: each comment is sent as it is written; × at its head's
+# right is its close control. The held page shows its pins and no review panel, Comment, or hand-off control of its own. Weekly report is report.spec.html,
 # Report filters later-only.spec.html. Capture hints, per criterion:
 # - shell-held: Mango's thread on the totals criterion. shell-alone: the same, opened in a plain tab, no shell.
 # - shell-unnamed: the same, in the shell at an origin the box does not name ({shell-other}); it says hello with comments.
 # - shell-pick: press Comment in the comment UI, click the totals criterion "The report page shows totals per week." in
-#   the page, type the value, press Comment in the comment UI.
+#   the page, type the value, press Send in the comment UI.
 # - shell-publish: open the shell bar's Messages: the last publish names the page's address, its version, and the export
 #   format question with its two answers.
 # - shell-pick-key: click the page's title, press C, click the totals criterion in the page.
 # - shell-show: Report filters, whose filter criterion forty filler paragraphs put far below; press the thread's chip,
 #   "Acceptance criteria · The report page filters rows by the…", in the comment UI.
 # - shell-pin-focus: Report filters' one thread; press its pin, the numbered marker at the filter criterion's right.
-# - shell-handoff: the shell's frames have no origin ({shell}/bare/<path>), so the comment UI page takes the shell's
-#   browser id, which its start point keeps as Papaya's in the shell's storage: the one draft, on the totals criterion,
-#   is this browser's. Press "Hand off to agent →" in the comment UI.
+# - shell-handoff, shell-wake: no thread. As in shell-pick: press Comment in the comment UI, click the totals criterion
+#   in the page, type the value, press Send in the comment UI.
 # - shell-accept: Report filters, its one thread resolved, no open TBD. shell-accept-waits: Weekly report, its one thread
 #   resolved, the export format its one open question.
 # - shell-answer: Weekly report, the export format its one open question; press "CSV only (recommended)" in the page's
@@ -608,10 +627,10 @@ path = "{review}/host-place-grows/docs/pane.html"
 #   with no Spec Chat script: its lane cards are things with no page element. Papaya's thread is on the QA-1514 card, in
 #   the Review station; press that card's comment control, the speech mark at its top right.
 # - shell-phone: no thread. Tap Comment in the comment UI's bar, tap the user story "As a manager, I read totals per week
-#   on the report page." in the held page, type the value, tap Comment in the comment UI.
+#   on the report page." in the held page, type the value, tap Send in the comment UI.
 # - shell-phone-id: the shell's frames have no origin ({shell}/bare/<path>, shell.py); no thread. Save the first value as
 #   a comment as in shell-phone, reload the shell, tap that comment's bubble in the comment UI, type the second value in
-#   its Reply field, tap Save.
+#   its Reply field, tap Send.
 [nav.acceptance-shell-held]
 path = "{shell}/shell-held/docs/specs/report.spec.html"
 [nav.acceptance-shell-alone]
@@ -629,8 +648,7 @@ path = "{shell}/shell-show/docs/specs/later-only.spec.html"
 [nav.acceptance-shell-pin-focus]
 path = "{shell}/shell-pin-focus/docs/specs/later-only.spec.html"
 [nav.acceptance-shell-handoff]
-path = "{shell}/bare/shell-handoff/docs/specs/report.spec.html"
-storage.local = { "test-shell:browser" = "qa-browser-papaya" }
+path = "{shell}/shell-handoff/docs/specs/report.spec.html"
 [nav.acceptance-shell-wake]
 path = "{shell}/shell-wake/docs/specs/report.spec.html"
 [nav.acceptance-shell-accept]
@@ -685,22 +703,23 @@ selectors = ['a[data-spec-chat-navigation="index"]']
 # "The onboarding tour points to the team cards first." by no mockup. Export dialog is the screen the feature adds; its
 # frames illustrate "The export dialog lists the rows the CSV holds and downloads weekly-totals-2026-W01.csv.", its
 # dialogs "The Export CSV button opens the export dialog.". Seeded comments are other browsers'
-# (spools.py SET_COLLECTIONS), except in mockup-handoff, whose start point keeps Papaya's browser identity, the page's
-# own saved state, so the seeded draft is this browser's. A thread's pin sits on the part it marks; the review panel
+# (spools.py SET_COLLECTIONS). A comment is sent as it is written: press Send. A thread's pin sits on the part it
+# marks; the review panel
 # opens with the "Open review sidebar" button at the top right.
 # Capture hints, per criterion:
 # - frames, frames-phone, unchanged, new, mockup-content: the page is Report page's spec page; open the mockup page at
 #   the first value's address.
 # - comment-element: turn on Comment, click the Payments card's avatar image in the phone frame (the narrower frame),
-#   type the value, save.
+#   type the value, send.
 # - comment-region: turn on Comment, click an empty spot inside the Search card in the desktop frame (the wider frame),
-#   right of its total, away from its text and image; type the value, save.
+#   right of its total, away from its text and image; type the value, send.
 # - comment-phone, comment-phone-pin: tap Comment, then tap the Export CSV button in the desktop frame (the first frame,
-#   scaled down to the screen's width), type the value, save. comment-phone-pin: then close the review panel with its
+#   scaled down to the screen's width), type the value, send. comment-phone-pin: then close the review panel with its
 #   "Collapse review sidebar" button.
-# - handoff: press Hand off; this browser's draft (Papaya's) is on the Export CSV button in the desktop frame.
+# - handoff: no thread. Turn on Comment, click the Export CSV button in the desktop frame, type the value, send; then
+#   capture the notice and, in the review panel, the thread's receipt Sent.
 # - one-control, one-control-phone: turn on Comment, click the Export CSV button in the desktop frame, type the value,
-#   save, then open the review panel.
+#   send, then open the review panel.
 # - reply: open the thread on the Payments card in the desktop frame with its pin.
 # - agent-edit: nothing to click. The fixture agent edits the mockup once the open page has first checked its file
 #   (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
@@ -732,7 +751,6 @@ path = "{review}/mockup-comment-phone/docs/specs/mockups/report-page/01-report-p
 path = "{review}/mockup-comment-phone/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-handoff]
 path = "{review}/mockup-handoff/docs/specs/mockups/report-page/01-report-page.mockup.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-one-control]
 path = "{review}/mockup-one-control/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-one-control-phone]
@@ -784,17 +802,17 @@ path = "{review}/"
 # on the Payments card at step 2 ("Should Payments' card keep its blue edge while its panel is open?", answers "Keep the blue
 # edge (recommended)" and "Plain card"), one on the export dialog's file name at step 3; mockup-question-answer, -words,
 # -phone, and -accept hold the first alone. A question shows a "?" mark on the parts it is about while its step shows; Next
-# TBD sits beside Hand off (in the review panel on a desktop, in the bottom toolbar on a phone).
+# TBD sits in the bar beside its note (in the review panel on a desktop, in the bottom toolbar on a phone).
 # Capture hints, per criterion:
 # - steps-bar: nothing to click. step-jump: press step 3 in the step bar. play: press Play, then wait about 8 seconds until
 #   it is offered again. step-press: press the "Last three weeks" button on the Payments card in the desktop frame.
 # - steps-phone: swipe the step bar left, then tap step 6.
 # - step-thread: press step 2, turn on Comment, click an empty spot inside the Payments card in the desktop frame, right of
-#   its "Last three weeks" button, type the value, save.
+#   its "Last three weeks" button, type the value, send.
 # - step-pin: press step 1. step-chip: open the review panel, press the thread's chip under Mango's bubble.
 # - question-mark: press step 2. question-next: open the review panel, press Next TBD once (the card's question is first).
 # - mockup-question-answer: open the review panel, press Next TBD, then "Plain card" in the question.
-# - question-words: open the review panel, press Next TBD, then the question's Reply, type the value, save.
+# - question-words: open the review panel, press Next TBD, then the question's Reply, type the value, send.
 # - question-phone: tap Next TBD in the bottom toolbar, then "Plain card" in the sheet.
 # - question-accept: the page is Report page's spec page; open the review panel.
 # - chip-step: the page is Report page's spec page; press the "See mockup · Team panel" chip after the criterion "Pressing a
@@ -850,19 +868,19 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 # - prototype-frames: nothing to click.
 # - prototype-root: nothing to click.
 # - prototype-own-chrome: turn on Comment, click the criterion The report page shows totals per week. in the desktop
-#   frame (the wider frame), type the value, save.
+#   frame (the wider frame), type the value, send.
 # - round-video: scroll to the bottom of the page.
 # - round-video-old: scroll to the bottom of the page.
 # - round-video-phone: scroll below the frames to "This round's video", play it for about two seconds.
 # - prototype-comment: the page opens at step 2 by its address (?step=team-open, the address a See mockup chip opens a
 #   step at); wait for the team panel, turn on Comment, click the Export CSV button in the desktop frame (the wider
-#   frame), type the value, save.
+#   frame), type the value, send.
 # - prototype-press: with Comment off, click the Payments card in the desktop frame.
 # - prototype-down: open the review panel.
 # - prototype-updated: nothing to click. The fixture agent commits to the lane branch once the open page has first checked
 #   its file (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
-#   seconds, pause it, turn on Comment, click the video, type the value, save.
+#   seconds, pause it, turn on Comment, click the video, type the value, send.
 [nav.acceptance-fidelity-rule]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-frames]
@@ -995,7 +1013,7 @@ path = "{review}/next-screen-one/docs/specs/mockups/report-page/01-report-page.m
 # keeps Papaya's browser identity, the page's own saved state, so Papaya's messages are this browser's, at the panel's
 # right. The review panel opens with the "Open review sidebar" button at the top right; its head reads Conversation.
 # Each thread's first message is a bubble with a chip under it naming its block, its replies fold into one line reading
-# "<n> replies · <author>: <first words>", and its receipt (Draft, Sent, Seen, or Resolved) sits under its newest reviewer
+# "<n> replies · <author>: <first words>", and its receipt (Waiting to send, Sent, Seen, Done, or Resolved) sits under its newest reviewer
 # message; a resolved thread is one line. Pressing a message opens its thread focused, with Conversation (back) at its
 # top left, Resolve at its top right, and a Reply field with a Save reply arrow under it.
 # Capture hints, per criterion:
@@ -1013,6 +1031,9 @@ path = "{review}/next-screen-one/docs/specs/mockups/report-page/01-report-page.m
 #   the thread's chip, "Acceptance criteria · The report page filters rows by the…".
 # - receipt-sent: no thread. Turn on Comment, click the filter criterion, type the value, press Send.
 # - receipt-draft: no thread. Turn on Comment, click the filter criterion, type the value, press Send.
+# - receipt-done, done-resolve, done-reply: Papaya's comment on the filter criterion, "Filter by region too?", the
+#   agent answered as done nine seconds later. done-resolve: press Resolve beside its bubble. done-reply: press its
+#   bubble, type the value in the Reply field, press Send.
 # - receipt-seen: Mango's comment the agent acknowledged without a reply. receipt-resolved: Mango's thread of three
 #   messages, resolved.
 # - waiting-pin: Mango's thread on the filter criterion ends with the agent's reply; Papaya's on the context paragraph
@@ -1064,6 +1085,15 @@ path = "{review}/threads-new/docs/specs/later-only.spec.html"
 path = "{review}/threads-new/docs/specs/later-only.spec.html"
 [nav.acceptance-receipt-draft]
 path = "{review}/threads-new/docs/specs/later-only.spec.html"
+[nav.acceptance-receipt-done]
+path = "{review}/threads-done/docs/specs/later-only.spec.html"
+storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
+[nav.acceptance-done-resolve]
+path = "{review}/threads-done-resolve/docs/specs/later-only.spec.html"
+storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
+[nav.acceptance-done-reply]
+path = "{review}/threads-done-reply/docs/specs/later-only.spec.html"
+storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-receipt-seen]
 path = "{review}/threads-seen/docs/specs/later-only.spec.html"
 [nav.acceptance-receipt-resolved]
@@ -1196,7 +1226,7 @@ values = ["their lane is QA-1"]
 [entry.criteria.acceptance-index-gate-reply]
 fixture = "spec_review_site"
 values = ["their lane is QA-6"]
-[entry.criteria.acceptance-index-gate-draft]
+[entry.criteria.acceptance-index-gate-done]
 fixture = "spec_review_site"
 values = ["their lane is QA-7"]
 [entry.criteria.acceptance-index-gate-agent]
@@ -1280,8 +1310,10 @@ values = ["why per week and not per day?"]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-host-handoff]
 fixture = "spec_review_site"
+values = ["Saved on the host page."]
 [entry.criteria.acceptance-host-handoff-two]
 fixture = "spec_review_site"
+values = ["Round to whole units.", "Why the table headers?"]
 [entry.criteria.acceptance-host-reply]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-host-same-subject]
@@ -1331,6 +1363,7 @@ fixture = "spec_review_site"
 fixture = "spec_review_site"
 [entry.criteria.acceptance-shell-handoff]
 fixture = "spec_review_site"
+values = ["Round totals to whole units?"]
 [entry.criteria.acceptance-shell-wake]
 cannot_host = "the owner's wake is a line the fixture's wake provider (reset.sh) logs, which no page shows; proven by tests/runtime-shell.mjs"
 [entry.criteria.acceptance-shell-accept]
@@ -1377,6 +1410,7 @@ fixture = "spec_review_site"
 values = ["Make this button full width?"]
 [entry.criteria.acceptance-handoff]
 fixture = "spec_review_site"
+values = ["Name the file after the week?"]
 [entry.criteria.acceptance-one-control]
 fixture = "spec_review_site"
 values = ["Call it Download CSV?"]
@@ -1608,6 +1642,13 @@ values = ["List the teams alphabetically?"]
 [entry.criteria.acceptance-receipt-draft]
 fixture = "spec_review_site"
 values = ["List the teams alphabetically?"]
+[entry.criteria.acceptance-receipt-done]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-done-resolve]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-done-reply]
+fixture = "spec_review_site"
+values = ["Sort the regions by name."]
 [entry.criteria.acceptance-receipt-seen]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-receipt-resolved]

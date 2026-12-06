@@ -700,6 +700,26 @@ finish_event = ""
         self.save_handoff(page, version=version, **body)
         return version
 
+    def send_comment(self, state, page=None):
+        """A comment sent from the first row's served page `page` (its spec by default), as the runtime sends one
+        (review-state #live-handoff): the comment, then its own hand-off listing it, each POST /api/events carrying the
+        version its page showed, the ETag it is served with (review-state #model-fields). Returns that version."""
+        document = self.registry(state)
+        row, process = document["resource"][0], document["process"]
+        origin = f"http://{process['host']}:{process['port']}"
+        served = f"/{row['path'][:-len(row['spec'])]}{page or row['spec']}"
+        with urllib.request.urlopen(origin + served, timeout=4) as response:
+            version = response.headers["ETag"].strip('"')
+        stamp, cid = time.time_ns(), f"u{time.time_ns()}"
+        sent = {"actor": "human", "schemaVersion": 1, "createdAt": "2026-12-06T00:00:00Z", "version": version}
+        for name, body in (
+                (f"{stamp}-comment-{cid}.json", {**sent, "id": cid, "event": "comment", "anchorId": "", "text": "Why?"}),
+                (f"{stamp + 1}-handoff-h{cid}.json", {**sent, "id": "h" + cid, "event": "handoff", "events": [cid]})):
+            query = urllib.parse.urlencode({"dir": served + ".review", "name": name})
+            status, answer = request(f"{origin}/api/events?{query}", method="POST", body=json.dumps(body).encode())
+            self.assertEqual((status, json.loads(answer)), (200, {"ok": True, "name": name}))
+        return version
+
     def save_handoff(self, page="docs/specs/review.spec.html", **fields):
         human = self.repo / (page + ".review") / "human"
         human.mkdir(parents=True, exist_ok=True)
@@ -718,14 +738,14 @@ finish_event = ""
 
     def test_reviewed_bases_the_row_on_the_newest_commit_holding_the_version_the_page_showed(self):
         """compared-range #acceptance-reviewed-past, #reviewed-keep: a lane owner commits past the version a reviewer's
-        page showed before processing the hand-off; the base is the newest commit holding that version, so the later
-        change stays a change since it."""
+        page showed before processing the hand-off of the comment the reviewer sent; the base is the newest commit
+        holding that version, so the later change stays a change since it."""
         state = self.work / "state"
         started = self.run_cli(*self.register_args(state), state=state)
         self.assertEqual(started.returncode, 0, started.stderr)
         rid = self.registry(state)["resource"][0]["id"]
         self.spec.write_text("<!doctype html><title>review</title><p>shown</p>\n", encoding="utf-8")
-        self.hand_off(state, events=[])
+        self.send_comment(state)
         self.git("commit", "-qam", "shown")
         (self.repo / "notes.txt").write_text("unrelated\n", encoding="utf-8")
         self.git("add", "notes.txt")
@@ -914,12 +934,15 @@ cursor_name = ".cursor-test"
                          (str(self.repo.resolve()), "ann45/review/docs/specs/review.spec.html"))
 
     def test_reviewed_commits_a_dirty_spec_and_page_defaults_to_the_row_base(self):
+        """compared-range #acceptance-reviewed-kept: a comment sent on a working file holding uncommitted edits, once
+        processed, bases the row and the page on the new commit holding them; #acceptance-reviewed-kept-clean: one sent
+        with no uncommitted edits, on the head commit."""
         state = self.work / "state"
         started = self.run_cli(*self.register_args(state), state=state)
         self.assertEqual(started.returncode, 0, started.stderr)
         rid = self.registry(state)["resource"][0]["id"]
         self.spec.write_text("<!doctype html><title>review</title><p>edited</p>\n", encoding="utf-8")
-        self.hand_off(state, events=[])
+        self.send_comment(state)
         done = self.run_cli("reviewed", "--state-dir", str(state), "--id", rid, state=state)
         self.assertEqual(done.returncode, 0, done.stderr)
         head = self.git("rev-parse", "HEAD")
@@ -935,6 +958,7 @@ cursor_name = ".cursor-test"
             time.sleep(0.05)
         self.assertEqual((status, json.loads(body)["base"]), (200, head))
         self.git("commit", "-q", "--allow-empty", "-m", "clean")
+        self.send_comment(state)
         clean = self.run_cli("reviewed", "--state-dir", str(state), "--id", rid, state=state)
         self.assertEqual(clean.returncode, 0, clean.stderr)
         self.assertEqual(self.registry(state)["resource"][0]["base"], self.git("rev-parse", "HEAD"))
@@ -982,7 +1006,7 @@ cursor_name = ".cursor-test"
 
     def test_reviewed_records_no_acceptance_and_drops_an_old_mark(self):
         """compared-range #acceptance-reviewed-accepted, review-state #live-accept: Accept spec moves the row
-        like a comment batch and leaves no acceptance mark; a row rewrite drops an old one."""
+        exactly as a sent comment does and leaves no acceptance mark; a row rewrite drops an old one."""
         state = self.work / "state"
         started = self.run_cli(*self.register_args(state), state=state)
         self.assertEqual(started.returncode, 0, started.stderr)
@@ -1121,10 +1145,9 @@ cursor_name = ".cursor-test"
             result = self.run_lane("--slug", "lane", "--owner", "p1", str(spec), env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(self.wake_lines(result), ["wake=verified owner=p1"])
-        # A hand-off on the spec of the session that started second: a service shared by both would wake from the first.
-        human = Path(str(self.second_spec) + ".review/human")
-        human.mkdir(parents=True)
-        (human / "100-handoff-a.json").write_text('{"event":"handoff","id":"h1"}')
+        # A comment sent on the spec of the session that started second: a service shared by both would wake from the
+        # first.
+        self.send_comment(beta)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and not waker.says():
             time.sleep(0.2)
@@ -1522,7 +1545,8 @@ cursor_name = ".cursor-test"
         state, port, base = self.work / "state", self.port(), "https://spec.203-0-113-9.sslip.io"
         env, fake, _ = self.unit_env(state)
         proof, _ = self.start_public(state, port, unit=UNIT, env=env)
-        self.assertEqual(self.run_cli("stop", "--state-dir", str(state), state=state, env=env).returncode, 0)
+        stopped = self.run_cli("stop", "--state-dir", str(state), state=state, env=env)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
         registry = state / "registry.toml"
         text = registry.read_text(encoding="utf-8")
         registry.write_text(text.replace("[process]\n", f'[process]\npublic_base = "{base}"\n'), encoding="utf-8")
@@ -1536,7 +1560,8 @@ cursor_name = ".cursor-test"
                           "public_bind": "0.0.0.0", "public_host": proof})
         self.assertFalse(self.reachable(proof, port))
         # The service manager's own start after a death keeps it on loopback.
-        self.assertEqual(self.run_cli("stop", "--state-dir", str(state), state=state, env=env).returncode, 0)
+        stopped = self.run_cli("stop", "--state-dir", str(state), state=state, env=env)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
         subprocess.run(["systemctl", "--user", "start", UNIT], env={**os.environ, **env}, check=True)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and not self.reachable("127.0.0.1", port):

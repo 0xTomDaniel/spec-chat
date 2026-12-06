@@ -166,6 +166,15 @@ CONVENTION = ("rule-loading", "story-learn", "Every loading state uses the desig
 # reset's project (reset.sh), its rule check each reset's own key: no earlier reset's answer matches it.
 HELD = {"rule-pending": ("export-wait", "The export button waits until the totals have loaded.", None),
         "rule-answer": ("export-ready", "The export button shows once the totals have loaded.", 5)}
+# Jev collections (jev-suggestions #neutral-questions, #orphan): jev-down's Weekly report gains, in the working tree, a
+# criterion of its own (JEV_DOWN: anchor, story, text), whose coverage question the fixture's Jev and its general LLM
+# both fail (serve.py), so it reads Jev unavailable. In jev-move and jev-move-all, Papaya's sent comments quote passages
+# an edit moved to the behavior section under new anchors, removing their own (MOVED: quote -> its anchor before, its
+# anchor now); the fixture's Jev answers each one's orphan question with the section it moved to, so its thread offers
+# Move comment here; jev-move-all's also holds a thread on the totals criterion, which no edit moved.
+JEV_DOWN = ("report-print", "story-totals", "The report prints its weekly totals on one page.")
+MOVED = {"The totals row stays pinned under the weekly table header.": ("totals-row", "totals-pinned"),
+         "The downloaded file names the week it was exported for.": ("export-file", "export-week")}
 
 
 @functools.cache
@@ -283,6 +292,28 @@ def no_events(spool):
     return None
 
 
+def jev_down(spool):
+    """No events; the JEV_DOWN criterion added after Weekly report's last criterion."""
+    anchor, story, text = JEV_DOWN
+    line = '<p data-acceptance-criterion data-anchor="%s" data-story="%s">%s</p>\n' % (anchor, story, text)
+    return lambda page: _replace(page, EXPORT_LINE, EXPORT_LINE + line)
+
+
+def moved(count, other=False):
+    """Papaya's sent comments on the first `count` MOVED passages, then the edit that moved them; `other`: Mango's sent
+    comment on the totals criterion too."""
+    def seed(spool):
+        quotes = list(MOVED)[:count]
+        for index, quote in enumerate(quotes):
+            root = comment(spool, "qa-moved-%d" % index, *ME, MOVED[quote][0], quote, "Keep this as it reads.")
+            spool.add("handoff", "qa-moved-%d-handoff" % index, *ME, events=[root])
+        if other:
+            sent(spool, "qa-unmoved", OTHER, "report-totals", "Round the totals to whole units.")
+        moved_lines = "".join('<p data-anchor="%s">%s</p>\n' % (MOVED[quote][1], quote) for quote in quotes)
+        return lambda page: _replace(page, '<p data-anchor="export-schedule"', moved_lines + '<p data-anchor="export-schedule"')
+    return seed
+
+
 def uncommitted(spool):
     """No events; the agent's edit left in the worktree, never committed, so the served spec differs from its head."""
     return insert_above
@@ -341,21 +372,30 @@ def all_resolved(spool):
     return None
 
 
-def unsent(spool):
-    """A saved comment never handed off: a draft."""
-    comment(spool, "qa-draft", "qa-browser-mango", "Mango", "filter-team", None, "Filter by region too?")
+def filters_edit(text):
+    """Agent edit on Report filters: a new paragraph at its end."""
+    return _replace(text, "</article>", '<p data-anchor="filter-region">Filters list regions too.</p>\n</article>')
+
+
+def resolved_uncommitted(spool):
+    """Every thread resolved, and the agent's edit left in the worktree, never committed (prompt-first-shaping
+    #acceptance-accept-uncommitted)."""
+    all_resolved(spool)
+    return filters_edit
+
+
+def agent_done(spool):
+    """A sent comment the agent answered as done, as emit-reply.sh writes it with status done: nine seconds after the
+    comment, so its receipt reads Done in 9 s (threads #receipts)."""
+    root = comment(spool, "qa-done", "qa-browser-papaya", "Papaya", "filter-team", None, "Filter by region too?")
+    spool.add("handoff", "qa-done-handoff", "qa-browser-papaya", "Papaya", events=[root])
+    spool.agent_reply("qa-done-answer", root, "filter-team", "Done: the filter lists regions too.", status="done",
+                      change="edited #filter-team: regions", createdAt="2026-01-01T00:00:10Z")
     return None
 
 
 # Mockup collections (mockups.spec.html#acceptance): threads on Report page's spec and on its Report page mockup, each
 # on an anchored part (a card, the Export CSV button) as the page saves a click on it.
-def draft_on_export(spool):
-    """Papaya's comment on the desktop Export CSV button, saved, not handed off: the capture browser's own draft, as its
-    start point keeps Papaya's browser identity (qa.toml nav acceptance-handoff)."""
-    comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
-    return None
-
-
 def handed_on_export(spool):
     """A comment on the desktop Export CSV button, handed off, not answered: an open thread."""
     root = comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
@@ -588,18 +628,10 @@ def resolved_and_question(spool):
     return one_question
 
 
-def shell_draft(spool):
-    """The capture browser's one comment on the totals criterion, saved in the comment UI, not handed off: Papaya's, the
-    browser id its start point keeps in the test shell's storage (qa.toml acceptance-shell-handoff)."""
-    comment(spool, "qa-shell-draft", *ME, "report-totals", None, "Round totals to whole units?")
-    return None
-
-
 # collection -> (its seed, the spec it seeds)
 SHELL = {
     **{collection: (shell_thread, SPEC) for collection in ("shell-held", "shell-alone", "shell-unnamed", "shell-close")},
-    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake")},
-    "shell-handoff": (shell_draft, SPEC),
+    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake", "shell-handoff")},
     "shell-publish": (question_only, SPEC), "shell-answer": (question_only, SPEC),
     "shell-phone": (no_events, SPEC), "shell-phone-id": (no_events, SPEC),
     "shell-show": (far_below, LATER), "shell-pin-focus": (one_on_block, LATER),
@@ -641,6 +673,7 @@ THREADS = {
     "threads-waiting": waiting, "threads-question": thread_and_question, "threads-answer": question_only,
     "threads-answer-same": question_only, "threads-colors": three_statuses,
     "threads-video": no_events, "threads-video-box": no_events, "threads-video-chip": boxed_moment,
+    **{collection: agent_done for collection in ("threads-done", "threads-done-resolve", "threads-done-reply")},
 }
 VIDEO = ("threads-video", "threads-video-box", "threads-video-chip")
 THREADS_ON = {**{collection: SPEC for collection in ("threads-question", "threads-answer", "threads-answer-same")},
@@ -668,6 +701,7 @@ LANES = {
 SPEC_OF = {lane: page for lane, (_, _, page) in LANES.items() if page}
 SPEC_OF.update({collection: THREADS_ON.get(collection, LATER) for collection in THREADS})
 SPEC_OF.update({collection: spec for collection, (_, spec) in SHELL.items()})
+SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread")})
 
 # collection -> seeds the spool, returns the agent edit applied now (or None)
 COLLECTIONS = {
@@ -678,6 +712,9 @@ COLLECTIONS = {
     "stale-page": no_events,
     "name-reply": no_events,
     "typed-kept": no_events,
+    "jev-down": jev_down,
+    "jev-move": moved(1),
+    "jev-move-all": moved(2, other=True),
     "qa-1": every_status,
     "qa-2": one_open,
     "advice": later_tbds,
@@ -686,13 +723,16 @@ COLLECTIONS = {
     "qa-4": all_resolved,
     "qa-5": all_resolved,
     "qa-6": agent_replied,
-    "qa-7": unsent,
+    "qa-7": agent_done,
     "qa-10": with_agent,
     "qa-12": with_agent,
     "qa-18": stage_kept,
     "qa-19": stage_reply,
     "qa-21": waiting_staged,
     "bar-dirty": uncommitted,
+    "accept-stale": all_resolved,
+    "accept-uncommitted": resolved_uncommitted,
+    "accept-open-thread": agent_done,
     **THREADS,
     **{collection: seed for collection, (seed, _) in SHELL.items()},
 }
@@ -700,10 +740,9 @@ COLLECTIONS = {
 # which the service never follows (review-state #trust-immutable). Its target is the page itself, inside the collection.
 UNREADABLE = ("qa-16",)
 # Mockup collections (reset.sh mockups): collection -> {page: seed} (each seed as above, on that page's spool). The rest
-# of them (mockup-view, the comment, control, and agent edit collections, and the walkthrough ones but mockup-step-pin)
-# have no thread.
+# of them (mockup-view, the comment, hand-off, control, and agent edit collections, and the walkthrough ones but
+# mockup-step-pin) have no thread.
 SET_COLLECTIONS = {
-    "mockup-handoff": {REPORT_MOCKUP: draft_on_export},
     "mockup-reply": {REPORT_MOCKUP: replied_on_card},
     "mockup-mark-follows": {REPORT_MOCKUP: handed_on_export},
     "mockup-after": {REPORT_MOCKUP: handed_on_card},
@@ -875,6 +914,9 @@ def build(site, reset):
         _write(os.path.join(site, collection, OWN_CHROME_MOCKUP), OWN_CHROME_PAGE % collection)
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
+        # Committed, as an agent commits its edits before a reviewer can accept them (prompt-first-shaping #finish-committed).
+        subprocess.run(["git", "-C", os.path.join(site, collection), "add", "--", TEAM_PANEL], check=True)
+        subprocess.run(["git", "-C", os.path.join(site, collection), "commit", "-qm", "directions"], check=True)
     _write(os.path.join(site, "prototype-updated", PROTOTYPE_MOCKUP + WATCHED_COMMIT), "")
     for collection in ONE_SCREEN:
         for page in ONE_SCREEN_GONE:

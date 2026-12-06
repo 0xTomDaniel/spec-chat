@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -28,6 +28,8 @@ const freePort = () => new Promise(res => { const s = createServer(); s.listen(0
 const [port, prototypePort, ownPort, productPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
 const service = `http://127.0.0.1:${port}`, prototypes = `http://127.0.0.1:${ownPort}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'mockup-settle-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended.
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
   QA_URL_REVIEW_PROTOTYPE: prototypes };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
@@ -47,7 +49,7 @@ const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.
   start([join(fixture, 'prototype.py'), String(productPort)])];
 // The product as the lane runs it: the fixture's prototype, its route's page rewritten while a rewrite is set.
 const product = await rewritingProduct(prototypePort, productPort);
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 await ready(`${service}/mockup-steps/docs/specs/report-page.spec.html`);
 await ready(`${prototypes}/prototype-press/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${productPort}/`);
