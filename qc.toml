@@ -34,3 +34,40 @@ path = "tests/fixtures/qa"
 # The page a drive opens first on the review service (qa.toml [entry]), its ready path, and the title it shows.
 report_spec = "/qa-fixture/docs/specs/report.spec.html"
 report_title = "Weekly report"
+
+# The browser demos drive headless Chromium through playwright-core (AGENTS.md, Browser tests): Playwright's headless
+# Chromium shell at this release.
+[browser]
+playwright = "1.64.1"
+
+# Per-criterion metadata and demos (quality spec #qc-contract). The prototype commit criteria (mockups #prototype-commit)
+# are driven by the prototype browser test on the QA fixture's prototype collections, which resets its own copy of the
+# fixture and starts its own services (tests/runtime-prototype.mjs), run by tests/fixtures/browser-demo.sh, which finds
+# playwright-core at the pinned release.
+[demo."mockups#acceptance-prototype-commit"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-commit-working"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-commit-root"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "skill/review-spec/scripts/review-host.py", "tests/fixtures/qa", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-commit-new"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]

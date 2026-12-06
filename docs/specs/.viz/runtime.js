@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -137,6 +137,7 @@ const PROTOTYPE_ROUTE = MOCKUP_SPEC ? ((document.querySelector('meta[name="mocku
 const proto = {
   base: null,            // the lane's prototype origin, as the page's answer names it while its prototype answers
   commit: null,          // the lane branch commit the page loaded at (#prototype-updated)
+  at: null,              // the commit the prototype runs from, {id, working}, as the page's answer names it (#prototype-commit)
   down: false,           // the prototype does not answer, or no address names it (#prototype-down)
   rounds: [],            // the round videos, newest first (#round-video-show)
   roundsRead: null,      // the rounds' read, once asked
@@ -2819,6 +2820,10 @@ html:has(.hx-mockup){scrollbar-gutter:stable}
 .hx-range-row{display:flex;flex:1 1 100%;align-items:center;gap:var(--ui-space-2);min-width:0}
 .hx-range-copy{flex:1 1 auto;min-width:0;max-width:none;margin:0;color:var(--ui-muted);overflow-wrap:anywhere}
 .hx-range-id{font-weight:var(--ui-weight-medium);font-family:var(--ui-mono);color:var(--ui-ink)}
+/* the commit a prototype runs from (mockups #prototype-commit), right after the compared range */
+.hx-range-row:has(>.hx-proto-commit) .hx-range-copy{flex-grow:0}
+.hx-proto-commit{flex:1 1 auto;min-width:0;margin:0;color:var(--ui-muted);overflow-wrap:anywhere}
+@media(min-width:641px){.hx-proto-commit::before{content:"·";margin-right:var(--ui-space-2)}}
 .hx-range-change{flex:0 0 auto;min-height:var(--ui-space-6);padding:var(--ui-space-2) var(--ui-space-3);border:none;border-radius:var(--ui-radius-sm);background:transparent;color:var(--ui-ink);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);cursor:pointer}
 .hx-range-change:hover,.hx-range-change[aria-expanded=true]{background:var(--ui-surface-soft)}
 /* Before and After (mockups #before-table): a mockup page's two views, the pressed one marked, before the base picker */
@@ -2863,6 +2868,7 @@ html:has(.hx-mockup){scrollbar-gutter:stable}
 .hx-pager{order:2;margin:0 0 0 auto}
 .hx-pager button{width:44px;min-height:44px;touch-action:manipulation}
 .hx-range-copy{font-size:var(--ui-text-xs)}
+.hx-proto-commit{font-size:var(--ui-text-xs)}
 .hx-range-commits{max-height:none}
 .hx-range-commit{grid-template-columns:5.5em 6.5em minmax(0,1fr);padding:var(--ui-space-2) var(--ui-space-1);min-height:44px}
 .hx-range-form input,.hx-range-form button{min-height:44px}
@@ -6389,6 +6395,8 @@ async function mountPrototype() {
   const answer = await servedPage();
   const named = (answer && answer.headers.get('X-Spec-Chat-Prototype')) || '';
   proto.commit = answer && answer.headers.get('X-Spec-Chat-Commit');
+  const at = ((answer && answer.headers.get('X-Spec-Chat-Prototype-Commit')) || '').split(' ');
+  proto.at = /^[0-9a-f]{7,64}$/.test(at[0]) ? { id: at[0], working: at[1] === 'working' } : null;
   try { proto.base = /^https?:\/\//.test(named) ? new URL(named) : null; } catch (_) { proto.base = null; }
   if (!proto.base) return prototypeDown(); // none: no prototype origin, or no address names the prototype
   const route = new URL(PROTOTYPE_ROUTE.replace(/^\/+/, ''), proto.base);
@@ -6406,6 +6414,7 @@ async function mountPrototype() {
 function prototypeDown() {
   if (proto.down) return;
   proto.down = true;
+  document.getElementById('hx-proto-commit')?.remove(); // a prototype not running names no commit (#prototype-commit)
   for (const s of mockup.slots) {
     if (s.act) s.act.answer(-1);
     if (s.shown) s.shown(false);
@@ -6418,6 +6427,23 @@ function prototypeDown() {
   note.querySelector('code').textContent = PROTOTYPE_ROUTE;
   mockup.stage.replaceChildren(note);
   for (const s of mockup.slots) { s.frame = null; s.loaded(); }
+}
+
+// #prototype-commit: once the prototype runs, the top line names the commit it runs from beside the compared range, as
+// Prototype at and its short id, the full id its title, or Prototype at working copy of it while its checkout holds an
+// uncommitted change.
+function renderPrototypeCommit() {
+  const copy = document.getElementById('hx-range-copy');
+  if (!proto.at || proto.down || !copy || document.getElementById('hx-proto-commit')) return;
+  const line = document.createElement('p');
+  line.className = 'hx-proto-commit';
+  line.id = 'hx-proto-commit';
+  const id = line.appendChild(document.createElement('span'));
+  id.className = 'hx-range-id';
+  id.title = proto.at.id;
+  id.textContent = shortCommit(proto.at.id);
+  line.prepend('Prototype at ' + (proto.at.working ? 'working copy of ' : ''));
+  copy.after(line);
 }
 
 // A message to a frame's route, only while it runs at the lane's prototype origin (shell #shell-msg-prototype).
@@ -6590,6 +6616,7 @@ function frameMessage(e) {
 // followed (#prototype-steps); then pointing and the marks.
 function frameHeld(s) {
   s.held = s.ever = true;
+  renderPrototypeCommit();
   s.sent = '';
   for (const waiter of s.waiters.splice(0)) waiter(true);
   if (s.act) toFrame(s, s.act.message);

@@ -114,7 +114,11 @@
 # once it runs) as the lane command's --prototype does; prototype-down's names a closed port, so its prototype does not
 # answer. prototype-own-chrome's names the review-prototype service itself (QA_URL_REVIEW_PROTOTYPE), the lane's own
 # review service run as its prototype, and registers Report spec too, the page its Report spec mockup frames (spools.py
-# OWN_CHROME). screens-index is one too: its Report page spec indexes the set's four screens, Weekly report's holding an
+# OWN_CHROME). prototype-commit-working's checkout holds an uncommitted change to the prototype's code, and
+# prototype-commit-root's row names prototype_root, as the lane command's --prototype-root does, a checkout of its own a
+# commit ahead, in prototype-checkouts beside the site (spools.py PROTOTYPE_WORKING, PROTOTYPE_ROOTS; mockups
+# #prototype-commit).
+# screens-index is one too: its Report page spec indexes the set's four screens, Weekly report's holding an
 # open thread and its open question (mockups #screen-index). So are directions, directions-pick, and
 # directions-pick-panel, whose Weekly report names two directions, Team cards, the pick, and Team table, the
 # prototype's reports/weekly-table, with no question and no round video; and directions-kept, where the reviewer's
@@ -161,7 +165,7 @@ serve_second="$QA_ROOT/serve-second"
 serve_prototype="$QA_ROOT/serve-prototype"
 evidence="$QA_ROOT/evidence"
 repo="$site/.repo"
-rm -rf "$site" "$site_second" "$evidence" "$serve_plugged/providers" "$QA_ROOT/wakes.log"
+rm -rf "$site" "$site_second" "$QA_ROOT/prototype-checkouts" "$evidence" "$serve_plugged/providers" "$QA_ROOT/wakes.log"
 mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype"
 # Fixed identity and dates: every reset yields the same commits.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
@@ -173,6 +177,9 @@ cp -R "$QA_REPO_SPEC_CHAT/docs/specs/.viz" "$QA_REPO_SPEC_CHAT/docs/specs/.style
 cp "$QA_REPO_SPEC_CHAT/design-set.toml" "$repo/"
 git -C "$repo" add -A
 git -C "$repo" commit -qm base
+# Spools and the fixture agent's pending edits out of Git's view, as a project gitignores its spools, so a collection's
+# checkout holds no uncommitted change but one its fixture makes (mockups #prototype-commit).
+printf '*.review/\n*.qa-agent-*\n' >> "$repo/.git/info/exclude"
 base="$(git -C "$repo" rev-parse HEAD)"
 cp -R "$QA_FIXTURE/head/." "$repo/"
 git -C "$repo" add -A
@@ -202,7 +209,7 @@ python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$seco
 import json, os, sys
 qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, *collections = sys.argv[1:]
 sys.path.insert(0, fixture)
-from spools import FOUR, LANES, OWN_CHROME, PROTOTYPES, SHELL, SPEC_OF, THREADS
+from spools import FOUR, LANES, OWN_CHROME, PROTOTYPE_ROOTS, PROTOTYPES, SHELL, SPEC_OF, THREADS, prototype_checkout
 from panes import STAGE
 # Box setup's --shell names the test shell's origin, once it runs (QA_URL_SHELL), as a shell (shell #shell-setting).
 SHELLS = 'shells = %s\n' % json.dumps([os.environ["QA_URL_SHELL"].rstrip("/")]) if os.environ.get("QA_URL_SHELL") else ''
@@ -229,6 +236,7 @@ def row(slug, root, spec):
         "base": base, "owner": "qa", "checker": "qa", "lifecycle": "serving", "cursor_name": ".cursor-qa",
         "registered_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
         **({"prototype": PROTOTYPE[slug]} if PROTOTYPE.get(slug) else {}),
+        **({"prototype_root": prototype_checkout(site, slug)} if slug in PROTOTYPE_ROOTS else {}),
     }
     return "[[resource]]\n" + "".join("%s = %s\n" % (k, json.dumps(v)) for k, v in fields.items())
 

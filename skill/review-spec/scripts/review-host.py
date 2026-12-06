@@ -49,8 +49,8 @@ SETUP_FIELDS = ("public_base", "unit", "shells")
 KEPT_FIELDS = ("public_bind", "public_host")
 DEFAULT_CURSOR = ".cursor-owner"
 RESOURCE_FIELDS = (
-    "id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "owner", "checker",
-    "cursor_name", "test", "registered_at", "updated_at",
+    "id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "prototype_root", "owner",
+    "checker", "cursor_name", "test", "registered_at", "updated_at",
 )
 
 
@@ -387,14 +387,16 @@ is_scope_row = _serve_module.is_scope_row  # one definition: the service's, whic
 def registry_record(resource: Mapping[str, Any], old: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One upsert rule: an existing row keeps every recorded field register was not given; defaults fill only a new row."""
     stamp = now()
-    fields = ("id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "owner", "checker",
-              "cursor_name")
+    fields = ("id", "slug", "project", "root", "narrow_root", "spec", "path", "base", "prototype", "prototype_root",
+              "owner", "checker", "cursor_name")
     defaulted = resource.get("defaulted", ())
     given = {key: resource[key] for key in fields if key in resource and key not in defaulted}
     defaults = {key: resource[key] for key in defaulted}
     result = {"registered_at": stamp, **defaults, **(old or {}), **given, "updated_at": stamp}
     if not result.get("prototype"):  # --prototype '' clears it
         result.pop("prototype", None)
+    if not result.get("prototype_root"):  # --prototype-root '' clears it
+        result.pop("prototype_root", None)
     if resource.get("test"):
         result["test"] = True
     return result
@@ -745,6 +747,17 @@ def prototype_address(value: str) -> str:
     return value
 
 
+def prototype_root(value: str) -> str:
+    """The checkout a lane's prototype runs from (review-service #lane-command-prototype-root): an existing directory,
+    kept as its absolute real path; "" clears it."""
+    if not value.strip():
+        return ""
+    path = Path(value).expanduser().resolve()
+    if not path.is_dir():
+        raise LauncherError(f"prototype root must be the checkout the prototype runs from, a directory: {value}")
+    return str(path)
+
+
 def shell_origins(values: Sequence[str]) -> list[str]:
     """Box setup's shell origins (shell #shell-setting-rule): each an http(s) origin, scheme and host with any
     port, no path, query, or fragment, in the order given, each once; any "" clears them all."""
@@ -967,6 +980,13 @@ def register(args: argparse.Namespace) -> int:
                 raise LauncherError(f"slug {item['slug']} is too long for a prototype origin: <slug>-prototype passes "
                                     f"{_serve_module.PROTOTYPE_LABEL_MAX} characters; give --slug a shorter lane key")
             item["prototype"] = address
+    if args.prototype_root is not None:
+        # review-service #lane-command-prototype-root: the checkout the prototype runs from; again, it changes.
+        checkout = prototype_root(args.prototype_root)
+        for item in parsed:
+            if is_scope_row(item):
+                raise LauncherError("--prototype-root names where a lane's specs' prototype runs from: give a spec path")
+            item["prototype_root"] = checkout
     if args.test:
         for item in parsed:
             item["test"] = True
@@ -1401,6 +1421,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="where the lane's running prototype answers at its root, e.g. http://127.0.0.1:5173, "
                           "for the specs' prototype mockups, which the service serves at the lane's prototype "
                           "origin, <slug>-prototype. before its host name; given again, it changes; '' clears it")
+    sub.add_argument("--prototype-root", metavar="PATH",
+                     help="the checkout the lane's prototype runs from when it is not the spec's worktree, whose "
+                          "commit its prototype mockups name; given again, it changes; '' clears it")
     sub.add_argument("--test", action="store_true", default=False,
                      help="register as a test slug; records go to a separate test store")
     sub = commands.add_parser("remove")

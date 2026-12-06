@@ -879,12 +879,31 @@ def _mockup_version(mount, path):
     return rounds[0]["commit"] if rounds else _head_commit(mount)
 
 
+def _prototype_row(rows, slug):
+    """The spec row of a lane that last named where its prototype answers, by when each was registered; None."""
+    named = [row for row in rows if row.get("slug") == slug and not row.get("scope_row")
+             and _web_address(row.get("prototype"))]
+    return max(named, key=lambda row: str(row.get("updated_at") or "")) if named else None
+
+
 def prototype_address(rows, slug):
     """Where a lane's running prototype answers (review-service #prototype-proxy): the address its spec rows last
     named, by when each was registered; None when none names one (mockups #prototype-down)."""
-    named = [row for row in rows if row.get("slug") == slug and not row.get("scope_row")
-             and _web_address(row.get("prototype"))]
-    return max(named, key=lambda row: str(row.get("updated_at") or ""))["prototype"] if named else None
+    row = _prototype_row(rows, slug)
+    return row["prototype"] if row else None
+
+
+def prototype_commit(rows, mount):
+    """mockups #prototype-commit: (the commit the checkout a lane's prototype runs from is at, whether that checkout
+    holds an uncommitted change, as Git reports one), read from local Git; None without Git or with no row naming the
+    prototype. The checkout is the one the row naming the prototype names as prototype_root (review-service
+    #lane-command-prototype-root), else the lane's worktree."""
+    row = _prototype_row(rows, mount.get("slug"))
+    root = row and (row.get("prototype_root") or (mount.get("root") if mount.get("git", True) else None))
+    commit = _head_commit({"root": root}) if root else None
+    if not commit:
+        return None
+    return commit, bool(_git(root, "status", "--porcelain", optional=True))
 
 
 # review-service #prototype-proxy: a lane's prototype origin, <slug>-prototype. before the service's host name, a DNS
@@ -2739,7 +2758,9 @@ listenHost();
         lane's prototype origin, an absolute address ending in /, or none while the service has no prototype origin or
         no row of the lane names where its prototype answers (#prototype-route). Whether the prototype answers there,
         the page reads from its frames, whose routes say hello back only once they run (#prototype-down,
-        review-service #prototype-front)."""
+        review-service #prototype-front). A prototype mockup's GET names, X-Spec-Chat-Prototype-Commit, the commit its
+        prototype runs from, then working while its checkout holds an uncommitted change (#prototype-commit); a poll's
+        HEAD does not, so it asks Git nothing more."""
         headers = {}
         commit = _head_commit(mount) if mount.get("git", True) else None
         if commit:
@@ -2748,6 +2769,10 @@ listenHost();
             origin = self._prototype_origin(mount["slug"])
             named = prototype_address(self.server.mount_state.rows(), mount["slug"])
             headers["X-Spec-Chat-Prototype"] = origin if origin and named else "none"
+            at = (self.command == "GET" and named and _mockup_page(_served_file(mount, relative))[5]
+                  and prototype_commit(self.server.mount_state.rows(), mount))
+            if at:
+                headers["X-Spec-Chat-Prototype-Commit"] = at[0] + (" working" if at[1] else "")
         return headers
 
     def _rounds(self, query):
