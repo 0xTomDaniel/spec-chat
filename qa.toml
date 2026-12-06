@@ -65,6 +65,15 @@ command = 'cd "$QA_REPO_SPEC_CHAT" && exec python3 tests/fixtures/qa/prototype.p
 url = "http://127.0.0.1:{port}"
 ready = "/"
 
+[services.prototype-live]
+# The same prototype run live (tests/fixtures/qa/prototype.py <port> <code>, mockups #prototype-updated): its code is
+# prototype-updated's prototype-round.txt, so its weekly report shows that file's first line and a field saving a weekly
+# goal (reports/weekly/goal), and reloads itself over its own WebSocket as the file changes. reset.sh names its address
+# (QA_URL_PROTOTYPE_LIVE) on prototype-updated's and prototype-write's rows (spools.py PROTOTYPE_LIVE).
+command = 'cd "$QA_REPO_SPEC_CHAT" && exec python3 tests/fixtures/qa/prototype.py "$PORT" "$QA_ROOT/site/prototype-updated/prototype-round.txt"'
+url = "http://127.0.0.1:{port}"
+ready = "/"
+
 [services.review-prototype]
 # The review service on reset.sh's prototype registry, which holds the prototype collections and records no public base
 # address, so it is private on loopback and each lane's prototype origin is http://<slug>-prototype.localhost:<port>,
@@ -868,8 +877,12 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 #   frame), type the value, save.
 # - prototype-press: with Comment off, click the Payments card in the desktop frame.
 # - prototype-down: open the review panel.
-# - prototype-updated: nothing to click. The fixture agent commits to the lane branch once the open page has first checked
-#   its file (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
+# - prototype-updated: nothing to click. Its prototype runs live (services.prototype-live): the report shows its code's
+#   line, round 2: the team panel fades in, under the cards. The fixture agent commits a change to that code once the open
+#   page has checked its file twice (tests/fixtures/qa/serve.py), about 5 seconds after it loads, and the product reloads
+#   itself in both frames, the line reading round 3: the export dialog names the file; wait 10 seconds on the page.
+# - live-write: with Comment off, in the desktop frame (the wider frame) type the value into Weekly goal under the cards,
+#   then press Save goal.
 # - prototype-commit, prototype-commit-new, prototype-commit-working, prototype-commit-root: nothing to click; wait for
 #   both frames to show the report, then read the top line beside the compared range.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
@@ -899,6 +912,8 @@ path = "{review-prototype}/prototype-press/docs/specs/mockups/report-page/06-wee
 path = "{review-prototype}/prototype-down/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-updated]
 path = "{review-prototype}/prototype-updated/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-live-write]
+path = "{review-prototype}/prototype-write/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-commit]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-commit-new]
@@ -1520,6 +1535,9 @@ fixture = "spec_review_site"
 fixture = "spec_review_site"
 [entry.criteria.acceptance-prototype-updated]
 fixture = "spec_review_site"
+[entry.criteria.acceptance-live-write]
+fixture = "spec_review_site"
+values = ["42", "Goal saved: 42"]
 # prototype-frames' checkout is clean at its second round, which its base does not hold; prototype-commit-working's
 # holds an uncommitted change to the prototype's code; prototype-commit-root's row names a checkout a commit ahead.
 [entry.criteria.acceptance-prototype-commit]

@@ -1,0 +1,2 @@
+{"id":"u1","event":"comment","anchorId":"acceptance-frames","target":null,"quote":null,"text":"Question: do the phone frames stack under the desktop frames on a narrow window?","actor":"human","browser":"b-eval-seed","author":"Mango","createdAt":"2026-12-06T12:00:00Z","schemaVersion":1}
+{"id":"h1","event":"handoff","events":["u1"],"anchorId":"","target":null,"quote":null,"text":"","actor":"human","browser":"b-eval-seed","author":"Mango","createdAt":"2026-12-06T12:01:00Z","schemaVersion":1}

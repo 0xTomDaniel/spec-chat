@@ -112,8 +112,10 @@
 # each lane's prototype origin is <slug>-prototype.localhost at its port, which a browser reaches on loopback
 # (review-service #prototype-proxy). Their rows name the fixture's running prototype (prototype.py, QA_URL_PROTOTYPE,
 # once it runs) as the lane command's --prototype does; prototype-down's names a closed port, so its prototype does not
-# answer. prototype-own-chrome's names the review-prototype service itself (QA_URL_REVIEW_PROTOTYPE), the lane's own
-# review service run as its prototype, and registers Report spec too, the page its Report spec mockup frames (spools.py
+# answer; prototype-updated's and prototype-write's name the prototype run live (QA_URL_PROTOTYPE_LIVE), which reloads
+# itself as prototype-updated's code changes (spools.py PROTOTYPE_LIVE). prototype-own-chrome's names the
+# review-prototype service itself (QA_URL_REVIEW_PROTOTYPE), the lane's own review service run as its prototype, and
+# registers Report spec too, the page its Report spec mockup frames (spools.py
 # OWN_CHROME). prototype-commit-working's checkout holds an uncommitted change to the prototype's code, and
 # prototype-commit-root's row names prototype_root, as the lane command's --prototype-root does, a checkout of its own a
 # commit ahead, in prototype-checkouts beside the site (spools.py PROTOTYPE_WORKING, PROTOTYPE_ROOTS; mockups
@@ -209,7 +211,7 @@ python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$seco
 import json, os, sys
 qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, *collections = sys.argv[1:]
 sys.path.insert(0, fixture)
-from spools import FOUR, LANES, OWN_CHROME, PROTOTYPE_ROOTS, PROTOTYPES, SHELL, SPEC_OF, THREADS, prototype_checkout
+from spools import FOUR, LANES, OWN_CHROME, PROTOTYPE_LIVE, PROTOTYPE_ROOTS, PROTOTYPES, SHELL, SPEC_OF, THREADS, prototype_checkout
 from panes import STAGE
 # Box setup's --shell names the test shell's origin, once it runs (QA_URL_SHELL), as a shell (shell #shell-setting).
 SHELLS = 'shells = %s\n' % json.dumps([os.environ["QA_URL_SHELL"].rstrip("/")]) if os.environ.get("QA_URL_SHELL") else ''
@@ -223,10 +225,13 @@ specs_of = {**{slug: ("report-page",) for slug in (*mockups.split(), *PROTOTYPES
 
 
 # A prototype collection's row names the fixture's running prototype, once it runs; prototype-down's a closed port, and
-# prototype-own-chrome's the review-prototype service that serves it, once it runs.
+# prototype-own-chrome's the review-prototype service that serves it, and the live ones the prototype run live, once each
+# runs.
 RUNNING = os.environ.get("QA_URL_PROTOTYPE", "").rstrip("/")
 OWN = os.environ.get("QA_URL_REVIEW_PROTOTYPE", "").rstrip("/")
-PROTOTYPE = {slug: "http://127.0.0.1:9" if slug == "prototype-down" else OWN if slug in OWN_CHROME else RUNNING for slug in PROTOTYPES}
+LIVE = os.environ.get("QA_URL_PROTOTYPE_LIVE", "").rstrip("/")
+PROTOTYPE = {slug: "http://127.0.0.1:9" if slug == "prototype-down" else OWN if slug in OWN_CHROME
+             else LIVE if slug in PROTOTYPE_LIVE else RUNNING for slug in PROTOTYPES}
 
 
 def row(slug, root, spec):
