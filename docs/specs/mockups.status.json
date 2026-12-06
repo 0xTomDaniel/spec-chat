@@ -72,8 +72,11 @@
       "pr": null
     },
     "acceptance-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225927Z-42d492de",
+      "commit": "d60dd217d54bcc2cf79441277465dc8594b5f6ca",
+      "tests": []
     },
     "acceptance-scan": {
       "status": "planned",
