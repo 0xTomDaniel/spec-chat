@@ -6,7 +6,9 @@
 Writes <out-dir> (absent or empty) from `git archive` of only the listed paths at that commit, places skill/review-spec
 at that commit at .agents/skills/spec-chat-review, so a role run in the fixture is offered the fixture's own copy of the
 skill, and seeds each named spec's review spool (<spec>.review/, which no commit holds) from its seed events file. A
-spec given --spool must be a file the listed paths put in the fixture; its spec or a mockup.
+spec given --spool must be a file the listed paths put in the fixture; its spec or a mockup. Each --path and --spool
+spec is relative and stays inside the fixture, with no .. and no parent dir leading out, else it is refused before
+anything is written.
 
 A seed events file holds one event per line, a JSON object as the event schema writes it
 (skill/review-spec/references/event-schema.md), each written to its own file, holding the line's bytes, in the folder
@@ -24,7 +26,7 @@ import subprocess
 import sys
 import tarfile
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = "skill/review-spec"
@@ -46,6 +48,13 @@ def git(*args):
 def extract(tar_bytes, dest):
     with tarfile.open(fileobj=io.BytesIO(tar_bytes)) as tar:
         tar.extractall(dest, filter="data")
+
+
+def contained(option, path):
+    """Refuses PATH unless it is relative with no .. in it: a path inside the fixture."""
+    parts = PurePosixPath(path).parts
+    if not parts or PurePosixPath(path).is_absolute() or os.path.isabs(path) or ".." in parts:
+        raise Refused(f"{option} {path}: must be a relative path inside the fixture, with no ..")
 
 
 def seed_events(spec, seed):
@@ -97,9 +106,12 @@ def build(commit, out, paths, spools):
     if paths:
         extract(git("archive", "--format=tar", sha, "--", *paths), out)
     extract(git("archive", "--format=tar", f"--prefix={SKILL_AT}/", f"{sha}:{SKILL}"), out)
-    for spec, events in seeds:
+    for spec, _ in seeds:
         if not (out / spec).is_file() or (out / spec).is_symlink():
             raise Refused(f"--spool {spec}: no such file in the fixture (list it with --path)")
+        if not (out / spec).parent.resolve().is_relative_to(out.resolve()):
+            raise Refused(f"--spool {spec}: must be a relative path inside the fixture, its dirs leading out")
+    for spec, events in seeds:
         for actor, name, data in events:
             file = out / f"{spec}.review" / actor / name
             if file.exists():
@@ -124,6 +136,12 @@ def main():
                         help="seed SPEC's review spool from the events file SEED (repeat)")
     args = parser.parse_args()
     out = Path(args.out)
+    try:  # before anything is written
+        for option, path in [("--path", p) for p in args.path] + [("--spool", s.partition("=")[0]) for s in args.spool]:
+            contained(option, path)
+    except Refused as e:
+        print(f"eval-fixture: {e}", file=sys.stderr)
+        return 1
     made = not out.exists()
     if not made and (not out.is_dir() or any(out.iterdir())):
         print(f"eval-fixture: {out}: exists and is not an empty dir", file=sys.stderr)
