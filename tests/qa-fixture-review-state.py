@@ -906,14 +906,13 @@ class MockupCollections(unittest.TestCase):
             self.assertIn(b"<svg", self.get(base, "/mockup-view/" + self.SET + avatar)[1])
 
     def test_seeded_threads_hold_each_criterions_given(self):
-        """The Givens of mockups #acceptance-handoff (a draft on the Export CSV button), -reply (an answered hand-off),
+        """The Givens of mockups #acceptance-handoff (no thread), -reply (an answered hand-off),
         -after (a thread on the changed mockup), -accept-waits (the spec's threads resolved, one open on the mockup),
         -accept-offered (all resolved), -index-counts (two resolved on the spec, one open on the mockup), -index-gate (no
         thread on the spec, the mockup's ending with the agent's reply), -directions-accept (the spec's thread resolved);
         every other mockup collection has none."""
         mockup = spools.REPORT_MOCKUP
         expected = {
-            "mockup-handoff": ({}, {"qa-export": ("draft", "desktop-export")}),
             "mockup-mark-follows": ({}, {"qa-export": ("pending", "desktop-export")}),
             "mockup-reply": ({}, {"qa-card": ("acknowledged", "desktop-card-payments")}),
             "mockup-after": ({}, {"qa-card": ("pending", "desktop-card-search")}),
@@ -931,10 +930,6 @@ class MockupCollections(unittest.TestCase):
             self.assertEqual(got, expected.get(collection, ({}, {})), collection)
         last = self.threads("qa-14", mockup)["qa-card"]["events"][-1]
         self.assertEqual((last["actor"], last["body"]["event"]), ("agent", "reply"))
-        # The page's own browser identity is Papaya's in mockup-handoff's start point, so the draft is its own.
-        stored = json.loads(tomllib.loads((ROOT / "qa.toml").read_text())["nav"]["acceptance-handoff"]["storage"]["local"]["spec-chat:reviewer"])
-        draft = self.threads("mockup-handoff", mockup)["qa-export"]["ev"]["body"]
-        self.assertEqual(stored, {"browser": draft["browser"], "author": draft["author"]})
         # The service reads the mockup's open threads with its set (#accept).
         base = self.serve()
         for collection, open_threads in (("mockup-accept-waits", 1), ("mockup-accept-offered", 0), ("qa-13", 1), ("qa-14", 1)):

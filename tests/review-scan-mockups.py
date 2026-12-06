@@ -256,8 +256,9 @@ class MockupScanTest(unittest.TestCase):
 
     def test_a_pick_on_a_prototype_mockups_directions_reports_the_mockup_its_directions_and_the_picked_name(self):
         """#acceptance-directions-scan, #directions-pick: the reviewer pressed Pick on the direction that is not the
-        agent's pick and handed off; the scan's rows start with the mockup's path, and its answer line names the
-        directions list and the picked direction's name, by which the owner finds its route in the file."""
+        agent's pick, sent with its own hand-off listing it alone as the mockup page sends it; the scan's rows start
+        with the mockup's path, and its answer line names the directions list and the picked direction's name, by
+        which the owner finds its route in the file."""
         mockup = self.set / "03-plan-list.mockup.html"
         mockup.write_text(PROTOTYPE_DIRECTIONS, encoding="utf-8")
         p1 = self.save(mockup, "100-comment-p1.json", pick("p1", "Plan table", "li[2]", PROTOTYPE_DIRECTIONS),

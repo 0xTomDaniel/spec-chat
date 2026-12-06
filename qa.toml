@@ -685,22 +685,23 @@ selectors = ['a[data-spec-chat-navigation="index"]']
 # "The onboarding tour points to the team cards first." by no mockup. Export dialog is the screen the feature adds; its
 # frames illustrate "The export dialog lists the rows the CSV holds and downloads weekly-totals-2026-W01.csv.", its
 # dialogs "The Export CSV button opens the export dialog.". Seeded comments are other browsers'
-# (spools.py SET_COLLECTIONS), except in mockup-handoff, whose start point keeps Papaya's browser identity, the page's
-# own saved state, so the seeded draft is this browser's. A thread's pin sits on the part it marks; the review panel
+# (spools.py SET_COLLECTIONS). A comment is sent as it is written: press Send. A thread's pin sits on the part it
+# marks; the review panel
 # opens with the "Open review sidebar" button at the top right.
 # Capture hints, per criterion:
 # - frames, frames-phone, unchanged, new, mockup-content: the page is Report page's spec page; open the mockup page at
 #   the first value's address.
 # - comment-element: turn on Comment, click the Payments card's avatar image in the phone frame (the narrower frame),
-#   type the value, save.
+#   type the value, send.
 # - comment-region: turn on Comment, click an empty spot inside the Search card in the desktop frame (the wider frame),
-#   right of its total, away from its text and image; type the value, save.
+#   right of its total, away from its text and image; type the value, send.
 # - comment-phone, comment-phone-pin: tap Comment, then tap the Export CSV button in the desktop frame (the first frame,
-#   scaled down to the screen's width), type the value, save. comment-phone-pin: then close the review panel with its
+#   scaled down to the screen's width), type the value, send. comment-phone-pin: then close the review panel with its
 #   "Collapse review sidebar" button.
-# - handoff: press Hand off; this browser's draft (Papaya's) is on the Export CSV button in the desktop frame.
+# - handoff: no thread. Turn on Comment, click the Export CSV button in the desktop frame, type the value, send; then
+#   capture the notice and, in the review panel, the thread's receipt Sent.
 # - one-control, one-control-phone: turn on Comment, click the Export CSV button in the desktop frame, type the value,
-#   save, then open the review panel.
+#   send, then open the review panel.
 # - reply: open the thread on the Payments card in the desktop frame with its pin.
 # - agent-edit: nothing to click. The fixture agent edits the mockup once the open page has first checked its file
 #   (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
@@ -732,7 +733,6 @@ path = "{review}/mockup-comment-phone/docs/specs/mockups/report-page/01-report-p
 path = "{review}/mockup-comment-phone/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-handoff]
 path = "{review}/mockup-handoff/docs/specs/mockups/report-page/01-report-page.mockup.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-one-control]
 path = "{review}/mockup-one-control/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-one-control-phone]
@@ -784,17 +784,17 @@ path = "{review}/"
 # on the Payments card at step 2 ("Should Payments' card keep its blue edge while its panel is open?", answers "Keep the blue
 # edge (recommended)" and "Plain card"), one on the export dialog's file name at step 3; mockup-question-answer, -words,
 # -phone, and -accept hold the first alone. A question shows a "?" mark on the parts it is about while its step shows; Next
-# TBD sits beside Hand off (in the review panel on a desktop, in the bottom toolbar on a phone).
+# TBD sits in the bar beside its note (in the review panel on a desktop, in the bottom toolbar on a phone).
 # Capture hints, per criterion:
 # - steps-bar: nothing to click. step-jump: press step 3 in the step bar. play: press Play, then wait about 8 seconds until
 #   it is offered again. step-press: press the "Last three weeks" button on the Payments card in the desktop frame.
 # - steps-phone: swipe the step bar left, then tap step 6.
 # - step-thread: press step 2, turn on Comment, click an empty spot inside the Payments card in the desktop frame, right of
-#   its "Last three weeks" button, type the value, save.
+#   its "Last three weeks" button, type the value, send.
 # - step-pin: press step 1. step-chip: open the review panel, press the thread's chip under Mango's bubble.
 # - question-mark: press step 2. question-next: open the review panel, press Next TBD once (the card's question is first).
 # - mockup-question-answer: open the review panel, press Next TBD, then "Plain card" in the question.
-# - question-words: open the review panel, press Next TBD, then the question's Reply, type the value, save.
+# - question-words: open the review panel, press Next TBD, then the question's Reply, type the value, send.
 # - question-phone: tap Next TBD in the bottom toolbar, then "Plain card" in the sheet.
 # - question-accept: the page is Report page's spec page; open the review panel.
 # - chip-step: the page is Report page's spec page; press the "See mockup · Team panel" chip after the criterion "Pressing a
@@ -850,19 +850,19 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 # - prototype-frames: nothing to click.
 # - prototype-root: nothing to click.
 # - prototype-own-chrome: turn on Comment, click the criterion The report page shows totals per week. in the desktop
-#   frame (the wider frame), type the value, save.
+#   frame (the wider frame), type the value, send.
 # - round-video: scroll to the bottom of the page.
 # - round-video-old: scroll to the bottom of the page.
 # - round-video-phone: scroll below the frames to "This round's video", play it for about two seconds.
 # - prototype-comment: the page opens at step 2 by its address (?step=team-open, the address a See mockup chip opens a
 #   step at); wait for the team panel, turn on Comment, click the Export CSV button in the desktop frame (the wider
-#   frame), type the value, save.
+#   frame), type the value, send.
 # - prototype-press: with Comment off, click the Payments card in the desktop frame.
 # - prototype-down: open the review panel.
 # - prototype-updated: nothing to click. The fixture agent commits to the lane branch once the open page has first checked
 #   its file (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
-#   seconds, pause it, turn on Comment, click the video, type the value, save.
+#   seconds, pause it, turn on Comment, click the video, type the value, send.
 [nav.acceptance-fidelity-rule]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-frames]
@@ -1377,6 +1377,7 @@ fixture = "spec_review_site"
 values = ["Make this button full width?"]
 [entry.criteria.acceptance-handoff]
 fixture = "spec_review_site"
+values = ["Name the file after the week?"]
 [entry.criteria.acceptance-one-control]
 fixture = "spec_review_site"
 values = ["Call it Download CSV?"]

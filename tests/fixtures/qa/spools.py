@@ -349,13 +349,6 @@ def unsent(spool):
 
 # Mockup collections (mockups.spec.html#acceptance): threads on Report page's spec and on its Report page mockup, each
 # on an anchored part (a card, the Export CSV button) as the page saves a click on it.
-def draft_on_export(spool):
-    """Papaya's comment on the desktop Export CSV button, saved, not handed off: the capture browser's own draft, as its
-    start point keeps Papaya's browser identity (qa.toml nav acceptance-handoff)."""
-    comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
-    return None
-
-
 def handed_on_export(spool):
     """A comment on the desktop Export CSV button, handed off, not answered: an open thread."""
     root = comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
@@ -700,10 +693,9 @@ COLLECTIONS = {
 # which the service never follows (review-state #trust-immutable). Its target is the page itself, inside the collection.
 UNREADABLE = ("qa-16",)
 # Mockup collections (reset.sh mockups): collection -> {page: seed} (each seed as above, on that page's spool). The rest
-# of them (mockup-view, the comment, control, and agent edit collections, and the walkthrough ones but mockup-step-pin)
-# have no thread.
+# of them (mockup-view, the comment, hand-off, control, and agent edit collections, and the walkthrough ones but
+# mockup-step-pin) have no thread.
 SET_COLLECTIONS = {
-    "mockup-handoff": {REPORT_MOCKUP: draft_on_export},
     "mockup-reply": {REPORT_MOCKUP: replied_on_card},
     "mockup-mark-follows": {REPORT_MOCKUP: handed_on_export},
     "mockup-after": {REPORT_MOCKUP: handed_on_card},

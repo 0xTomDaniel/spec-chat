@@ -55,12 +55,13 @@ await ready(`${prototypes}/directions/${SPEC}`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
 
 const site = join(qaRoot, 'site');
-const comments = (collection, page) => {
+const humanEvents = (collection, page) => {
   const dir = join(site, collection, page + '.review', 'human');
   let names = [];
   try { names = readdirSync(dir).filter(n => n.endsWith('.json')).sort(); } catch {}
-  return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))).filter(e => e.event === 'comment');
+  return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8')));
 };
+const comments = (collection, page) => humanEvents(collection, page).filter(e => e.event === 'comment');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (check, what, ms = 8000) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await check()) return;
@@ -193,12 +194,12 @@ const directions = async tab => {
 }
 
 // #acceptance-directions-pick: Pick on the direction that is not the agent's pick: it reads Your pick, the agent's pick
-// offers Pick, and the saved-as-draft notice shows. The answer is a comment on the directions list, its text the
+// offers Pick, and the notice Sent, agent notified shows. The answer is a comment on the directions list, its text the
 // direction's name, its target that direction's item, as an answer button's (prompt-first-shaping #choice-save).
 {
   const tab = await open('directions-pick', PROTOTYPE);
   await tab.click('.hx-dir-pick[aria-label="Pick Team table"]');
-  await tab.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Comment saved as draft — hand off when ready');
+  await tab.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Sent, agent notified');
   await until(async () => (await directions(tab)).dirs[1].tags.includes('Your pick'), 'Team table reads Your pick');
   const seen = await directions(tab);
   assert.deepEqual(seen.dirs.map(d => [d.name, d.tags, d.pick]), [['Team cards', ["Agent's pick"], true], ['Team table', ['Your pick'], false]]);
@@ -206,6 +207,9 @@ const directions = async tab => {
   await until(() => comments('directions-pick', PROTOTYPE).length === 1, 'the answer saved');
   const [answer] = comments('directions-pick', PROTOTYPE);
   assert.deepEqual([answer.anchorId, answer.text, answer.target, answer.quote, answer.step], ['directions', 'Team table', { type: 'element', key: 'li[2]' }, 'Team table', undefined]);
+  // Sent as written (review-state #live-handoff): its own hand-off lists it alone, which the owner's scan reads.
+  await until(() => humanEvents('directions-pick', PROTOTYPE).some(e => e.event === 'handoff'), 'its hand-off stored');
+  assert.deepEqual(humanEvents('directions-pick', PROTOTYPE).filter(e => e.event === 'handoff').map(e => e.events), [[answer.id]]);
   // The newest answer stands (threads #supersede): Pick on the agent's pick moves Your pick back to it.
   await tab.click('.hx-dir-pick[aria-label="Pick Team cards"]');
   await until(async () => (await directions(tab)).dirs[0].tags.includes('Your pick'), 'Team cards reads Your pick');
@@ -218,20 +222,21 @@ const directions = async tab => {
   await tab.close();
 }
 
-// #acceptance-directions-pick-panel: Pick on Team table, then the review panel: the reviewer's answer naming it as a
-// draft, on the directions, and the drafts note reads 1 draft.
+// #acceptance-directions-pick-panel: Pick on Team table, then the review panel: the reviewer's answer naming it, on the
+// directions, with the receipt Sent, and the bar's note reads 1 open thread.
 {
   const tab = await open('directions-pick-panel', PROTOTYPE);
   await tab.click('.hx-dir-pick[aria-label="Pick Team table"]');
-  await tab.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Comment saved as draft — hand off when ready');
+  await tab.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Sent, agent notified');
   await tab.click('.hx-dock-open');
   await tab.waitForFunction(() => document.querySelector('.hx-panel').classList.contains('open'));
-  const entries = await tab.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].map(t => ({
+  const entries = () => tab.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].map(t => ({
     chip: t.querySelector('.hx-chip')?.textContent, text: t.querySelector('.hx-msg .hx-bubble .hx-text')?.textContent,
-    draft: t.querySelector('.hx-bubble')?.hasAttribute('data-draft'),
+    receipt: t.querySelector('.hx-receipt')?.textContent,
   })));
-  assert.deepEqual(entries, [{ chip: 'Directions · Pick', text: 'Team table', draft: true }]);
-  assert.equal(await tab.textContent('#hx-drafts'), '1 draft');
+  await until(async () => (await entries())[0]?.receipt === 'Sent', 'the answer reads Sent');
+  assert.deepEqual(await entries(), [{ chip: 'Directions · Pick', text: 'Team table', receipt: 'Sent' }]);
+  assert.equal(await tab.textContent('#hx-drafts'), '1 open thread');
   await tab.close();
 }
 
@@ -348,9 +353,9 @@ const directions = async tab => {
   assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll');
   const handoffs = await tab.evaluate(shownSource => {
     const shown = new Function('return ' + shownSource)();
-    return [...document.querySelectorAll('button')].filter(shown).filter(b => /^Hand off/.test(b.textContent.trim())).length;
+    return [document.querySelectorAll('.hx-handoff').length, [...document.querySelectorAll('button')].filter(shown).filter(b => /^Hand off/.test(b.textContent.trim())).length];
   }, shown.toString());
-  assert.equal(handoffs, 1, 'the directions add no hand-off control');
+  assert.deepEqual(handoffs, [1, 0], 'the directions add no hand-off control: the page\'s one bar, no Hand off');
   await tab.close();
 }
 

@@ -139,7 +139,8 @@ class SpotScanTest(unittest.TestCase):
         self.assertEqual(kind(scan(self.docs)[2], "spot"), [["spot", c1, "", "12", "", ""]])
 
     def test_a_comment_on_a_mockup_part_at_its_second_step_reports_the_path_part_step_and_quote(self):
-        """mockups #acceptance-step-scan; a later reply in the thread reads at its thread's step."""
+        """mockups #acceptance-step-scan: a comment sent at the second step, with its own hand-off listing it alone, as
+        the mockup page sends it; a later reply in the thread reads at its thread's step."""
         c1 = self.save(self.mockup, "100-comment-c1.json", comment(
             "c1", "desktop-plan-card", {"type": "text", "key": "Team plan"}, "Team plan", "Bold the chosen plan.",
             MOCKUP, step="plan-chosen"))
@@ -223,7 +224,8 @@ class SpotScanTest(unittest.TestCase):
         self.assertEqual(list(spool.page_questions(SPEC)), ["seat-limit"])
 
     def test_a_mockup_questions_answer_reports_the_question_its_parts_and_step_and_the_words(self):
-        """mockups #acceptance-question-scan: rows start with the mockup's path."""
+        """mockups #acceptance-question-scan: an answer sent with its own hand-off listing it alone, as the mockup page
+        sends it; rows start with the mockup's path."""
         a1 = self.save(self.mockup, "100-comment-a1.json", answer("a1", "upgrade-label", "Choose plan", MOCKUP,
                                                                   key="button[2]"))
         h1 = self.save(self.mockup, "110-handoff-h1.json", handoff("h1", ["a1"]))

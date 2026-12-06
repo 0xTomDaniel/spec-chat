@@ -583,8 +583,9 @@ class MockupWakeTest(MockupCase):
         self.waker.agent("w1:pOwner")
 
     def test_a_mockup_hand_off_wakes_the_spec_rows_owner_naming_the_mockup(self):
-        """#acceptance-wake: the owner's pane receives a wake prompt for the hand-off naming the mockup, with the
-        spec, collection, cursor, and event count (host-wake #wake-rule-message); once per batch."""
+        """#acceptance-wake: a comment sent as the mockup page sends it, the comment, then its own hand-off listing it
+        alone, each by POST /api/events: the owner's pane receives a wake prompt for that comment naming the mockup,
+        with the spec, collection, cursor, and event count (host-wake #wake-rule-message); once per batch."""
         server = self.start()
         self.comment("01-host-page.mockup.html")
         self.hand_off("01-host-page.mockup.html")
