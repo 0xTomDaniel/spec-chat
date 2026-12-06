@@ -3849,11 +3849,11 @@ function renderPanel() {
   document.getElementById('hx-count').textContent = (named ? named + ' · ' : '') + conversationCount(shown.size, questions.length);
   const handoffState = host ? layerHandoffState() : pageHandoffState(renderHighlight());
   const drafts = handoffState.drafts;
-  document.getElementById('hx-drafts').textContent = handoffState.finish ? 'Ready to accept' : drafts + ' draft' + (drafts === 1 ? '' : 's');
+  document.getElementById('hx-drafts').textContent = handoffState.note || (handoffState.finish ? 'Ready to accept' : drafts + ' draft' + (drafts === 1 ? '' : 's'));
   const handoffButton = document.getElementById('hx-handoff');
   handoffButton.disabled = !handoffState.enabled;
-  // review-state #live-handoff: a spec page sends each message as written, so its one control is TBD open or Accept spec.
-  handoffButton.hidden = !host && sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
+  // review-state #live-handoff: a spec page sends each message as written, so its one control is Next TBD or Accept spec.
+  handoffButton.hidden = !host && sendsAsWritten() && !handoffState.finish;
   handoffButton.textContent = handoffState.finish ? 'Accept spec' : handoffState.tbd ? tbdCountLabel('TBD open', handoffState.openTbds) : 'Hand off to agent →';
   const nextButton = document.getElementById('hx-next-tbd');
   nextButton.hidden = !handoffState.nextTbd;
@@ -5706,7 +5706,19 @@ function fitMockup() {
 // #review-chrome: a mockup page's Hand off never becomes Accept spec or TBD open: it hands off this browser's drafts, with
 // Next TBD beside it while one of its questions is open.
 function pageHandoffState(action) {
+  if (sendsAsWritten()) return specHandoffState(action);
   return reviewsMockup() ? { ...action, finish: false, tbd: false, nextTbd: action.openTbds > 0, enabled: action.drafts > 0 } : action;
+}
+
+// prompt-first-shaping #finish-current: a spec page sends each message as written, so its bar holds no Hand off: Next
+// TBD while a TBD is open, Accept spec once the spec can be accepted, and a note saying what Accept spec waits on, the
+// first that holds: its open threads and its mockups' counted, as 2 open threads (the panel lists each mockup by its
+// screen, mockups #accept-gate); No open threads while only open TBDs or mockup questions remain; Ready to accept.
+function specHandoffState(action) {
+  const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
+    + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
+  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : action.finish ? 'Ready to accept' : 'No open threads';
+  return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }
 
 // The mockup's spec, beside its set's folder, at the same compared range (#review-chrome).
