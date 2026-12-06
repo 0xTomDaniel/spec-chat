@@ -1,0 +1,30 @@
+{
+  "spec": "portable-handoffs.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-agent-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-cold": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-cold-fail": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-material-no-shaping": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-material-no-shaping-report": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-accept-no-status": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

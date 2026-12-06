@@ -1,0 +1,86 @@
+{
+  "spec": "shell.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-shell-held": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-alone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-unnamed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-pick": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-publish": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-pick-key": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-show": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-pin-focus": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-handoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-accept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-accept-waits": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-answer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-page-tools": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-mockup-step": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-native": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-host-item": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-close": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shell-phone-id": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

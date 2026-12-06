@@ -1,0 +1,114 @@
+{
+  "spec": "comment-layer.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-host-draft": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-starters": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-handoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-handoff-two": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-live": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-same-subject": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-quote": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-quote-gone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-only-comments": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-frame": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-one-thread-spec": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-one-thread-host": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-place-scrolled": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-place-grows": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-scope": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-service": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-private-other-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-other-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-scan": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-host-scan-spec": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-row": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-row-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-row-index": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-teardown": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

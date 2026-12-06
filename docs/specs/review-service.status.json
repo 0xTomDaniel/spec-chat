@@ -1,0 +1,394 @@
+{
+  "spec": "review-service.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-join": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-args": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-path": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-path-base": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-path-combined": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-restart": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-restart-port-taken": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-share-meta": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-share-meta-register": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-standalone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-standalone-public": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-standalone-no-providers": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-standalone-no-providers-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-published": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-published-join": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-published-unit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-public-base": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-https-base-loopback": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-https-base-start": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-https-base-restart": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-https-base-clear": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-base-keeps": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-base-keeps-private": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-boot": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-died": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-stop": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-service-undo": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-provider-live": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-provider-unplug": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-provider-no-restart": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-env": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-env-jev": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-wake-none": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-wake-only": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-onboarding": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-onboarding-pending": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-onboarding-rerun": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-onboarding-one-file": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ci-alone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-remove-stale": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-remove-stale-report": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stale-skip": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stale-start": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-registry-duplicate-id": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-registry-duplicate-path": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-registry-duplicate-register": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ports-firewall": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ports-list": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-path-docs": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-plain-path-docs-index": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-slug-reserved": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-slug-reserved-index": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-local-server": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-local-server-alone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-local-server-broad-root": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-own": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-default": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-providers": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-remove": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-session-onboarding": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-unit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-jev-read": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-jev-left": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-steady-memory": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-steady-idle": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-steady-closed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-paused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull-session": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull-stopped": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull-no-answer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull-publishes": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-published": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-commit-published": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-after-pull-commit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-commit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-clean": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-skill": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-onboarding": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-older-code": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-unit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-check-every": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-origin": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-runtime-once": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-host-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-write": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-socket": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-stream": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-port": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-port-kept": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prototype-no-range": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stores": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-video-seek": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

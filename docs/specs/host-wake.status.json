@@ -1,0 +1,90 @@
+{
+  "spec": "host-wake.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-wake-once": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-wake-fast": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-next-batch": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-defer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-failed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-failed-silent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-retry-page": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-retry-delivers": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-failed-recovers": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-failed-backoff": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-failed-reregister": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-provider": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-provider-report": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-provider-wake": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-register-report": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-register-unverified": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-register-service-env": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-send": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-send-failed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-log-check-failed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-deleted": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

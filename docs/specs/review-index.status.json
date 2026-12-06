@@ -1,0 +1,154 @@
+{
+  "spec": "review-index.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-review-index": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-sections": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-decision": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-done": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-agent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-ready": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-sent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-sent-new-mockup": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-gate-accepted": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-proof": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-no-provider": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-design": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-design-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-tokens": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-stale": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-stale-unreadable": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-query": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-link-panel": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-link-panel-closed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-link-wide": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-threads": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-threads-none": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-threads-refresh": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-threads-fold": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-dark": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-title-column": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-marks": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-focus": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-title": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-name": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-none": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-clear": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-reload": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-index-find-shared": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

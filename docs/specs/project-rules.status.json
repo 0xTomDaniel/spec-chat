@@ -1,0 +1,266 @@
+{
+  "spec": "project-rules.spec.html",
+  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "criteria": {
+    "acceptance-derive": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reword": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reword-all": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reword-delete": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reword-delete-all": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-new": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-new-checked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-cache-rebuild": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-rule-one-run": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-rule-new-rule": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-rule-every": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-rule-other-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-rule-own-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-miss": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-source-own-lane": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-source-main-only": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-card-cites": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-card-readable": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-reload": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-head": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-read": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-other": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-recorded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-dismiss-no-unrule": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-candidates": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-candidates-unchecked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-convention-no-candidate": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-convention-scope": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shared-part": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-promise-doc": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-as-rule": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-mark-as-rule-unsent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-not-a-rule": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-not-a-rule-reworded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-not-a-rule-read": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-not-a-rule-recorded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-not-a-rule-mark": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shape-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shape-ask-no": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-trace-marked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-trace-ignored": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-scope-eval": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pending": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pending-answer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pending-plain": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-pending-motion": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-clear": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-clear-thread": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-clear-untriggered": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-clear-reason": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ask-unsent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-read": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-read-anchor": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-read-paused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-read-unchecked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-skill": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-refix": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-advice": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-advice-no-edit": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-onboarding-doc": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-fixed-unconfirmed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-light": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-light-validate": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

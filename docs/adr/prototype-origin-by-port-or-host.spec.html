@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ADR: a prototype origin is addressed by port or by host name</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../specs/.style/spec.css">
+<script defer src="../specs/.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">A prototype origin is addressed by port or by host name</h1>
+<nav data-anchor="breadcrumbs">docs / adr / prototype-origin-by-port-or-host.spec.html</nav>
+<p data-anchor="behind">Decision behind <a href="../specs/review-service.spec.html#prototype-proxy">the prototype proxy</a>.</p>
+</header>
+
+<section data-anchor="context">
+<h2>Context</h2>
+<p data-anchor="context-root">A product runs unchanged only at the root of an origin of its own, so each lane&rsquo;s prototype needs an address apart from the review pages.</p>
+<p data-anchor="context-host">Addressing by a host name under the service&rsquo;s needs a front that answers every such name, which a front with a wildcard name and a certificate per host does.</p>
+<p data-anchor="context-port">Another kind of front answers one host name and forwards a range of ports to the box, asking each browser to log in once at each port; under it no prototype host name resolves, and no prototype shows.</p>
+</section>
+
+<section data-anchor="decision">
+<h2>Decision</h2>
+<p data-anchor="decision-two">The review service addresses prototype origins by port where box setup names a range of ports, and by host name otherwise; one service uses one way.</p>
+</section>
+
+<section data-anchor="why">
+<h2>Why</h2>
+<p data-anchor="why-neither">Neither kind of front can do the other&rsquo;s: one cannot open more ports, the other cannot name more hosts.</p>
+<p data-anchor="why-no-break">Boxes whose front already answers the host names keep working with nothing changed.</p>
+<p data-anchor="why-no-tunnel">A reviewer on their own machine reaches a prototype at the address they review specs at, with no tunnel.</p>
+</section>
+
+<section data-anchor="alternatives">
+<h2>Alternatives rejected</h2>
+<div class="table-scroll" data-anchor="alternatives-table-scroll">
+<table data-anchor="alternatives-table">
+<thead><tr><th>Option</th><th>Rejected because</th></tr></thead>
+<tbody>
+<tr data-anchor="alt-port-only"><td>By port everywhere</td><td>Every box with a host-name front would have to forward and open a range of ports, and prototypes on one host would share cookies everywhere</td></tr>
+<tr data-anchor="alt-path"><td>Under a path of the review service</td><td>Products that serve their pages, scripts, and reload connection at their root break under a path</td></tr>
+<tr data-anchor="alt-tunnel"><td>A tunnel from the reviewer&rsquo;s machine</td><td>The reviewer must set it up on every machine and for every prototype</td></tr>
+<tr data-anchor="alt-layer"><td>The comment layer on the product&rsquo;s own page, with no proxy</td><td>It gives up the mockup page&rsquo;s frames, steps, and regions, and behind a front that asks a login at each address the layer&rsquo;s requests are refused</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section data-anchor="consequences">
+<h2>Consequences</h2>
+<p data-anchor="cons-two-paths">The service carries two addressing paths and tests for both.</p>
+<p data-anchor="cons-cookies">By port, prototypes on one host share a browser&rsquo;s cookies; the proxy forwards none and the service reads none.</p>
+<p data-anchor="cons-login">Behind a front that asks a login at each port, a reviewer opens a prototype&rsquo;s address once before its frames load.</p>
+<p data-anchor="cons-reopen">Move trigger: if fronts that forward ports gain wildcard names, revisit addressing by host name alone.</p>
+</section>
+
+</article>
+</body>
+</html>
