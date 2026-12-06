@@ -39,8 +39,11 @@
       "pr": null
     },
     "acceptance-handoff-own": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T171903Z-703d3395",
+      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "tests": []
     },
     "acceptance-handoff-own-other": {
       "status": "planned",
@@ -95,8 +98,11 @@
       "pr": null
     },
     "acceptance-typed-kept": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T171903Z-52a87139",
+      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "tests": []
     },
     "acceptance-no-presence": {
       "status": "planned",
