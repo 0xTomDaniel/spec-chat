@@ -1,0 +1,7 @@
+{
+  "suite": "prototype-instructions",
+  "kind": "role-transcript",
+  "description": "What the shaper does with Spec Chat's prototype instructions: where a lane's prototype is served and what the lane command prints and takes (review-spec's lane command), how a prototype's change reaches its mockup page and whether round videos are owed (review-spec's mockups, shape-spec's authoring). Fixtures: evals/build-fixture COMMIT.",
+  "max_tool_calls": 20,
+  "timeout_s": 900
+}
