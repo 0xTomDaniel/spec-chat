@@ -516,24 +516,22 @@ path = "{host}/served-focus/docs/specs/report.spec.html"
 # "Totals per week" anchors the report spec's totals criterion in the collection's scope, "Agent turn 42" a subject that
 # names no spec, both with the starters Question, Change, and Approve; "Agent turn 43" names a scope no row has. An item's
 # comment control is the button at its top right, named "Comment on <item>"; its threads' pins sit left of it, named
-# "Open thread <n>: <item>, <status>"; the thread box opens beside the item, its bar holding the page's drafts and "Hand off
-# to agent →". Seeded comments are other browsers', but host-handoff's and host-handoff-two's drafts, whose start point
-# keeps Papaya's browser identity, the page's own saved state, so they are this browser's.
+# "Open thread <n>: <item>, <status>"; the thread box opens beside the item, with no Hand off: each comment is sent as it
+# is written, its receipt reading Sent. Seeded comments are other browsers'.
 # Capture hints, per criterion:
-# - host-draft: click "Comment on Totals per week", then the Question starter, type the value, click Comment; the
-#   draft begins with Question.
+# - host-draft: click "Comment on Totals per week", then the Question starter, type the value, click Send; the
+#   comment begins with Question.
 # - host-starters, host-only-comments: click "Comment on Totals per week".
-# - host-handoff: the draft is on Agent turn 42. Hand off is in the bar of an item's thread box, which a thread opened
-#   by its pin dims: open the box with "Comment on Agent turn 42".
-# - host-handoff-two: the drafts are on Totals per week and Agent turn 42. Open a box for Hand off with "Comment on
-#   Totals per week", as in host-handoff; then open Agent turn 42's thread with its pin.
+# - host-handoff: no thread. Click "Comment on Agent turn 42", type the value, click Send.
+# - host-handoff-two: no thread. Click "Comment on Totals per week", type the first value, click Send; then click
+#   "Comment on Agent turn 42", type the second value, click Send.
 # - host-reply, host-quote-gone: open Agent turn 42's thread with its pin.
 # - host-same-subject: the page is pane-other.html; Agent turn 42's thread was written on pane.html. Open it with its pin.
 # - host-quote: select the words "named the columns after the table headers" in Agent turn 42, then click "Comment on
-#   Agent turn 42", type the value, click Comment.
+#   Agent turn 42", type the value, click Send.
 # - host-frame: the test host serves pane.html in a frame with no origin. Click "Comment on Agent turn 42", type the
-#   value, click Comment, then "Hand off to agent →".
-# - one-thread-spec: click "Comment on Totals per week", type the first value, click Comment; then open the spec page at
+#   value, click Send.
+# - one-thread-spec: click "Comment on Totals per week", type the first value, click Send; then open the spec page at
 #   the second value and its thread "Open thread 1".
 # - one-thread-host: open Totals per week's thread with its pin; the comment was written on the spec page.
 # - no-scope: Agent turn 43 shows no control. no-service: the page loads its layer from a stopped review service.
@@ -546,10 +544,8 @@ path = "{review}/host-draft/docs/pane.html"
 path = "{review}/host-starters/docs/pane.html"
 [nav.acceptance-host-handoff]
 path = "{review}/host-handoff/docs/pane.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-host-handoff-two]
 path = "{review}/host-handoff-two/docs/pane.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-host-reply]
 path = "{review}/host-reply/docs/pane.html"
 [nav.acceptance-host-same-subject]
@@ -578,22 +574,21 @@ path = "{review}/host-place-grows/docs/pane.html"
 # Pages a shell holds (shell.spec.html#acceptance-shell-*): each criterion opens its shell-* collection (spools.py
 # SHELL, panes.py) in the test shell ({shell}, shell.py), which holds the page at the left and frames the comment UI page
 # at the right: its head reads Conversation, with the page's title and its counts; its bar under the conversation holds
-# Comment, the drafts, Next TBD, and "Hand off to agent →" or Accept spec; × at its head's right is its close control.
-# The held page shows its pins and no review panel, Comment, or Hand off of its own. Weekly report is report.spec.html,
+# Comment, its note, and Next TBD or Accept spec, and no Hand off: each comment is sent as it is written; × at its head's
+# right is its close control. The held page shows its pins and no review panel, Comment, or hand-off control of its own. Weekly report is report.spec.html,
 # Report filters later-only.spec.html. Capture hints, per criterion:
 # - shell-held: Mango's thread on the totals criterion. shell-alone: the same, opened in a plain tab, no shell.
 # - shell-unnamed: the same, in the shell at an origin the box does not name ({shell-other}); it says hello with comments.
 # - shell-pick: press Comment in the comment UI, click the totals criterion "The report page shows totals per week." in
-#   the page, type the value, press Comment in the comment UI.
+#   the page, type the value, press Send in the comment UI.
 # - shell-publish: open the shell bar's Messages: the last publish names the page's address, its version, and the export
 #   format question with its two answers.
 # - shell-pick-key: click the page's title, press C, click the totals criterion in the page.
 # - shell-show: Report filters, whose filter criterion forty filler paragraphs put far below; press the thread's chip,
 #   "Acceptance criteria · The report page filters rows by the…", in the comment UI.
 # - shell-pin-focus: Report filters' one thread; press its pin, the numbered marker at the filter criterion's right.
-# - shell-handoff: the shell's frames have no origin ({shell}/bare/<path>), so the comment UI page takes the shell's
-#   browser id, which its start point keeps as Papaya's in the shell's storage: the one draft, on the totals criterion,
-#   is this browser's. Press "Hand off to agent →" in the comment UI.
+# - shell-handoff, shell-wake: no thread. As in shell-pick: press Comment in the comment UI, click the totals criterion
+#   in the page, type the value, press Send in the comment UI.
 # - shell-accept: Report filters, its one thread resolved, no open TBD. shell-accept-waits: Weekly report, its one thread
 #   resolved, the export format its one open question.
 # - shell-answer: Weekly report, the export format its one open question; press "CSV only (recommended)" in the page's
@@ -608,10 +603,10 @@ path = "{review}/host-place-grows/docs/pane.html"
 #   with no Spec Chat script: its lane cards are things with no page element. Papaya's thread is on the QA-1514 card, in
 #   the Review station; press that card's comment control, the speech mark at its top right.
 # - shell-phone: no thread. Tap Comment in the comment UI's bar, tap the user story "As a manager, I read totals per week
-#   on the report page." in the held page, type the value, tap Comment in the comment UI.
+#   on the report page." in the held page, type the value, tap Send in the comment UI.
 # - shell-phone-id: the shell's frames have no origin ({shell}/bare/<path>, shell.py); no thread. Save the first value as
 #   a comment as in shell-phone, reload the shell, tap that comment's bubble in the comment UI, type the second value in
-#   its Reply field, tap Save.
+#   its Reply field, tap Send.
 [nav.acceptance-shell-held]
 path = "{shell}/shell-held/docs/specs/report.spec.html"
 [nav.acceptance-shell-alone]
@@ -629,8 +624,7 @@ path = "{shell}/shell-show/docs/specs/later-only.spec.html"
 [nav.acceptance-shell-pin-focus]
 path = "{shell}/shell-pin-focus/docs/specs/later-only.spec.html"
 [nav.acceptance-shell-handoff]
-path = "{shell}/bare/shell-handoff/docs/specs/report.spec.html"
-storage.local = { "test-shell:browser" = "qa-browser-papaya" }
+path = "{shell}/shell-handoff/docs/specs/report.spec.html"
 [nav.acceptance-shell-wake]
 path = "{shell}/shell-wake/docs/specs/report.spec.html"
 [nav.acceptance-shell-accept]
@@ -1280,8 +1274,10 @@ values = ["why per week and not per day?"]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-host-handoff]
 fixture = "spec_review_site"
+values = ["Saved on the host page."]
 [entry.criteria.acceptance-host-handoff-two]
 fixture = "spec_review_site"
+values = ["Round to whole units.", "Why the table headers?"]
 [entry.criteria.acceptance-host-reply]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-host-same-subject]
@@ -1331,6 +1327,7 @@ fixture = "spec_review_site"
 fixture = "spec_review_site"
 [entry.criteria.acceptance-shell-handoff]
 fixture = "spec_review_site"
+values = ["Round totals to whole units?"]
 [entry.criteria.acceptance-shell-wake]
 cannot_host = "the owner's wake is a line the fixture's wake provider (reset.sh) logs, which no page shows; proven by tests/runtime-shell.mjs"
 [entry.criteria.acceptance-shell-accept]

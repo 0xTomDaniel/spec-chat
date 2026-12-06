@@ -12,9 +12,8 @@ that holds no spec, naming a lane or none, its seed in that scope's hosted threa
 shell-box-picture collections are the scopes of the test shell's native canvas page (shell.py), which names lane cards
 in them. The review service serves them at
 /<collection>/docs/pane.html, and the test host (host.py) at another address. A collection's scope is its slug, the
-lane its spec rows name. Seeded threads are other browsers' than the capture browser, but for the hand-off
-collections' drafts, its own by its start point's identity: hosted threads under <serve>/comments/<scope>/ (the service
-state holding the registry), spec-page comments in the report spec's spool.
+lane its spec rows name. Seeded threads are other browsers' than the capture browser: hosted threads under
+<serve>/comments/<scope>/ (the service state holding the registry), spec-page comments in the report spec's spool.
 Fixed names and stamps: every reset is identical.
 """
 
@@ -98,22 +97,6 @@ def spec_comment(spool):
     """A reviewer's comment on the totals criterion, written on the spec page."""
     spools.comment(spool, "qa-spec-totals", "qa-browser-papaya", "Papaya", "report-totals", None,
                    "Round totals to whole units?")
-
-
-# comment-layer #acceptance-host-handoff, -two: the Givens' drafts, saved on the host page, never handed off, the capture
-# browser's own: Papaya's, the identity its start point keeps (qa.toml nav storage).
-def turn_draft(text):
-    """Papaya's draft on the agent turn, in the scope's hosted threads."""
-    return lambda spool: turn_comment(spool, "qa-turn-draft", text)
-
-
-def criterion_draft(spool):
-    """Papaya's draft on Totals per week, as the service keeps a host page's comment on a criterion (review-serve.py
-    placed_event): in the report spec's spool at the criterion's anchor, with its kind, label, and from, and no version."""
-    spool._append({"id": "qa-totals-draft", "event": "comment", "actor": "human", "browser": "qa-browser-papaya",
-                   "author": "Papaya", "anchorId": "report-totals", "kind": "Criterion evidence",
-                   "label": "Totals per week", "from": FROM, "target": None, "quote": None,
-                   "text": "Round to whole units."})
 
 
 # comment-layer #ui-place, #acceptance-host-place-*: Agent turn 46 keeps the layer's row clear as a host does, a band
@@ -202,8 +185,8 @@ def boxed_turn(spool):
 COLLECTIONS = {
     "host-draft": (None, None, LAYER),
     "host-starters": (None, None, LAYER),
-    "host-handoff": (turn_draft("Saved on the host page."), None, LAYER),
-    "host-handoff-two": (turn_draft("Why the table headers?"), criterion_draft, LAYER),
+    "host-handoff": (None, None, LAYER),
+    "host-handoff-two": (None, None, LAYER),
     "host-reply": (answered, None, LAYER),
     "host-live": (pending, None, LAYER),
     "host-same-subject": (pending, None, LAYER),

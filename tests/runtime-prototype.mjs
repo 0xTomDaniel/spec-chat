@@ -286,7 +286,7 @@ const heldUnderItsLine = async page => {
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the criterion shows a pin');
   const [pin] = await framePins(page, 'desktop');
   const criterion = await inFrame(page, 'desktop', () => { const r = document.querySelector('[data-anchor="report-totals"]').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
-  assert.equal(pin.status, 'draft');
+  assert.equal(pin.status, 'pending', 'a held page knows no draft status: an open thread\'s pin (shell #shell-fields-marks)');
   assert.ok(pin.left < criterion.right && pin.right > criterion.left && pin.top < criterion.bottom + 4 && pin.bottom > criterion.top - 4, 'the pin sits on the criterion');
   assert.equal(await inFrame(page, 'desktop', () => document.querySelectorAll('.hx-panel, .hx-toolbar, #hx-mode').length), 0,
     'the framed spec page shows no review panel or toolbar of its own');
@@ -326,7 +326,7 @@ const NO_INLINE_STYLE = (text, headers) => {
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the button shows a pin');
   const [pin] = await framePins(page, 'desktop');
   const button = await inFrame(page, 'desktop', () => { const r = document.getElementById('export').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
-  assert.equal(pin.status, 'draft');
+  assert.equal(pin.status, 'pending', 'a held page knows no draft status: an open thread\'s pin (shell #shell-fields-marks)');
   assert.ok(pin.left < button.right && pin.right > button.left && pin.top < button.bottom + 4 && pin.bottom > button.top - 4, 'the pin sits on the button');
   assert.deepEqual(await inFrame(page, 'desktop', () => {
     const style = getComputedStyle(document.querySelector('[data-spec-chat]').shadowRoot.querySelector('.hx-pin'));

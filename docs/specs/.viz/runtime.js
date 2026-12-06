@@ -1839,7 +1839,8 @@ function ingest(events, force = false) {
   state.eventsRendered = true;
   if (changed) {
     state.events.sort((a, b) => a.name < b.name ? -1 : 1);
-    state.threads = LAYER_SERVICE || uiHost() ? foldLayerThreads(state.events) : foldThreads(state.events, unsentIds(outboxEntries()));
+    const unsent = unsentIds(outboxEntries());
+    state.threads = LAYER_SERVICE || uiHost() ? foldLayerThreads(state.events, unsent) : foldThreads(state.events, unsent);
     state.authors = authorNames(state.events);
     if (state.reviewer && state.reviewer.address) state.reviewer.author = earlierAuthor(state.events, state.reviewer.browser) || state.reviewer.author;
     if (state.focusThread && !state.threads.has(state.focusThread)) state.focusThread = null;
@@ -3273,8 +3274,7 @@ a.hx-jev-pop-text{text-decoration:underline;text-underline-offset:2px}
 .hx-layer-box .hx-stream{flex:1 1 auto}
 .hx-layer-box .hx-stream:has(>.hx-focused){min-height:min(60vh,420px)}
 .hx-layer-box .hx-threads>[data-act=comment]{align-self:flex-start;margin:0}
-.hx-layer-box .hx-handoff{flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2)}
-.hx-layer-box .hx-offline{font-size:var(--ui-text-xs);font-weight:var(--ui-weight-semibold);color:var(--ui-draft)}
+.hx-layer-box .hx-offline{border-top:1px solid var(--ui-border);padding:var(--ui-space-2) var(--ui-space-3);font-size:var(--ui-text-xs);font-weight:var(--ui-weight-semibold);color:var(--ui-draft)}
 .hx-layer .hx-toast{bottom:18px}
 /* the comment UI page a shell frames (shell #shell-ui-page): the panel is the whole page, its head closing it */
 .hx-comment-ui{margin:0;background:var(--ui-page)}
@@ -3853,7 +3853,7 @@ function renderPanel() {
   const handoffButton = document.getElementById('hx-handoff');
   handoffButton.disabled = !handoffState.enabled;
   // review-state #live-handoff: a spec page sends each message as written, so its one control is TBD open or Accept spec.
-  handoffButton.hidden = !host && sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
+  handoffButton.hidden = sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
   handoffButton.textContent = handoffState.finish ? 'Accept spec' : handoffState.tbd ? tbdCountLabel('TBD open', handoffState.openTbds) : 'Hand off to agent →';
   const nextButton = document.getElementById('hx-next-tbd');
   nextButton.hidden = !handoffState.nextTbd;
@@ -5110,12 +5110,12 @@ function renderBoxes(video, entries) {
 // A hand-off as a page writes it: `listed` its list of events, or for Accept spec the mockups it accepts.
 const handoffBody = listed => Object.assign({ id: humanId('h'), event: 'handoff', anchorId: '', target: null, quote: null, text: 'batch from ' + state.transport.mode, actor: 'human', createdAt: new Date().toISOString(), schemaVersion: 1 }, listed);
 
-// review-state #live-handoff (docs/adr/sent-as-written): a spec page sends each comment, reply, edit, and answer as it is
-// written; the mockup page, the comment layer, and the comment UI page still save drafts their Hand off sends.
-const sendsAsWritten = () => !LAYER_SERVICE && !COMMENT_UI && !reviewsMockup();
+// review-state #live-handoff (docs/adr/sent-as-written): a spec page, a host page's comment layer, and the comment UI
+// page send each comment, reply, edit, and answer as it is written; the mockup page still saves drafts its Hand off sends.
+const sendsAsWritten = () => !reviewsMockup();
 
 function handoff() {
-  if (uiHost()) return handoffLayer(); // a held host page's drafts, as on the page (#ui-handoff)
+  if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
   const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups));
   const action = pageHandoffState(reviewed);
   if (action.tbd) return nextTbd();
@@ -5274,7 +5274,9 @@ const outboxEvents = () => outboxEntries().filter(inContext).map(outboxEvent);
 // stores both, and wake, the scan, and the last reviewed version read that hand-off as they read a batch.
 function save(body, route) {
   const sent = sendsAsWritten() && MESSAGE_EVENTS.includes(body.event);
-  const entries = [savedEntry(body, route)].concat(sent ? [savedEntry(handoffBody({ events: [body.id] }), route)] : []);
+  const entry = savedEntry(body, route);
+  // on a host page, its hand-off goes into the message's store, with its scope and subject (comment-layer #ui-handoff)
+  const entries = [entry].concat(sent ? [savedEntry(handoffBody({ events: [body.id] }), entry.scope ? entry : route)] : []);
   setOutbox(outboxEntries().concat(entries));
   ingest(entries.map(outboxEvent));
   flushOutbox();
@@ -5296,7 +5298,7 @@ async function drainOutbox() {
     try { result = await state.transport.postEvent(entry); } catch (_) { state.outboxBlocked = true; return; }
     setOutbox(outboxEntries().filter(waiting => waiting.name !== entry.name));
     if (result === 'refused') forgetEvent(entry.name);
-    else if (!LAYER_SERVICE && !uiHost() && !shell.held && sentEntry(entry)) ingest([], true); // its thread no longer waits to send (threads #receipts)
+    else if (!shell.held && sentEntry(entry)) ingest([], true); // its thread no longer waits to send (threads #receipts)
   }
   state.outboxBlocked = false;
 }
@@ -5367,7 +5369,7 @@ async function refresh() {
     state.lanes = (!Array.isArray(listed) && listed.stages) || { lane: null, stages: {} };
     if (!COMMENT_UI) keepLoaded(events);
     ingest(events.concat(outboxEvents()));
-    if (COMMENT_UI) { focusPicked(); sendMarks(); }
+    if (COMMENT_UI) { focusPicked(); takeTypedOnce(); sendMarks(); }
     const agentEvents = state.events.filter(e => e.actor === 'agent');
     const observation = handoffObservation(state.events, Date.now());
     document.getElementById('hx-agent').textContent = handoffAgentText(observation, wake, agentEvents[agentEvents.length - 1]);
@@ -5502,7 +5504,7 @@ function keepPlace() {
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave, after the kept place's (saveTyped)
   if (sendsAsWritten()) { // its kept draft back in its box (keepTyped)
     takeTyped();
-    window.addEventListener('pageshow', e => { if (e.persisted) try { reviewStorage().setItem(TYPED_KEY, '{}'); } catch (_) { /* none */ } });
+    window.addEventListener('pageshow', typedShown);
   }
   renderHighlight();
   window.addEventListener('hashchange', arriveAtAddress);
@@ -7307,28 +7309,52 @@ function saveTyped() {
 // browser's draft, no event: kept in this page's storage as the page is left, sending nothing, and shown in its box when
 // the page opens again. An Edit box left as it opened keeps nothing. The box keeps its text, so a page shown again from
 // the browser's cache shows it there; the kept copy is dropped once shown (takeTyped), so it is only ever in one place.
-const TYPED_KEY = 'spec-chat:typed:' + REVIEW_DIR;
+// Kept per page: a spec page's by its spool, a host page's by its address, and on the comment UI page by the address
+// of the page it shows.
+const typedKey = () => 'spec-chat:typed:' + (COMMENT_UI ? (ui.page ? ui.page.page : '') : LAYER_SERVICE ? location.href.split('#')[0] : REVIEW_DIR);
 function keepTyped() {
+  if ((LAYER_SERVICE || COMMENT_UI) && typedTaken !== typedKey()) return; // its kept draft not yet shown: it stays
   const c = state.composer;
   const th = state.focusThread && state.threads.get(state.focusThread);
   const text = c && (c.text || '').trim();
   const kept = {};
   if (text && !(c.kind === 'edit' && text === c.opened.trim())) kept.composer = Object.assign({}, c, { text: c.text });
   if (th && replyVerb(th) && focusView.text.trim()) kept.reply = { threadId: th.id, text: focusView.text };
-  try { reviewStorage().setItem(TYPED_KEY, JSON.stringify(kept)); } catch (_) { /* nothing to keep it in */ }
+  try { reviewStorage().setItem(typedKey(), JSON.stringify(kept)); } catch (_) { /* nothing to keep it in */ }
 }
 
-// The kept draft, shown in its box: a comment's at its block in the conversation, a reply's or an edit's in its thread
-// focused once the thread is read.
+// A page shown again from the browser's cache shows its draft in its box: its kept copy is dropped.
+function typedShown(e) {
+  if (e.persisted) try { reviewStorage().setItem(typedKey(), '{}'); } catch (_) { /* none */ }
+}
+
+// On a host page and the comment UI page, the kept draft is taken once the page's items and threads are read, once per
+// page shown.
+let typedTaken = null;
+function takeTypedOnce() {
+  if (typedTaken === typedKey()) return;
+  typedTaken = typedKey();
+  takeTyped();
+}
+
+// The kept draft, shown in its box: a comment's at its block in the conversation, or on a host page in its item's box;
+// a reply's or an edit's in its thread focused once the thread is read.
 function takeTyped() {
   let kept = null;
   try {
-    kept = JSON.parse(reviewStorage().getItem(TYPED_KEY) || 'null');
-    reviewStorage().setItem(TYPED_KEY, '{}');
+    kept = JSON.parse(reviewStorage().getItem(typedKey()) || 'null');
+    reviewStorage().setItem(typedKey(), '{}');
   } catch (_) { return; }
   if (!plainObject(kept)) return;
   const c = plainObject(kept.composer) && typeof kept.composer.text === 'string' ? kept.composer : null;
   const reply = plainObject(kept.reply) && typeof kept.reply.text === 'string' && typeof kept.reply.threadId === 'string' ? kept.reply : null;
+  if (c && c.kind === 'comment' && plainObject(c.route)) {
+    const item = liveItems().find(it => sameItem(it, c.route));
+    if (!item) return;
+    state.composer = Object.assign({}, c, { route: { scope: item.scope, subject: item.subject, store: storeOf(item) } });
+    layer.open = item;
+    return LAYER_SERVICE ? renderLayer(true) : renderPanel();
+  }
   if (c && c.kind === 'comment' && typeof c.anchorId === 'string') {
     return openComposer(c.anchorId, c.target || null, c.quote || null, c.text, spotFields(c));
   }
@@ -7337,11 +7363,14 @@ function takeTyped() {
   if (c && c.kind === 'edit') state.composer = c;
   if (reply) focusView.text = reply.text;
   state.focusThread = state.activeThread = threadId;
+  const th = state.threads.get(threadId); // on a host page, read before its draft is taken
+  if (th && (LAYER_SERVICE || uiHost())) layer.open = liveItems().find(item => sameItem(item, th.ev)) || layer.open;
+  if (LAYER_SERVICE) return renderLayer(true);
   openPanel(true);
   renderPanel();
 }
 
-// #shell-roles-held, #shell-roles-late: text typed in its composer saved as a draft, then its comment UI removed.
+// #shell-roles-held, #shell-roles-late: text typed in its composer kept as this browser's draft, then its comment UI removed.
 function becomeHeld() {
   shell.held = true; // before the saves: a held page reads no thread, so its outbox only sends them
   saveTyped();
@@ -7397,7 +7426,7 @@ function shellMessage(data) {
   if (data.type === 'spec-chat-marks') return takeMarks(data);
 }
 
-const MARK_STATUSES = ['draft', 'pending', 'acknowledged', 'resolved'];
+const MARK_STATUSES = ['pending', 'acknowledged', 'resolved'];
 // #shell-fields-marks: a thread as a held page draws it: its spot, number, review status, and whether it waits. A host
 // page's thread is its item's by subject.
 function markThread(t) {
@@ -7624,6 +7653,7 @@ async function bootCommentUI() {
   setInterval(refresh, 2000);
   window.addEventListener('online', refresh);
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave
+  window.addEventListener('pageshow', typedShown);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (state.composer) { state.composer = null; renderPanel(); } else if (state.focusThread || state.focusQuestion) closeFocus(false);
@@ -7717,6 +7747,7 @@ function takePublish(data) {
 }
 
 function showPage(page, fresh) {
+  if (fresh && ui.page && typedTaken === typedKey()) keepTyped(); // the page it showed is left (review-state #offline-leave)
   ui.frame = page.frame;
   ui.page = page;
   ui.sent = ''; // a page that published again drew nothing yet
@@ -7834,9 +7865,9 @@ function sendMarks() {
 /* ---------------- comment layer (comment-layer.spec.html) ----------------
  * A host page loads this runtime from <url>/static/comment-layer.js (#load). Each element the host anchors with a
  * subject, a scope, and a kind (#anchor-table) gets a comment control, and the spec page's pins, thread cards,
- * composer, Hand off, fruit names, live read, and outbox above draw on that element, in an overlay of the layer's own
- * (#ui, #ui-style). Only items whose store the service names get a control, so every save names the store it goes to
- * and Hand off writes one hand-off into each (#ui-handoff): with the service unreachable, refusing this origin, or no
+ * composer, fruit names, live read, and outbox above draw on that element, in an overlay of the layer's own
+ * (#ui, #ui-style). Only items whose store the service names get a control, so every message sent names the store it
+ * goes to, and its own hand-off goes there with it (#ui-handoff): with the service unreachable, refusing this origin, or no
  * scope answered, nothing draws (#scope-rule, #ui-absent).
  */
 const LAYER_ANCHOR = '[data-comment-subject][data-comment-scope][data-comment-kind]';
@@ -7890,6 +7921,7 @@ async function bootLayer() {
   window.addEventListener('resize', scheduleLayerPlace);
   window.addEventListener('online', readLayer);
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave
+  window.addEventListener('pageshow', typedShown);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && layer.open) closeLayerBox(); });
   readLayer();
 }
@@ -8059,6 +8091,7 @@ async function refreshLayer() {
   }
   if (COMMENT_UI && subjects !== layer.subjects) return; // the shell relayed another page meanwhile
   ingest(read.concat(outboxEvents()), storesChanged || learned);
+  if (!failed) takeTypedOnce();
   renderOffline();
   if (COMMENT_UI) { focusPicked(); return sendMarks(); }
   scheduleLayerPlace(); // a host's text may have moved under its marks since the last read
@@ -8068,14 +8101,14 @@ async function refreshLayer() {
 // names the store the service named for its subject before it was written, so one not yet read back folds there too.
 const layerStore = e => (e.scope || '') + '\n' + (e.store || '');
 
-function foldLayerThreads(events) {
+function foldLayerThreads(events, unsent) {
   const stores = new Map();
   for (const e of events) {
     const key = layerStore(e);
     if (!stores.has(key)) stores.set(key, []);
     stores.get(key).push(e);
   }
-  const threads = [...stores.values()].flatMap(list => [...foldThreads(list).values()]);
+  const threads = [...stores.values()].flatMap(list => [...foldThreads(list, unsent).values()]);
   threads.sort((a, b) => a.ev.name < b.ev.name ? -1 : 1);
   return new Map(threads.map(th => [th.id, th]));
 }
@@ -8085,35 +8118,6 @@ function layerRoute(event, route) {
   if (route) return { scope: route.scope, subject: route.subject, store: route.store };
   const th = state.threads.get(event.threadId) || state.threads.get(event.respondsTo);
   return th ? { scope: th.ev.scope, subject: th.ev.subject, store: th.ev.store } : {};
-}
-
-// #ui-handoff: this browser's drafts on the page, one hand-off into each store that holds them, each listing its own.
-// The outbox is shared by every host page of this service in this browser: another page's waiting drafts stay drafts.
-function handoffLayer() {
-  if (state.handoffPosting) return;
-  const items = liveItems();
-  const stores = new Map();
-  for (const e of state.events) {
-    if (!items.some(item => item.scope === e.scope)) continue;
-    const key = layerStore(e);
-    if (!stores.has(key)) stores.set(key, []);
-    stores.get(key).push(e);
-  }
-  const drafts = layerDrafts();
-  let sent = 0;
-  for (const list of stores.values()) {
-    const mine = new Set(handoffEvents(list, state.reviewer.browser));
-    const listed = list.filter(e => mine.has(e.body.id) && items.some(item => sameItem(item, e)));
-    if (!listed.length) continue;
-    const { scope, subject, store } = listed[0];
-    save({ id: humanId('h'), event: 'handoff', anchorId: '', target: null, quote: null, text: 'batch from ' + state.transport.mode,
-      events: listed.map(e => e.body.id), actor: 'human', createdAt: new Date().toISOString(), schemaVersion: 1 }, { scope, subject, store });
-    sent++;
-  }
-  if (!sent) return;
-  state.handoffPosting = true; // until this hand-off's send settles: a double tap writes one
-  toast('Handed off ' + drafts + ' comment' + (drafts === 1 ? '' : 's') + ', agent notified');
-  refresh().finally(() => { state.handoffPosting = false; });
 }
 
 // This browser's draft threads on the page's items.
@@ -8255,26 +8259,13 @@ function renderLayerBox() {
     start.addEventListener('click', () => openLayerComposer(layer.open));
     nodes.push(start);
   }
-  // Hand off, and no Accept spec: a host page hands off drafts only (comment-layer #ui-same).
-  const bar = document.createElement('div');
-  bar.className = 'hx-handoff';
-  const drafts = layerDrafts();
-  const note = bar.appendChild(document.createElement('span'));
-  note.className = 'hx-note';
-  note.id = 'hx-drafts';
-  note.textContent = drafts + ' draft' + (drafts === 1 ? '' : 's');
-  const offline = bar.appendChild(document.createElement('span'));
+  // No hand-off control: a host page sends each comment as it is written (comment-layer #ui-same); only the offline
+  // notice, while changes wait to send (review-state #offline).
+  const offline = document.createElement('span');
   offline.className = 'hx-offline';
   offline.id = 'hx-offline';
   offline.setAttribute('role', 'status');
   offline.hidden = true;
-  const send = bar.appendChild(document.createElement('button'));
-  send.type = 'button';
-  send.className = 'hx-btn pri';
-  send.id = 'hx-handoff';
-  send.textContent = 'Hand off to agent →';
-  send.disabled = !drafts;
-  send.addEventListener('click', handoffLayer);
   // The stream and its conversation stay in the box, so a focused thread's field and a new comment's keep their typing
   // and their focus through a live read; the conversation stays where it was read, and at its bottom when it was there.
   const prior = stream.querySelector(':scope > .hx-threads');
@@ -8284,7 +8275,7 @@ function renderLayerBox() {
   drawChildren(list, nodes);
   for (const old of box.querySelectorAll(':scope > :not(.hx-stream,.hx-veil)')) old.remove();
   box.prepend(head);
-  box.append(bar);
+  box.append(offline);
   list.scrollTop = stick ? list.scrollHeight : top;
   renderFocus(stream, box, false);
   renderOffline();

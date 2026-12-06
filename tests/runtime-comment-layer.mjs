@@ -62,6 +62,12 @@ const hostedDir = collection => join(qaRoot, 'serve/comments', collection);
 const hostedEvents = collection => files(join(hostedDir(collection), 'human'));
 const commented = events => events.some(e => e.event === 'comment');
 const handedOff = events => events.some(e => e.event === 'handoff');
+// A store's events once every comment in it is stored with its own hand-off, listing it alone (review-state #live-handoff).
+const sentAlone = events => {
+  const comments = events.filter(e => e.event === 'comment'), handoffs = events.filter(e => e.event === 'handoff');
+  return comments.length > 0 && comments.every(c => handoffs.filter(h => h.events.includes(c.id)).map(h => h.events).join() === c.id);
+};
+const eachSentAlone = events => events.filter(e => e.event === 'comment').length === events.filter(e => e.event === 'handoff').length && sentAlone(events);
 const browser = await chromium.launch();
 const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const errors = [];
@@ -104,13 +110,23 @@ const cardsMatch = expect => `(() => { const layer = document.querySelector('[da
   const shown = t => layer.shadowRoot.querySelector('.hx-focused[data-thread="' + t.dataset.thread + '"] .hx-focused-stream') || t;
   return (${expect})(cards.map(t => ({ status: t.querySelector('.hx-receipt')?.textContent,
     texts: [...shown(t).querySelectorAll('.hx-msg .hx-bubble .hx-text')].map(m => m.textContent) }))); })()`;
-// Save a comment on an item: its control, the text, then Comment.
-const comment = async (frame, name, text) => {
+// Send a comment on an item: its control, the text, then Send; its thread shows `status`, Sent once the service stores
+// it, Waiting to send until then (threads #receipts).
+const comment = async (frame, name, text, status = 'Sent') => {
   await control(frame, name).click();
   await box(frame).locator('.hx-composer textarea').pressSequentially(text);
   await box(frame).locator('.hx-composer [data-act=save]').click();
-  await waitCards(frame, cardsMatch(`cards => cards.some(c => c.status === 'Draft')`));
+  await waitCards(frame, cardsMatch(`cards => cards.some(c => c.status === ${JSON.stringify(status)} && c.texts[0] === ${JSON.stringify(text)})`));
 };
+const SENT = 'Sent, agent notified';
+const notice = (frame, text) => frame.waitForFunction(text => document.querySelector('[data-spec-chat="comment-layer"]')?.shadowRoot
+  .getElementById('hx-toast')?.textContent === text, text, { timeout: 5000 });
+// Every hand-off control the page shows, in the layer's overlay or the page itself (review-state #live-handoff).
+const handoffControls = frame => frame.evaluate(() => {
+  const layer = document.querySelector('[data-spec-chat="comment-layer"]')?.shadowRoot;
+  return [...document.querySelectorAll('button'), ...(layer ? layer.querySelectorAll('button') : [])]
+    .filter(b => b.checkVisibility() && /Hand off|Accept spec|TBD/.test(b.textContent) || b.id === 'hx-handoff').map(b => b.textContent);
+});
 // A message as drawn reads its author name, a space or a line, then its text, never the two run together.
 const apart = (who, text) => new RegExp('^' + who + '\\s+' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 const pinOf = (frame, name) => frame.locator(`.hx-pin[aria-label*=": ${name}, "]`);
@@ -152,7 +168,8 @@ const noLayer = async (frame, page) => {
 };
 
 try {
-  // #acceptance-host-starters, #acceptance-host-only-comments, #acceptance-host-draft, #acceptance-no-scope; served
+  // #acceptance-host-starters, #acceptance-host-only-comments, #acceptance-host-draft (sent, receipt Sent, with its own
+  // hand-off), #acceptance-no-scope; served
   // directly by the service. #ui-style: the host's own look reaches neither the layer, nor the layer the host's items.
   let { page, frame } = await open(pane('host-draft'));
   await control(frame, CRITERION).waitFor();
@@ -166,26 +183,27 @@ try {
     const row = b.querySelector('.hx-starters'), area = b.querySelector('.hx-composer textarea');
     return row.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING;
   }), 'starters sit above the comment box');
-  assert.equal(await box(frame).locator('#hx-handoff').textContent(), 'Hand off to agent →', 'Hand off shows');
+  assert.deepEqual(await handoffControls(frame), [], 'no Hand off');
   const chrome = await frame.evaluate(() => {
     const layer = document.querySelector('[data-spec-chat="comment-layer"]').shadowRoot;
     const text = document.body.innerText + '\n' + [...layer.querySelectorAll('*:not(style)')].map(el => el.textContent).join('\n');
-    return { accept: /Accept spec/.test(text), jev: /\bJev\b/.test(text), focus: /Change base|focus on changes|Reading view/i.test(text),
+    return { handoff: /Hand off/.test(text), accept: /Accept spec/.test(text), jev: /\bJev\b/.test(text), focus: /Change base|focus on changes|Reading view/i.test(text),
       controls: document.querySelectorAll('.hx-jev-marker,.hx-range-bar,.hx-toolbar,.hx-thread-dock,.hx-panel,.hx-service-index-link').length
         + layer.querySelectorAll('.hx-jev-marker,.hx-range-bar,.hx-toolbar,.hx-thread-dock,.hx-panel,.hx-service-index-link').length };
   });
-  assert.deepEqual(chrome, { accept: false, jev: false, focus: false, controls: 0 }, 'no Accept spec, Jev, evidence, or focus control');
-  assert.notEqual(await box(frame).locator('#hx-handoff').evaluate(b => getComputedStyle(b).backgroundColor), 'rgb(122, 31, 31)', "the host's button look stays out");
+  assert.deepEqual(chrome, { handoff: false, accept: false, jev: false, focus: false, controls: 0 }, 'no Hand off, Accept spec, Jev, evidence, or focus control');
+  assert.notEqual(await box(frame).locator('.hx-composer [data-act=save]').evaluate(b => getComputedStyle(b).backgroundColor), 'rgb(122, 31, 31)', "the host's button look stays out");
   await box(frame).locator('[data-starter="Question"]').click();
   assert.equal(await box(frame).locator('.hx-composer textarea').inputValue(), 'Question ', 'the starter begins the draft');
   await box(frame).locator('.hx-composer textarea').pressSequentially('why per week and not per day?');
   await box(frame).locator('.hx-composer [data-act=save]').click();
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Draft'`));
+  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`));
   assert.deepEqual((await cards(frame)).map(c => c.texts), [['Question why per week and not per day?']], 'the comment, beginning with Question');
   const [drawn] = await cards(frame);
   assert.match(drawn.read[0], apart(drawn.who[0], 'Question why per week and not per day?'), 'its author name stands apart from its text');
   await pinOf(frame, CRITERION).waitFor();
-  assert.equal(await pinOf(frame, CRITERION).getAttribute('data-s'), 'draft', 'the item shows a pin');
+  assert.equal(await pinOf(frame, CRITERION).getAttribute('data-s'), 'pending', 'the item shows a pin, sent');
+  assert.deepEqual(await handoffControls(frame), [], 'and still no Hand off');
   assert.deepEqual(await frame.evaluate(() => [...document.querySelectorAll('.item')].map(item => item.outerHTML)), before, "the host's items are unchanged");
   // #load-scan: a host that draws an item again keeps its thread; one it adds gets a control.
   await frame.evaluate(() => {
@@ -201,52 +219,45 @@ try {
     const item = document.querySelector('.item').getBoundingClientRect(), at = pin && pin.getBoundingClientRect();
     return at && at.top >= item.top && at.bottom <= item.bottom && at.right <= item.right;
   });
-  const saved = (await listed(() => specEvents('host-draft'), commented, 'the criterion comment')).find(e => e.event === 'comment');
+  const saved = (await listed(() => specEvents('host-draft'), sentAlone, 'the criterion comment and its hand-off')).find(e => e.event === 'comment');
   assert.ok(saved, 'kept in the criterion spec\'s spool');
   assert.equal(saved.anchorId, 'report-totals', 'at the criterion');
   assert.deepEqual([saved.kind, saved.label, saved.from, saved.version, saved.subject],
     ['Criterion evidence', CRITERION, pane('host-draft'), undefined, undefined], 'with its kind, label, and from address, and no version');
   await page.close();
 
-  // #acceptance-host-handoff, #acceptance-host-handoff-two: at another site's address, this browser's draft on a criterion
-  // of the scope's spec and one on a subject that names no spec (panes.py, Papaya's: this browser keeps Papaya's identity,
-  // as qa.toml's start point does), handed off together: one hand-off into each store, and no drafts left.
-  const papaya = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: { cookies: [], origins: [{
-    origin: host, localStorage: [{ name: 'spec-chat:reviewer', value: JSON.stringify({ browser: 'qa-browser-papaya', author: 'Papaya' }) }] }] } });
-  ({ page, frame } = await open(`${host}/page?page=${encodeURIComponent(pane('host-handoff-two'))}`, papaya));
+  // #acceptance-host-handoff, #acceptance-host-handoff-two: at another site's address, a comment sent on a criterion of
+  // the scope's spec, then one on a subject that names no spec: each thread's receipt Sent, no Hand off on the page, and
+  // each comment stored with its own hand-off, listing it alone, in its own store.
+  ({ page, frame } = await open(`${host}/page?page=${encodeURIComponent(pane('host-handoff-two'))}`));
   assert.equal(await frame.evaluate(() => self.origin), host, 'another site\'s page');
-  await control(frame, CRITERION).click(); // the box, not a focused thread, whose veil dims the box's bar
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Draft' && cards[0].texts[0] === 'Round to whole units.'`));
-  assert.equal(await box(frame).locator('#hx-drafts').textContent(), '2 drafts');
-  await box(frame).locator('#hx-handoff').click();
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`));
+  await comment(frame, CRITERION, 'Round to whole units.');
+  await comment(frame, TURN, 'Why the table headers?');
+  await box(frame).locator('.hx-layer-close').click();
   await pinOf(frame, TURN).click();
   await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent' && cards[0].texts[0] === 'Why the table headers?'`));
-  assert.equal(await box(frame).locator('#hx-drafts').textContent(), '0 drafts');
-  const specSaved = await listed(() => specEvents('host-handoff-two'), handedOff, 'the spec\'s hand-off');
-  const hostedSaved = await listed(() => hostedEvents('host-handoff-two'), handedOff, 'the hosted threads\' hand-off');
-  assert.deepEqual(specSaved.find(e => e.event === 'handoff').events, [specSaved.find(e => e.event === 'comment').id], 'the spec\'s hand-off lists its draft');
-  assert.deepEqual(hostedSaved.find(e => e.event === 'handoff').events, [hostedSaved.find(e => e.event === 'comment').id], 'the hosted threads\' hand-off lists its draft');
+  assert.deepEqual(await handoffControls(frame), [], 'no Hand off');
+  await notice(frame, SENT);
+  const specSaved = await listed(() => specEvents('host-handoff-two'), eachSentAlone, 'the spec\'s comment and its hand-off');
+  const hostedSaved = await listed(() => hostedEvents('host-handoff-two'), eachSentAlone, 'the hosted comment and its hand-off');
+  assert.deepEqual([specSaved, hostedSaved].map(events => events.filter(e => e.event === 'comment').map(e => e.text)),
+    [['Round to whole units.'], ['Why the table headers?']], 'each comment in its own store, with its own hand-off');
   assert.equal(hostedSaved.find(e => e.event === 'comment').subject, 'agent-turn:qa:42', 'kept by its subject');
-  assert.equal(specSaved.filter(e => e.event === 'handoff').length + hostedSaved.filter(e => e.event === 'handoff').length, 2, 'one hand-off per store');
-  await papaya.close();
+  await page.close();
 
-  // #acceptance-host-frame: in a frame with no origin, on a public service. #ui-frame: the draft stays this reviewer's
-  // across a reload in the host's frame, so its Hand off still lists it.
+  // #acceptance-host-frame: in a frame with no origin, on a public service, a comment sent: its receipt Sent, stored with
+  // its own hand-off. #ui-frame: it stays this reviewer's across a reload in the host's frame.
   ({ page, frame } = await open(`${host}/host-frame/docs/pane.html`));
   assert.equal(await frame.evaluate(() => self.origin), 'null', 'a frame with no origin');
   await control(frame, TURN).waitFor();
   await comment(frame, TURN, 'Saved in a frame with no origin.');
+  const framed = await listed(() => hostedEvents('host-frame'), eachSentAlone, 'the framed comment and its hand-off');
   await frame.evaluate(() => { window.reloaded = false; setTimeout(() => location.reload(), 0); });
   await frame.waitForFunction(() => !('reloaded' in window) && document.querySelector('[data-spec-chat="comment-layer"]'));
   await control(frame, TURN).waitFor();
   await pinOf(frame, TURN).click();
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Draft'`));
-  await box(frame).locator('.hx-focused [data-act=back]').click(); // the pin opened it focused, over the box's Hand off
-  await box(frame).locator('#hx-handoff').click();
   await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`));
-  const framed = await listed(() => hostedEvents('host-frame'), handedOff, 'the framed hand-off');
-  assert.deepEqual(framed.filter(e => e.event === 'handoff').map(e => e.events), [[framed.find(e => e.event === 'comment').id]], 'one hand-off, listing the draft saved before the reload');
+  assert.deepEqual((await cards(frame))[0].who, [framed.find(e => e.event === 'comment').author], 'this reviewer\'s, under the same name');
   await page.close();
 
   // #acceptance-host-reply: the owner's answer under the handed-off comment, with the comment's kind and from link.
@@ -273,8 +284,9 @@ try {
   assert.equal(await pinOf(frame, TURN).getAttribute('data-s'), 'acknowledged');
   await page.close();
 
-  // #ui-handoff, offline (review 1, D1): drafts on two subjects kept in one store, never read back before Hand off,
-  // write one hand-off there listing both; another page's waiting draft on a subject not on this page stays a draft.
+  // #ui-handoff, offline (review 1, D1): comments sent on two subjects kept in one store, and one on another page of
+  // the same service in this browser, each wait to send; back online, each is stored in that store with its own
+  // hand-off, listing it alone, and its receipt reads Sent.
   const offline = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   ({ page, frame } = await open(pane('layer-stores'), offline));
   await addTurn(frame, 44);
@@ -283,21 +295,17 @@ try {
   await addTurn(other.frame, 45);
   await control(other.frame, 'Agent turn 45').waitFor();
   await offline.setOffline(true);
-  await comment(other.frame, 'Agent turn 45', 'Waiting on another page.');
-  await comment(frame, TURN, 'First of two in one store.');
-  await comment(frame, 'Agent turn 44', 'Second of two in one store.');
-  assert.equal(await box(frame).locator('#hx-drafts').textContent(), '2 drafts', "this page's drafts");
-  await box(frame).locator('#hx-handoff').click();
+  await comment(other.frame, 'Agent turn 45', 'Waiting on another page.', 'Waiting to send');
+  await comment(frame, TURN, 'First of two in one store.', 'Waiting to send');
+  await comment(frame, 'Agent turn 44', 'Second of two in one store.', 'Waiting to send');
+  assert.equal(await box(frame).locator('#hx-offline').textContent(), 'Offline: 3 changes waiting', 'each comment and its hand-off one change');
   await other.page.close();
   await offline.setOffline(false);
-  await listed(() => hostedEvents('layer-stores'), handedOff, 'the hand-off', 40000);
-  await page.waitForTimeout(1000); // any further hand-off this page holds is sent by now
-  const kept = hostedEvents('layer-stores');
-  const on = n => kept.filter(e => e.event === 'comment' && e.subject === 'agent-turn:qa:' + n).map(e => e.id);
-  const handoffs = kept.filter(e => e.event === 'handoff');
-  assert.equal(handoffs.length, 1, 'one hand-off into the store: ' + JSON.stringify(handoffs));
-  assert.deepEqual([...handoffs[0].events].sort(), [...on(42), ...on(44)].sort(), 'listing both drafts');
-  assert.equal(on(45).length, 1, "the other page's draft is kept, and stays a draft");
+  const kept = await listed(() => hostedEvents('layer-stores'), events => events.filter(e => e.event === 'comment').length === 3 && eachSentAlone(events),
+    'the three comments, each with its own hand-off', 40000);
+  const on = n => kept.filter(e => e.event === 'comment' && e.subject === 'agent-turn:qa:' + n).map(e => e.text);
+  assert.deepEqual([on(42), on(44), on(45)], [['First of two in one store.'], ['Second of two in one store.'], ['Waiting on another page.']]);
+  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`), 10000);
   await offline.close();
 
   // #load-scan (review 1, D2): a host adding an earlier item moves no focus: a focused pin keeps it, and a focused
@@ -356,7 +364,7 @@ try {
   assert.equal(await box(frame).locator('.hx-compose > .hx-quote').textContent(), `“${QUOTE}”`, 'the composer holds the quote');
   await box(frame).locator('.hx-composer textarea').pressSequentially('Which headers?');
   await box(frame).locator('.hx-composer [data-act=save]').click();
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Draft'`));
+  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`));
   assert.equal((await cards(frame))[0].chip, `${TURN} · “${QUOTE}”`, 'its thread\'s chip names that quote');
   const marks = await frame.locator('.hx-quote-mark').evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()));
   assert.ok(marks.length >= 1, 'the selected text is marked');
@@ -374,14 +382,15 @@ try {
   assert.equal(await frame.locator('.hx-quote-mark').count(), 0, 'nothing marked');
   await page.close();
 
-  // #acceptance-host-phone: tap the control, a starter, type, save: a pin, and the draft within the screen's width.
+  // #acceptance-host-phone: tap the control, a starter, type, send: a pin, and the comment, its receipt Sent, within the
+  // screen's width.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   ({ page, frame } = await open(pane('host-phone'), phone));
   await control(frame, TURN).tap();
   await box(frame).locator('[data-starter="Change"]').tap();
   await box(frame).locator('.hx-composer textarea').pressSequentially('name the columns by the export spec.');
   await box(frame).locator('.hx-composer [data-act=save]').tap();
-  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Draft'`));
+  await waitCards(frame, cardsMatch(`cards => cards.length === 1 && cards[0].status === 'Sent'`));
   assert.deepEqual((await cards(frame))[0].texts, ['Change name the columns by the export spec.']);
   await pinOf(frame, TURN).waitFor();
   const sheet = await box(frame).boundingBox();
@@ -722,7 +731,7 @@ try {
   await atCorners(frame, 24, 'after the resumed transform, each row at its corner');
   await page.close();
 
-  // #acceptance-one-thread-spec, #ui-from: a comment saved on the host page's criterion item is the spec page's
+  // #acceptance-one-thread-spec, #ui-from: a comment sent on the host page's criterion item is the spec page's
   // thread at that criterion, with its kind and a link to the address it was written from.
   ({ page, frame } = await open(pane('one-thread-spec')));
   await control(frame, CRITERION).waitFor();
