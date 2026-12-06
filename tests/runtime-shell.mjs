@@ -174,7 +174,8 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.tab.close();
 }
 
-// #acceptance-shell-alone: in a plain tab the spec page keeps its own review panel, Comment, Hand off, and the pin.
+// #acceptance-shell-alone: in a plain tab the spec page keeps its own review panel, Comment, its hand-off control, and
+// the pin.
 {
   const tab = await desktop.newPage();
   tab.on('pageerror', e => errors.push(String(e)));
@@ -725,8 +726,9 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.tab.close();
 }
 
-// #shell-roles-late: a hello after the page drew its own comment UI: text typed in its composer is saved as a draft,
-// read by the comment UI page, and the page's comment UI is gone.
+// #shell-roles-late: a hello after the page drew its own comment UI: text typed in its composer is kept as this
+// browser's draft, kept where the page keeps its unsent changes, sending nothing, so the comment UI page reads no
+// thread of it; and the page's comment UI is gone.
 {
   const shell = await openShell('shell-pick', REPORT, { variant: 'late', held: false });
   await shell.frame.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
@@ -736,8 +738,11 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.tab.click('#hold');
   await shell.frame.waitForFunction(() => document.body.classList.contains('hx-held'));
   assert.deepEqual(await ownComments(shell.frame), NONE);
-  await shell.ui.waitForFunction(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].some(e =>
-    e.querySelector('.hx-text')?.textContent === 'Typed before the hello.' && e.querySelector('.hx-receipt')?.textContent === 'Draft'));
+  assert.equal(await shell.frame.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('spec-chat:typed:')
+    && value.includes('Typed before the hello.'))), true, 'kept in this browser');
+  await sleep(2500); // the comment UI page's next read
+  assert.equal(await shell.ui.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-text')].some(e => e.textContent === 'Typed before the hello.')), false,
+    'sent nothing');
   await shell.tab.close();
 }
 

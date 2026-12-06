@@ -174,8 +174,8 @@ try {
     assert.deepEqual(await iconOf('.hx-focused [data-act=back]'), [{ ...LINE, text: 'Conversation' }], 'Back holds the set line icon');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.hx-focused [data-act=back] svg path')].map(path => path.getAttribute('d'))),
       [ICONS['chevron-left'].match(/ d="([^"]*)"/)[1]], "it is the set's chevron");
-    assert.deepEqual(await iconOf('.hx-focused [data-act=save]'), [{ svgs: 0, text: 'Save', size: undefined, stroke: undefined, color: undefined }],
-      'Save reads its name alone (threads #focus-reply)');
+    assert.deepEqual(await iconOf('.hx-focused [data-act=save]'), [{ svgs: 0, text: 'Send', size: undefined, stroke: undefined, color: undefined }],
+      'Send reads its name alone (threads #focus-reply)');
     assert.deepEqual(await iconOf('[data-act=resolve]'), [{ svgs: 0, text: 'Resolve', size: undefined, stroke: undefined, color: undefined }],
       'Resolve reads its name alone');
     await page.click('.hx-focused [data-act=back]');
@@ -251,10 +251,12 @@ try {
     assert.equal(s.backgrounds.line, s.backgrounds.body, 'on one background');
     assert.equal(s.backgrounds.toolbar, s.backgrounds.body, 'the toolbar too');
     assert.ok(s.scroll.width <= s.scroll.client, 'without horizontal scrolling');
-    // The hand-off button reads its own state (Hand off, Accept spec, or the open TBDs that come first).
+    // The hand-off control reads its own state (Next TBD while a TBD is open, Accept spec once it can be accepted), and
+    // no Hand off button (review-state #live-handoff).
     const labels = await page.evaluate(() => [...document.querySelectorAll('.hx-toolbar button')].filter(b => b.checkVisibility())
       .map(b => ({ id: b.id, text: b.textContent, title: b.getAttribute('title') })));
-    assert.deepEqual(labels.map(l => l.id), ['hx-mode', 'hx-handoff', 'hx-reading'], 'the toolbar holds Comment, the panel\'s one hand-off, and Reading view');
+    assert.deepEqual(labels.map(l => l.id), ['hx-mode', 'hx-handoff', 'hx-reading'], 'the toolbar holds Comment, the panel\'s one hand-off control, and Reading view');
+    assert.equal(labels[1].text, 'TBD open (2)', 'with no thread and its two TBDs open, the control reads TBD open, never Hand off');
     assert.deepEqual([labels[0].text, labels[2].text], ['Comment', 'Reading view'], 'they read Comment and Reading view');
     for (const label of labels) {
       assert.doesNotMatch(label.text, /\([A-Z]\)|⌘|Ctrl|Shift/, 'no key in a label: ' + label.text);
@@ -308,14 +310,22 @@ try {
     const rect = el => el && el.getBoundingClientRect().toJSON();
     const hit = el => { const box = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)); };
     const errors = document.getElementById('hx-errors');
-    const handoff = document.querySelector('.hx-toolbar #hx-handoff');
+    // The panel's one hand-off control, its bar (display: contents in the toolbar): its shown parts, their buttons'
+    // words, the box around them, and whether each is on top where it shows.
+    const shownBar = (bar, hit) => {
+      const parts = [...bar.children].filter(el => el.checkVisibility());
+      const boxes = parts.map(el => el.getBoundingClientRect());
+      return { text: parts.filter(el => el.matches('button')).map(el => el.textContent).join(' '), visible: parts.length > 0, top: parts.every(hit),
+        rect: { left: Math.min(...boxes.map(b => b.left)), top: Math.min(...boxes.map(b => b.top)), right: Math.max(...boxes.map(b => b.right)), bottom: Math.max(...boxes.map(b => b.bottom)) } };
+    };
+    const handoff = document.querySelector('.hx-toolbar .hx-handoff');
     const opener = document.getElementById('hx-dock-open');
     return { lines: [...errors.children].map(line => line.textContent), errors: rect(errors), shown: errors.checkVisibility(),
       line: rect(document.querySelector('.hx-top-line')), space: parseFloat(getComputedStyle(document.body).paddingTop),
       header: rect(document.querySelector('article.spec > header')), title: rect(document.querySelector('article.spec > header h1')),
       host: rect(document.querySelector('body > main')), dock: rect(document.querySelector('.hx-thread-dock')), opener: opener && hit(opener),
       toolbar: rect(document.querySelector('.hx-toolbar')), panel: rect(document.querySelector('.hx-panel.open')),
-      handoff: handoff && { text: handoff.textContent, rect: rect(handoff), visible: handoff.checkVisibility(), top: hit(handoff) },
+      handoff: handoff && shownBar(handoff, hit),
       scrolls: errors.scrollHeight > errors.clientHeight, view: { width: innerWidth, height: innerHeight } };
   });
   const rendered = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -442,14 +452,14 @@ try {
     assert.equal(Math.round(at.space), Math.round(at.errors.bottom), 'the page still starts right under it');
     // The open panel holds the hand-off bar on a desktop: the overlay ends beside it, as the top line does.
     await page.click('#hx-dock-open');
-    await page.waitForSelector('.hx-panel.open #hx-handoff');
+    await page.waitForSelector('.hx-panel.open .hx-handoff');
     at = await placed(page);
     assert.ok(at.errors.right <= at.panel.left && at.line.right <= at.panel.left, 'beside the open panel, never over it');
     await context.close();
   }
 
   // #acceptance-error-phone: on a phone, an error as the page opens: the overlay shows under the top line, and the bottom
-  // toolbar shows its Hand off control in full.
+  // toolbar shows its hand-off control in full: Next TBD, the report spec's two TBDs being open, and no Hand off button.
   {
     const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true });
     await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { throw new Error('induced as the page opens'); }));
@@ -461,10 +471,10 @@ try {
     assert.match(at.lines[0], /^error: Uncaught Error: induced as the page opens @ /, 'the error as the page opened');
     assert.equal(Math.round(at.errors.top), Math.round(at.line.bottom), 'under the top line');
     assert.ok(at.header.top >= at.errors.bottom, 'the document starts under it');
-    assert.ok(at.handoff && at.handoff.visible && at.handoff.top, 'the bottom toolbar shows its Hand off control');
+    assert.ok(at.handoff && at.handoff.visible && at.handoff.top, 'the bottom toolbar shows its hand-off control');
     assert.ok(at.handoff.rect.top >= 0 && at.handoff.rect.bottom <= at.view.height && at.handoff.rect.left >= 0
       && at.handoff.rect.right <= at.view.width, 'in full');
-    assert.match(at.handoff.text, /Hand off/, 'it reads Hand off: ' + at.handoff.text);
+    assert.equal(at.handoff.text, 'Next TBD (2)', 'its one action, no Hand off: ' + at.handoff.text);
     assert.ok(!overlap(at.errors, at.toolbar) && !overlap(at.errors, at.handoff.rect), 'the overlay covers no part of the toolbar');
     // The open panel covers the page: the overlay hides under it as the top line does, so it covers no panel control.
     await page.click('#hx-dock-open');

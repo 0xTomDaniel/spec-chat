@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
-const start = runtime.indexOf('function foldThreads(events)');
+const start = runtime.indexOf('function foldThreads(');
 const end = runtime.indexOf('\n\nfunction ingest(', start);
 assert.ok(start >= 0 && end > start, 'runtime exposes the pure review-state model');
 const model = Function(runtime.slice(start, end) + '; return { FRUITS, foldThreads, draftIds, handoffEvents, authorNames, messageAuthor, reviewHandoffState, reviewerIdentity, addressBrowser, earlierAuthor, commentSpot, spotFields, pictureOf, nextStamp, eventName, offlineNotice };')();
@@ -69,14 +69,14 @@ assert.equal(earlierAuthor(earlier, 'shell-id-9'), null, 'a browser with no earl
   const noop = () => {};
   const page = { events: [], seenNames: new Set(), openReplies: new Set(), reviewer: { browser: 'shell-id-1', author: 'Salak', address: true } };
   const ingest = Function('state', 'LAYER_SERVICE', 'foldThreads', 'foldLayerThreads', 'authorNames', 'earlierAuthor', 'renderLayer', 'renderPanel', 'renderPins', 'renderBadges', 'renderChoices',
-    'uiHost', 'COMMENT_UI', 'sendMarks', ingestCode + '; return ingest;')(page, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop);
+    'uiHost', 'COMMENT_UI', 'sendMarks', 'unsentIds', 'outboxEntries', ingestCode + '; return ingest;')(page, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop, () => new Set(), () => []);
   ingest([earlier[3]]);
   assert.equal(page.reviewer.author, 'Feijoa', 'the name its events carry so far');
   ingest(earlier);
   assert.equal(page.reviewer.author, 'Guava', 'after a reload, the name of its first event');
   const kept = { events: [], seenNames: new Set(), openReplies: new Set(), reviewer: { browser: 'shell-id-1', author: 'Salak' } };
   Function('state', 'LAYER_SERVICE', 'foldThreads', 'foldLayerThreads', 'authorNames', 'earlierAuthor', 'renderLayer', 'renderPanel', 'renderPins', 'renderBadges', 'renderChoices',
-    'uiHost', 'COMMENT_UI', 'sendMarks', ingestCode + '; return ingest;')(kept, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop)(earlier);
+    'uiHost', 'COMMENT_UI', 'sendMarks', 'unsentIds', 'outboxEntries', ingestCode + '; return ingest;')(kept, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop, () => new Set(), () => [])(earlier);
   assert.equal(kept.reviewer.author, 'Salak', 'a page keeping its own reviewer keeps its own name');
 }
 {
@@ -103,10 +103,10 @@ assert.deepEqual(spotFields({ moment: 0, step: 7 }), { moment: 0 });
   let ids = 0;
   const page = { composer: null };
   const saving = (pageState, hosted = null) => Function('save', 'toast', 'refresh', 'humanId', 'spotFields', 'pictureOf', 'laneOf', 'state', 'renderPanel',
-    'LAYER_SERVICE', 'uiHost', 'layerRoute', 'layer', 'layerItems', saveCode + editCode + '; return { saveMessage, startEdit };')(
+    'LAYER_SERVICE', 'uiHost', 'layerRoute', 'layer', 'layerItems', 'sendsAsWritten', saveCode + editCode + '; return { saveMessage, startEdit };')(
     body => saved.push(body), () => {}, () => {}, p => p + ++ids, spotFields, pictureOf, laneOf,
     Object.assign(pageState, { threads: pageState.threads || new Map() }), () => {}, hosted && 'https://review.example/',
-    () => false, (body, route) => route || hosted.threads[body.threadId], hosted && hosted.layer, () => hosted.items);
+    () => false, (body, route) => route || hosted.threads[body.threadId], hosted && hosted.layer, () => hosted.items, () => !hosted);
   const { saveMessage, startEdit } = saving(page);
   const box = { left: 0.25, top: 0.1, width: 0.5, height: 0.3 };
   saveMessage({ kind: 'comment', anchorId: 'clip', target: null, moment: 83.4, box, step: 'plan-chosen' }, 'Here.');

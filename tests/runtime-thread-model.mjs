@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
-const start = runtime.indexOf('function foldThreads(events)');
+const start = runtime.indexOf('function foldThreads(');
 const end = runtime.indexOf('\n\nfunction ingest(', start);
 assert.ok(start >= 0 && end > start, 'runtime exposes the pure thread-folding function');
 const model = Function(runtime.slice(start, end) + '; return { foldThreads, conversationEntries, receiptWord, waitsOnReviewer, newestReviewerIndex, firstWords, conversationCount, threadReplyAction, reviewHandoffState, mockupOpen, handoffObservation, handoffAgentText, commentModeShortcut, threadDockEntries, acknowledgedReplyCount, isOpenTbd, openTbdMarkers, nextOpenTbd, tbdBlock, tbdHighlightBlocks, advanceTbd, renderTbdHighlight, tbdCountLabel };')();
