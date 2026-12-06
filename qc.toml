@@ -71,3 +71,88 @@ browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+# The prototype proxy's writes, WebSockets, and streams (review-service #prototype-proxy) and a prototype's live review
+# (mockups #prototype-updated, #acceptance-live-write): a form POSTed at a lane's prototype origin, by the proxy test on
+# a fake prototype (tests/review-serve-prototype.py); a page at the origin using the fixture prototype's WebSocket and
+# streamed route, the product run live reloading itself in both frames, and its goal saved from the desktop frame, by
+# the prototype browser test (tests/runtime-prototype.mjs).
+[demo."review-service#acceptance-prototype-write"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-serve-prototype.py PrototypeProxyTest.test_every_method_reaches_the_prototype_with_its_body"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-prototype.py"]
+
+[demo."review-service#acceptance-prototype-socket"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "tests/fixtures/qa", "tests/fixtures/browser-demo.sh",
+  "tests/runtime-prototype.mjs"]
+
+[demo."review-service#acceptance-prototype-stream"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "tests/fixtures/qa", "tests/fixtures/browser-demo.sh",
+  "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-live-write"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-updated"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+# The prototype port criteria (review-service #prototype-proxy) are driven through the lane command, review-host register,
+# on a service of their own with its state under the test's own directory, and a running prototype the test starts
+# (tests/review-host.py); no browser and no fixture.
+[demo."review-service#acceptance-prototype-port"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_a_range_of_prototype_ports_serves_each_lanes_prototype_at_a_port_of_it"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."review-service#acceptance-prototype-port-kept"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_a_lanes_prototype_port_is_kept_across_registering_again_and_a_restart"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."review-service#acceptance-prototype-no-range"]
+command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest.test_with_no_range_the_prototype_origin_names_the_slug_before_the_service_host"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+# The live reload, unreachable, and no round video criteria (mockups #prototype-reload-control, #prototype-unreachable,
+# #round-video-none) are driven by the same test: Reload frames at the second step on prototype-frames;
+# prototype-unreachable behind the fixture's login front (tests/fixtures/qa/front.py), which the test starts before its
+# review service, then Open prototype and its tab's login; prototype-no-video, whose spool holds no video.
+
+[demo."mockups#acceptance-live-reload"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-unreachable"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-unreachable-open"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-round-video-none"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
