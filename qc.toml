@@ -42,31 +42,32 @@ playwright = "1.64.1"
 
 # Per-criterion metadata and demos (quality spec #qc-contract). The prototype commit criteria (mockups #prototype-commit)
 # are driven by the prototype browser test on the QA fixture's prototype collections, which resets its own copy of the
-# fixture and starts its own services (tests/runtime-prototype.mjs); with no playwright-core it did not run here (77).
+# fixture and starts its own services (tests/runtime-prototype.mjs), run by tests/fixtures/browser-demo.sh, which finds
+# playwright-core at the pinned release.
 [demo."mockups#acceptance-prototype-commit"]
-command = '''node -e 'require.resolve(process.env.PLAYWRIGHT_CORE || "playwright-core")' 2>/dev/null || { echo "playwright-core not found: set PLAYWRIGHT_CORE (AGENTS.md, Browser tests)" >&2; exit 77; }; exec node tests/runtime-prototype.mjs'''
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
-  "tests/fixtures/qa", "tests/runtime-prototype.mjs"]
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
 
 [demo."mockups#acceptance-prototype-commit-working"]
-command = '''node -e 'require.resolve(process.env.PLAYWRIGHT_CORE || "playwright-core")' 2>/dev/null || { echo "playwright-core not found: set PLAYWRIGHT_CORE (AGENTS.md, Browser tests)" >&2; exit 77; }; exec node tests/runtime-prototype.mjs'''
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
-  "tests/fixtures/qa", "tests/runtime-prototype.mjs"]
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
 
 [demo."mockups#acceptance-prototype-commit-root"]
-command = '''node -e 'require.resolve(process.env.PLAYWRIGHT_CORE || "playwright-core")' 2>/dev/null || { echo "playwright-core not found: set PLAYWRIGHT_CORE (AGENTS.md, Browser tests)" >&2; exit 77; }; exec node tests/runtime-prototype.mjs'''
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "skill/review-spec/scripts/review-host.py", "tests/fixtures/qa", "tests/runtime-prototype.mjs"]
 
 [demo."mockups#acceptance-prototype-commit-new"]
-command = '''node -e 'require.resolve(process.env.PLAYWRIGHT_CORE || "playwright-core")' 2>/dev/null || { echo "playwright-core not found: set PLAYWRIGHT_CORE (AGENTS.md, Browser tests)" >&2; exit 77; }; exec node tests/runtime-prototype.mjs'''
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
-  "tests/fixtures/qa", "tests/runtime-prototype.mjs"]
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]

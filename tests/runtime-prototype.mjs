@@ -251,7 +251,9 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
 // the spec's worktree: the top line names that checkout's commit.
 {
   const page = await open('prototype-commit-root');
-  const checkout = execFileSync('git', ['-C', join(qaRoot, 'prototype-checkouts', 'prototype-commit-root'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const named = readFileSync(join(qaRoot, 'serve-prototype/registry.toml'), 'utf8')
+    .match(/slug = "prototype-commit-root"[^[]*?prototype_root = "([^"]+)"/)[1]; // the checkout its row names
+  const checkout = execFileSync('git', ['-C', named, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   assert.notEqual(checkout, git('prototype-commit-root', 'rev-parse', 'HEAD'), 'the fixture checkout is at another commit');
   assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + checkout.slice(0, 7), title: checkout, beside: true });
   await page.close();

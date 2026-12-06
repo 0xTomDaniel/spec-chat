@@ -112,7 +112,10 @@ They read `PLAYWRIGHT_CORE` to locate the package:
 PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/runtime-pin-marker.mjs
 ```
 
-Install `playwright-core` once per box and point `PLAYWRIGHT_CORE` at it. CI
+Install `playwright-core` once per box and point `PLAYWRIGHT_CORE` at it. `qc.toml`'s browser demos
+(`tests/fixtures/browser-demo.sh`) take it, when `PLAYWRIGHT_CORE` is unset, from the release `qc.toml` pins installed
+outside any repo and cache, which the qc sandbox reaches:
+`npm install --prefix "${XDG_DATA_HOME:-$HOME/.local/share}/octo-feather/node/playwright-core@1.64.1" playwright-core@1.64.1`. CI
 installs its own (`npm install --no-save --prefix /tmp/pw playwright-core` then
 `playwright-core install --with-deps chromium`).
 
