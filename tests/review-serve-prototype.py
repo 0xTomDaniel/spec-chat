@@ -90,6 +90,15 @@ class FakeHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.seen.append((self.command, self.path, dict(self.headers.items())))
+        if self.headers.get("Upgrade") == "websocket":  # a WebSocket's upgrade, accepted, then closed
+            self.send_response(101)
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.end_headers()
+            self.close_connection = True
+            return
+        if self.path == "/asked":  # a redirect naming the host the prototype was asked at
+            return self.answer(302, b"", "text/plain", [("Location", "http://%s/reports/weekly" % self.headers["Host"])])
         if self.path.startswith("/reports/weekly"):
             return self.ranged(PAGE, "text/html; charset=utf-8", PAGE_TAG)
         if self.path == "/app.js":
@@ -300,6 +309,65 @@ class PrototypeProxyTest(PrototypeCase):
         self.assertIn(b"transfer-encoding: chunked", head.lower())
         self.assertEqual(body, b"7\r\npart 1\n\r\n7\r\npart 2\n\r\n0\r\n\r\n")
 
+    def upgraded(self, port, host):
+        """The status line a WebSocket's upgrade at `port`, naming `host`, is answered with."""
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as browser:
+            browser.sendall(b"GET /socket HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                            b"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+                            % host.encode())
+            got = b""
+            while b"\r\n\r\n" not in got:
+                part = browser.recv(65536)
+                if not part:
+                    break
+                got += part
+        return got.split(b"\r\n", 1)[0]
+
+    def test_the_prototype_is_asked_at_the_lanes_prototype_origin(self):
+        """review-service #lane-command-prototype-root, #prototype-front, #acceptance-prototype-write,
+        #acceptance-prototype-socket: the prototype is asked at the lane's prototype origin, by host name or by port,
+        its Host the one the browser names, a read, a write, and a WebSocket's upgrade alike."""
+        self.start()
+        host = self.origin_host()
+        self.assertEqual(self.proxied("GET", "/reports/weekly")[0], 200)
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        self.assertEqual(self.sent("POST", "/goal", b"value=42")[0], 200)
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        self.assertIn(b" 101 ", self.upgraded(self.server.server_port, host))
+        self.assertEqual(self.prototype.seen[-1][:2], ("GET", "/socket"))
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        # By port: the lane's prototype origin is the service's address at the port its row holds.
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        text = self.registry.read_text(encoding="utf-8")
+        self.registry.write_text('[process]\nprototype_ports = "%d-%d"\n\n' % (port, port) + text.replace(
+            'owner = "w1:pOwner"\n', 'owner = "w1:pOwner"\nprototype_port = %d\n' % port), encoding="utf-8")
+        self.assertEqual(self.server.mount_state.prototype_ports(), range(port, port + 1))
+        listeners = serve.PrototypeListeners(self.server)
+        listeners.sync()
+        self.addCleanup(listeners.close)
+        at = "127.0.0.1:%d" % port
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            connection.request("POST", "/goal", body=b"value=42", headers={"Host": at})
+            self.assertEqual(connection.getresponse().status, 200)
+        finally:
+            connection.close()
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], at)
+        self.assertIn(b" 101 ", self.upgraded(port, at))
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], at)
+
+    def test_the_service_run_as_its_own_prototype_serves_its_own_pages_there(self):
+        """mockups #prototype-drawn, #acceptance-prototype-own-chrome: a lane's row naming the service itself as its
+        prototype, asked at the lane's prototype origin, answers with the service's own page."""
+        self.start()
+        self.write_registry(prototype="http://127.0.0.1:%d" % self.server.server_port)
+        status, _, body = self.proxied("GET", "/")
+        self.assertEqual(status, 200)
+        layer = re.compile(rb'<script defer src="[^"]*/static/comment-layer\.js"[^>]*></script>')
+        self.assertEqual(layer.sub(b"", body), self.request("GET", "/")[2])
+
     def test_no_cookie_goes_either_way_and_another_origin_is_still_answered(self):
         """review-service #prototype-proxy, served-pages #acceptance-origin-safe: the reviewer's cookie and credentials
         never reach the prototype, its cookie never reaches the reviewer, so a public service still answers another
@@ -371,6 +439,9 @@ class PrototypeProxyTest(PrototypeCase):
     def test_a_redirect_stays_at_the_prototype_origin(self):
         self.start()
         status, headers, _ = self.proxied("GET", "/old")
+        self.assertEqual((status, headers["location"]), (302, "/reports/weekly"))
+        # One naming the host the prototype was asked at, the lane's prototype origin, stays there too.
+        status, headers, _ = self.proxied("GET", "/asked")
         self.assertEqual((status, headers["location"]), (302, "/reports/weekly"))
 
     def test_a_redirect_within_an_address_with_a_path_stays_at_the_origins_root(self):
