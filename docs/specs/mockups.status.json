@@ -11,32 +11,53 @@
       "pr": null
     },
     "acceptance-comment-element": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225833Z-a442d943",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-comment-region": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225834Z-1b974abc",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-comment-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225833Z-509ea403",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-comment-phone-pin": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225834Z-f724188c",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-handoff": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225835Z-4e42d582",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-one-control": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225835Z-f50efa4f",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-one-control-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225836Z-26fe80d5",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-reply": {
       "status": "planned",
@@ -135,8 +156,11 @@
       "pr": null
     },
     "acceptance-step-thread": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225838Z-2230279c",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-step-pin": {
       "status": "planned",
@@ -155,28 +179,43 @@
       "pr": null
     },
     "acceptance-mockup-question-answer": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225835Z-7c04178a",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-question-words": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225837Z-1d00b59b",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-question-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225836Z-433faed5",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-question-accept": {
       "status": "planned",
       "pr": null
     },
     "acceptance-question-scan": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225837Z-85b40137",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-step-scan": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225837Z-9230e9e5",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-chip-step": {
       "status": "planned",
@@ -247,12 +286,18 @@
       "pr": null
     },
     "acceptance-prototype-own-chrome": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225836Z-6437498a",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-prototype-comment": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225836Z-febfc675",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-prototype-press": {
       "status": "planned",
@@ -323,8 +368,11 @@
       "pr": null
     },
     "acceptance-round-video-comment": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225837Z-39833609",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-directions": {
       "status": "planned",
@@ -335,12 +383,18 @@
       "pr": null
     },
     "acceptance-directions-pick": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225834Z-8c8eb885",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-directions-pick-panel": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225834Z-d0c760ef",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-directions-phone": {
       "status": "planned",
@@ -355,8 +409,11 @@
       "pr": null
     },
     "acceptance-directions-scan": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225835Z-4f40e3c1",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-validate-route": {
       "status": "planned",

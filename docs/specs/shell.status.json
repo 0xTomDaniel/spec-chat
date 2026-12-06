@@ -3,20 +3,32 @@
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
   "criteria": {
     "acceptance-shell-held": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225821Z-60ffb0b1",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-alone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225821Z-5c39845a",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-unnamed": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225822Z-8542ec88",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-pick": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225822Z-6fb51a4a",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-publish": {
       "status": "planned",
@@ -35,12 +47,18 @@
       "pr": null
     },
     "acceptance-shell-handoff": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225821Z-d9ae9df0",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225822Z-d3ffd606",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-accept": {
       "status": "planned",
@@ -51,8 +69,11 @@
       "pr": null
     },
     "acceptance-shell-answer": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225821Z-5eed61b5",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-page-tools": {
       "status": "planned",
@@ -75,12 +96,18 @@
       "pr": null
     },
     "acceptance-shell-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225821Z-26f41637",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-shell-phone-id": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225822Z-2187a663",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     }
   }
 }

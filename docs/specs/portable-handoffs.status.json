@@ -3,8 +3,11 @@
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
   "criteria": {
     "acceptance-agent-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225853Z-ee42b606",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-agent-cold": {
       "status": "planned",

@@ -241,8 +241,11 @@
       "pr": null
     },
     "acceptance-session-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225857Z-acc2d105",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-session-providers": {
       "status": "planned",

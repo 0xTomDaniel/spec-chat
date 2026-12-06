@@ -7,8 +7,11 @@
       "pr": null
     },
     "acceptance-wake-fast": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261206T225850Z-15988d88",
+      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "tests": []
     },
     "acceptance-next-batch": {
       "status": "planned",
