@@ -1545,7 +1545,8 @@ cursor_name = ".cursor-test"
         state, port, base = self.work / "state", self.port(), "https://spec.203-0-113-9.sslip.io"
         env, fake, _ = self.unit_env(state)
         proof, _ = self.start_public(state, port, unit=UNIT, env=env)
-        self.assertEqual(self.run_cli("stop", "--state-dir", str(state), state=state, env=env).returncode, 0)
+        stopped = self.run_cli("stop", "--state-dir", str(state), state=state, env=env)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
         registry = state / "registry.toml"
         text = registry.read_text(encoding="utf-8")
         registry.write_text(text.replace("[process]\n", f'[process]\npublic_base = "{base}"\n'), encoding="utf-8")
@@ -1559,7 +1560,8 @@ cursor_name = ".cursor-test"
                           "public_bind": "0.0.0.0", "public_host": proof})
         self.assertFalse(self.reachable(proof, port))
         # The service manager's own start after a death keeps it on loopback.
-        self.assertEqual(self.run_cli("stop", "--state-dir", str(state), state=state, env=env).returncode, 0)
+        stopped = self.run_cli("stop", "--state-dir", str(state), state=state, env=env)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
         subprocess.run(["systemctl", "--user", "start", UNIT], env={**os.environ, **env}, check=True)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and not self.reachable("127.0.0.1", port):

@@ -170,7 +170,15 @@ const open = async (context, url) => {
   await firstRead(page);
   return page;
 };
-const rect = (page, target) => (typeof target === 'string' ? page.locator(target) : target).first().evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; });
+// Measured while shown: the runtime redraws its pins (renderPins), so an element the locator found may be gone by the
+// time it is measured, measuring zero; the locator then finds the one shown now.
+const rect = async (page, target) => {
+  const shown = (typeof target === 'string' ? page.locator(target) : target).first();
+  for (;;) {
+    const r = await shown.evaluate(el => { if (!el.isConnected) return null; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; });
+    if (r) return r;
+  }
+};
 const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const within = (inner, outer) => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
 // The conversation's threads (threads #stream): each one's receipt, chip, and notice, and its messages as shown, in the

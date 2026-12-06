@@ -295,7 +295,7 @@ try {
   await deskComment(frame, TOTALS, 'Saved offline in the host frame.', 'Waiting to send');
   await offlineNote(frame, 'Offline: 1 change waiting');
   await page.click('header button:text-is("Service 2")');
-  await frame.waitForURL(url => !url.href.startsWith(host), { timeout: 5000 }); // the browser's offline page
+  await until(() => !frame.url().startsWith(host), 'the browser\'s offline page');
   await context.setOffline(false);
   frame = await press(page, 2, `${second}/served-storage-return/${REPORT}`);
   assert.deepEqual(await threads(frame), [], 'the second spec shows no thread of the comment');
