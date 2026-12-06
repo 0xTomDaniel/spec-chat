@@ -261,7 +261,7 @@ class SingleCollectionTest(MockupCase):
         server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
         server.mount_state = serve.MountState([serve._single_mount(self.repo / "docs")])
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -700,7 +700,7 @@ class MockupSetBoundTest(MockupCase):
         server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
         server.mount_state = serve.MountState([serve._single_mount(self.repo / "docs")])
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)

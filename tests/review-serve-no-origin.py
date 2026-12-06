@@ -26,6 +26,7 @@ _serve_spec.loader.exec_module(serve)
 
 PAGE = '<article class="spec"><p data-anchor="intro">Intro.</p></article>\n'
 EVENT = {"event": "comment", "id": "c1", "anchor": "intro", "text": "Looks right."}
+HANDOFF = {"event": "handoff", "id": "h1", "events": ["c1"]}  # the sent comment's own hand-off
 BASE = "https://spec.203-0-113-9.sslip.io"
 
 
@@ -56,7 +57,7 @@ class NoOriginCase(unittest.TestCase):
         server = serve.ReviewThreadingHTTPServer((bind, 0), serve.MountHandler)
         server.mount_state = serve.MountState([serve._single_mount(self.specs)])
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -76,7 +77,8 @@ class NoOriginCase(unittest.TestCase):
             connection.close()
 
     def page_requests(self, port, origin):
-        """What a page sends: its spec and version tag, its events, a preflighted comment save, and a miss."""
+        """What a page sends: its spec and version tag, its events, a sent comment, preflighted, then its own hand-off,
+        and a miss."""
         page = self.PAGE_PATH
         events = "/api/events?dir=" + page + ".review"
         save = events + "&actor=human&name=1-comment-c1.json"
@@ -87,6 +89,8 @@ class NoOriginCase(unittest.TestCase):
                 "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}),
             "save": self.request(port, "POST", save, origin, body=json.dumps(EVENT),
                                  headers={"Content-Type": "application/json"}),
+            "handoff": self.request(port, "POST", events + "&actor=human&name=2-handoff-h1.json", origin,
+                                    body=json.dumps(HANDOFF), headers={"Content-Type": "application/json"}),
             "events": self.request(port, "GET", events, origin),
             "missing": self.request(port, "GET", page.replace("demo", "absent"), origin),
         }
@@ -99,7 +103,7 @@ class NoOriginCase(unittest.TestCase):
         self.assertEqual(status, 204)
         self.assertEqual(headers["access-control-allow-origin"], origin)
         self.assertIn("content-type", headers["access-control-allow-headers"].lower())
-        for name in ("spec", "head", "save", "events", "missing", "unchanged"):
+        for name in ("spec", "head", "save", "handoff", "events", "missing", "unchanged"):
             status, headers, _ = answers[name]
             self.assertEqual(headers.get("access-control-allow-origin"), origin, name)
             self.assertNotIn("access-control-allow-credentials", headers, name)
@@ -108,6 +112,7 @@ class NoOriginCase(unittest.TestCase):
             self.assertLessEqual({"etag", "x-spec-chat-wake"}, exposed, name)
         self.assertEqual(answers["save"][0], 200)
         self.assertEqual(json.loads(answers["save"][2]), {"ok": True, "name": "1-comment-c1.json"})
+        self.assertEqual(json.loads(answers["handoff"][2]), {"ok": True, "name": "2-handoff-h1.json"})
         self.assertEqual(answers["unchanged"][0], 304)
 
     def assert_no_cross_origin_read(self, answers):

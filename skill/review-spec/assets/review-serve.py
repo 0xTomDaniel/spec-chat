@@ -1730,6 +1730,7 @@ class WakeController:
     def __init__(self, server, runs=None):
         self.server = server
         self.stop_event = threading.Event()
+        self.stored = threading.Event()  # a hand-off was stored: poll at once (host-wake #wake-rule-poll)
         self.lock = threading.Lock()
         self.runs = ServiceRuns() if runs is None else runs  # the wake commands it starts, which stop ends
         self.states = {}  # resource id -> (state, reason), what /api/events reports
@@ -1742,6 +1743,7 @@ class WakeController:
         """Wake ends with the service: no wake command starts after this, and the one still running is ended, its
         whole process group, and reaped, so no wake command runs on or writes once the service is gone."""
         self.stop_event.set()
+        self.stored.set()
         self.runs.stop()
 
     def status(self, resource_id):
@@ -1931,13 +1933,19 @@ class WakeController:
         for resource_id in set(self.batches) - listed:
             del self.batches[resource_id]
 
+    def handed_off(self):
+        """host-wake #wake-rule-poll: the service stored a hand-off, so its batch is checked at once, not at the next
+        poll; one stored while a poll runs gets a poll of its own after it."""
+        self.stored.set()
+
     def run(self):
         while not self.stop_event.is_set():
+            self.stored.clear()
             try:
                 self.poll()
             except Exception as exc:  # keep waking other rows after an unexpected error
                 print("review-serve: wake poll failed: %s" % exc, file=sys.stderr, flush=True)
-            self.stop_event.wait(WAKE_POLL_SECONDS)
+            self.stored.wait(WAKE_POLL_SECONDS)
 
 
 class MountHandler(SimpleHTTPRequestHandler):
@@ -2681,6 +2689,8 @@ listenHost();
             return self._json({"error": "event not stored"}, 503)
         if not stored:
             return self._json({"error": "event file exists with different bytes"}, 409)
+        if event_name == "handoff":
+            self.server.wake_controller.handed_off()
         if placed is None and event_name == "handoff" and "events" not in event:
             # Accept spec writes the hand-off without a list: open candidates are recorded ignored (project-rules
             # #dismiss-trace). A failed trace never fails the stored hand-off.

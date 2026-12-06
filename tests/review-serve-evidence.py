@@ -803,7 +803,7 @@ class StageTest(ProviderHarness):
         # abc1 holds a lane's spec; main holds a spec under a slug that is no lane key; evidence and abc9 hold none.
         self.url = self.review_server([row("abc1"), row("main"), {"id": "scope:evidence", "slug": "evidence",
                                        "scope_row": True}, {"id": "scope:abc9", "slug": "abc9", "scope_row": True}])
-        self.servers[-1].wake_controller = type("Wake", (), {"status": lambda self, target: None})()
+        self.servers[-1].wake_controller = type("Wake", (), {"status": lambda self, target: None, "handed_off": lambda self: None})()
 
     def stages(self, path):
         """The X-Spec-Chat-Stages an events read answers, decoded, or None."""

@@ -137,8 +137,9 @@ assert.match(runtime, /state\.transport\.resume\(\)/, 'reconnect UI uses persist
 assert.match(runtime, /Allow this site to edit files/, 'picker UI names the browser permission step explicitly');
 assert.match(runtime, /:where\(body\)\{margin:0;/, 'runtime document defaults remain lower-specificity than a spec theme');
 
-// review-state #acceptance-local-file-scan: a comment and hand-off saved through the granted folder land in the spec's
-// spool on disk, and the owning agent's next scan reports that hand-off.
+// review-state #acceptance-local-file-scan: a comment sent through the granted folder, the comment then its own hand-off
+// listing it, each the plain file's POST /api/events, lands in the spec's spool on disk, and the owning agent's next scan
+// reports that hand-off.
 class DiskDirectory {
   constructor(path) { this.kind = 'directory'; this.path = path; }
   async queryPermission() { return 'granted'; }
