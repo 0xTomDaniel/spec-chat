@@ -126,9 +126,14 @@ const pressed = page => page.evaluate(() => [...document.querySelectorAll('#hx-s
 const rect = (page, selector) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
 const threads = page => page.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].map(t => ({
   where: t.querySelector('.hx-chip')?.textContent,
-  draft: t.querySelector('.hx-bubble')?.hasAttribute('data-draft'),
+  receipt: t.querySelector('.hx-receipt')?.textContent,
   text: t.querySelector('.hx-msg .hx-bubble .hx-text')?.textContent,
 })));
+// The conversation's newest thread once its comment, sent as written, reads Sent (threads #receipts).
+const newestSent = async page => {
+  await until(async () => (await threads(page)).at(-1)?.receipt === 'Sent', 'the newest thread reads Sent');
+  return (await threads(page)).at(-1);
+};
 // The pins a held frame draws in its own content, each with its number and where it sits in the frame.
 const framePins = (page, viewport) => inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot
   .querySelectorAll('.hx-pin') || [])].map(pin => { const r = pin.getBoundingClientRect(); return { status: pin.dataset.s, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
@@ -245,7 +250,7 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
 // #acceptance-prototype-own-chrome (mockups #prototype-drawn): the lane's own review service run as its prototype, a
 // mockup page framing its Report spec page: the page loads Spec Chat's runtime once and its own copy holds it, drawing no
 // review panel or toolbar of its own; comment mode on, a click on a criterion in the desktop frame, a comment typed and
-// saved: the criterion shows a pin, and the conversation ends with the comment's bubble as a draft, naming the region.
+// sent: the criterion shows a pin, and the conversation ends with the comment's bubble, naming the region.
 const OWN = 'docs/specs/mockups/report-page/07-report-spec.mockup.html';
 // spec-page-design #error-overlay, shell #shell-roles, #shell-msg-prototype: the held spec page keeps its top line, and
 // the page under it follows the line's height with no error, while the route says its size: in each frame its top line
@@ -280,7 +285,7 @@ const heldUnderItsLine = async page => {
   await page.fill('.hx-composer textarea', 'The totals criterion should name the week it sums.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'The totals criterion should name the week it sums.'), 'the comment shows');
-  assert.deepEqual((await threads(page)).at(-1), { where: 'Totals criterion', draft: true, text: 'The totals criterion should name the week it sums.' });
+  assert.deepEqual(await newestSent(page), { where: 'Totals criterion', receipt: 'Sent', text: 'The totals criterion should name the week it sums.' });
   const event = (await listed(() => spoolEvents('prototype-own-chrome', OWN), commented, 'the comment')).find(e => e.event === 'comment');
   assert.equal(event.anchorId, 'totals-criterion');
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the criterion shows a pin');
@@ -300,7 +305,7 @@ const heldUnderItsLine = async page => {
 }
 
 // #acceptance-prototype-comment: at the second step, comment mode on, a click on a button in the prototype's desktop
-// frame comments on it: the button shows a pin, and the conversation ends with the comment's bubble as a draft, its chip
+// frame comments on it: the button shows a pin, and the conversation ends with the comment's bubble, sent, its chip
 // naming the button and the second step. The comment names its region and step and carries no version (#prototype-marks).
 // The product's policy here allows no inline style: the layer's own sheet still styles its marks (review-service
 // #prototype-proxy).
@@ -319,8 +324,8 @@ const NO_INLINE_STYLE = (text, headers) => {
   await page.fill('.hx-composer textarea', 'Make Export CSV the primary action.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'Make Export CSV the primary action.'), 'the comment shows');
-  const last = (await threads(page)).at(-1);
-  assert.deepEqual(last, { where: 'Export button · Step 2 Team open', draft: true, text: 'Make Export CSV the primary action.' });
+  const last = await newestSent(page);
+  assert.deepEqual(last, { where: 'Export button · Step 2 Team open', receipt: 'Sent', text: 'Make Export CSV the primary action.' });
   const event = (await listed(() => spoolEvents('prototype-comment'), commented, 'the comment')).find(e => e.event === 'comment');
   assert.deepEqual([event.anchorId, event.step, event.target, 'version' in event], ['export-button', 'team-open', null, false]);
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the button shows a pin');
@@ -332,9 +337,10 @@ const NO_INLINE_STYLE = (text, headers) => {
     const style = getComputedStyle(document.querySelector('[data-spec-chat]').shadowRoot.querySelector('.hx-pin'));
     return [style.position, style.display];
   }), ['fixed', 'flex'], 'the pin styled by the layer\'s own sheet, though the route allows no inline style');
-  // prompt-first-shaping #acceptance-one-handoff-rule: the page's one Hand off; a held frame draws no comment UI of its own.
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')]
-    .filter(b => b.getClientRects().length && /^Hand off/.test(b.textContent.trim())).length), 1);
+  // prompt-first-shaping #acceptance-one-handoff-rule: the page's one hand-off control, its bar, with no Hand off button; a
+  // held frame draws no comment UI of its own.
+  assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.hx-handoff').length, [...document.querySelectorAll('button')]
+    .filter(b => b.getClientRects().length && /^Hand off/.test(b.textContent.trim())).length]), [1, 0]);
   for (const viewport of ['desktop', 'phone']) {
     assert.equal(await inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot.querySelectorAll('button') || [])]
       .filter(b => !b.matches('.hx-pin,.hx-qmark')).length), 0, viewport + ' frame draws only its marks');
@@ -558,7 +564,7 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.fill('.hx-composer textarea', 'The panel should fade in faster here.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'The panel should fade in faster here.'), 'the comment shows');
-  assert.deepEqual((await threads(page)).at(-1), { where: 'Round ' + round2.slice(0, 7) + ' · 0:01', draft: true, text: 'The panel should fade in faster here.' });
+  assert.deepEqual(await newestSent(page), { where: 'Round ' + round2.slice(0, 7) + ' · 0:01', receipt: 'Sent', text: 'The panel should fade in faster here.' });
   assert.equal(await page.evaluate(s => document.querySelector(s).paused, VIDEO), true, 'the click played nothing');
   const [kept] = (await listed(() => spoolEvents('prototype-video-comment'), commented, 'the video comment')).filter(e => e.event === 'comment');
   assert.deepEqual([kept.anchorId, kept.target, 'step' in kept, 'version' in kept], ['round-' + round2 + '-desktop', { type: 'element', key: 'video[1]' }, false, false]);

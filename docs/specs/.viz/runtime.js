@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -3861,7 +3861,11 @@ function renderPanel() {
   document.getElementById('hx-count').textContent = (named ? named + ' · ' : '') + conversationCount(shown.size, questions.length);
   const handoffState = host ? layerHandoffState() : pageHandoffState(renderHighlight());
   const drafts = handoffState.drafts;
-  document.getElementById('hx-drafts').textContent = handoffState.finish ? 'Ready to accept' : drafts + ' draft' + (drafts === 1 ? '' : 's');
+  // mockups #review-chrome: a mockup page sends each message as written, so its bar's note counts its open threads.
+  const openThreads = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length;
+  document.getElementById('hx-drafts').textContent = handoffState.finish ? 'Ready to accept'
+    : MOCKUP_SPEC && sendsAsWritten() ? mockupOpenCounts({ open: openThreads, questions: 0 }) || 'No open threads'
+    : drafts + ' draft' + (drafts === 1 ? '' : 's');
   const handoffButton = document.getElementById('hx-handoff');
   handoffButton.disabled = !handoffState.enabled;
   // review-state #live-handoff: a spec page sends each message as written, so its one control is TBD open or Accept spec.
@@ -5128,9 +5132,9 @@ function renderBoxes(video, entries) {
 // A hand-off as a page writes it: `listed` its list of events, or for Accept spec the mockups it accepts.
 const handoffBody = listed => Object.assign({ id: humanId('h'), event: 'handoff', anchorId: '', target: null, quote: null, text: 'batch from ' + state.transport.mode, actor: 'human', createdAt: new Date().toISOString(), schemaVersion: 1 }, listed);
 
-// review-state #live-handoff (docs/adr/sent-as-written): a spec page, a host page's comment layer, and the comment UI
-// page send each comment, reply, edit, and answer as it is written; the mockup page still saves drafts its Hand off sends.
-const sendsAsWritten = () => !reviewsMockup();
+// review-state #live-handoff (docs/adr/sent-as-written): every page, the spec page, the mockup page, a host page's
+// comment layer, and the comment UI page, sends each comment, reply, edit, answer, and Pick as it is written.
+const sendsAsWritten = () => true;
 
 function handoff() {
   if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
@@ -5723,8 +5727,8 @@ function fitMockup() {
   return changed;
 }
 
-// #review-chrome: a mockup page's Hand off never becomes Accept spec or TBD open: it hands off this browser's drafts, with
-// Next TBD beside it while one of its questions is open.
+// #review-chrome: a mockup page's bar never offers Accept spec or TBD open: it shows its note, with Next TBD beside it
+// while one of its questions is open, and no Hand off, each message going as it is written (sendsAsWritten).
 function pageHandoffState(action) {
   return reviewsMockup() ? { ...action, finish: false, tbd: false, nextTbd: action.openTbds > 0, enabled: action.drafts > 0 } : action;
 }
@@ -5738,8 +5742,8 @@ function mockupSpecAddress() {
 // at the start of the range bar's row, after the spec link, and on a phone at the end of the row under the range (CSS).
 // Shown only while the set told holds more than one screen and lists this page; Previous on the first and Next on the
 // last are disabled. Each opens its screen at once as that screen's Screens index row does (mockupHref, read on the
-// press, so at the base this page compares then), what was typed going as drafts as the page is left (#next-screen-press,
-// saveTyped), and its tooltip names the screen and its key, none on a phone (spec-page-design #keys-rule). Drawn again
+// press, so at the base this page compares then), what was typed kept in this browser as the page is left, sending
+// nothing (#next-screen-press, keepTyped), and its tooltip names the screen and its key, none on a phone (spec-page-design #keys-rule). Drawn again
 // only when what it shows changes (#next-screen-live).
 function renderPager(set) {
   mockup.set = set;

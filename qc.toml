@@ -201,3 +201,101 @@ covers = ["skill/review-spec/assets/spool.py", "skill/review-spec/scripts/watch-
 command = "node tests/runtime-review-index.mjs"
 browser = true
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/spool.py", "tests/runtime-review-index.mjs", "tests/fixtures/qa"]
+
+# The mockup page sends as written (mockups #review-chrome, #comment, #mockup-questions, #directions-pick, #prototype,
+# #round-video): drawn mockup pages, prototype mockup pages on the QA fixture, the wake on POST /api/events, and the scan.
+[demo."mockups#acceptance-comment-element"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-comment-region"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-comment-phone"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-comment-phone-pin"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-handoff"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-one-control"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-one-control-phone"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-step-thread"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-mockup-question-answer"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-question-words"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-question-phone"]
+command = "node tests/runtime-mockup-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-page.mjs"]
+
+[demo."mockups#acceptance-wake"]
+command = "python3 tests/review-serve-mockups.py MockupWakeTest.test_a_mockup_hand_off_wakes_the_spec_rows_owner_naming_the_mockup"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-mockups.py"]
+
+[demo."mockups#acceptance-question-scan"]
+command = "python3 tests/review-scan-spots.py SpotScanTest.test_a_mockup_questions_answer_reports_the_question_its_parts_and_step_and_the_words"
+covers = ["skill/review-spec/scripts/watch-specs.sh", "skill/review-spec/assets/spool.py", "tests/review-scan-spots.py"]
+
+[demo."mockups#acceptance-step-scan"]
+command = "python3 tests/review-scan-spots.py SpotScanTest.test_a_comment_on_a_mockup_part_at_its_second_step_reports_the_path_part_step_and_quote"
+covers = ["skill/review-spec/scripts/watch-specs.sh", "skill/review-spec/assets/spool.py", "tests/review-scan-spots.py"]
+
+[demo."mockups#acceptance-prototype-own-chrome"]
+command = "node tests/runtime-prototype.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-prototype.mjs", "tests/fixtures/qa"]
+
+[demo."mockups#acceptance-prototype-comment"]
+command = "node tests/runtime-prototype.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-prototype.mjs", "tests/fixtures/qa"]
+
+[demo."mockups#acceptance-round-video-comment"]
+command = "node tests/runtime-prototype.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-prototype.mjs", "tests/fixtures/qa"]
+
+[demo."mockups#acceptance-directions-pick"]
+command = "node tests/runtime-directions.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-directions.mjs", "tests/fixtures/qa"]
+
+[demo."mockups#acceptance-directions-pick-panel"]
+command = "node tests/runtime-directions.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-directions.mjs", "tests/fixtures/qa"]
+
+[demo."mockups#acceptance-directions-scan"]
+command = "python3 tests/review-scan-mockups.py MockupScanTest.test_a_pick_on_a_prototype_mockups_directions_reports_the_mockup_its_directions_and_the_picked_name"
+covers = ["skill/review-spec/scripts/watch-specs.sh", "skill/review-spec/assets/spool.py", "tests/review-scan-mockups.py"]

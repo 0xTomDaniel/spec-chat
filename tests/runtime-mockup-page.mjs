@@ -153,6 +153,8 @@ const spoolEvents = (name, side = 'human', folder = set) => {
 };
 // A mockup's spool once it lists the comment saved with `text`.
 const keptWith = (name, text, folder = set) => listed(() => spoolEvents(name, 'human', folder), events => events.some(e => e.text === text), text);
+// The message saved with `text`, of that spool, its own hand-off listed after it.
+const keptOne = async (name, text, folder = set) => (await keptWith(name, text, folder)).find(e => e.text === text);
 
 const browser = await chromium.launch();
 const errors = [];
@@ -190,13 +192,16 @@ const pinOf = async (page, text) => {
   assert.ok(id, 'thread ' + text + ' listed');
   return page.locator('.hx-pin[data-thread="' + id + '"]');
 };
-// mockups #review-chrome: exactly one Hand off, the drafts note, and no Accept spec, Next TBD, Jev, or evidence.
+// The thread whose first message is `text` once its receipt reads Sent (threads #receipts): sent as written, stored.
+const sentAs = (page, text) => page.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+  .some(t => t.querySelector('.hx-msg .hx-text')?.textContent === text && t.querySelector('.hx-receipt')?.textContent === 'Sent'), text);
+// mockups #review-chrome: the bar's note shown, and no Hand off, Accept spec, Next TBD, Jev, or evidence.
 const oneControl = page => page.evaluate(() => {
   const shown = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const buttons = [...document.querySelectorAll('button')].filter(shown).map(b => b.textContent.trim());
   return {
     handoff: buttons.filter(t => /^Hand off/.test(t)).length,
-    drafts: document.getElementById('hx-drafts')?.textContent,
+    drafts: shown(document.getElementById('hx-drafts')) ? document.getElementById('hx-drafts').textContent : null,
     others: buttons.filter(t => /Accept spec|Next TBD|TBD open|Reading view|Jev/i.test(t)),
     jev: document.querySelectorAll('.hx-jev-marker,.hx-jev-note,.hx-jev-pop,[class*="evidence"]').length,
   };
@@ -259,14 +264,21 @@ try {
   assert.equal(await page.locator('#hx-panel-gear, #hx-reading').count(), 0);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.card button')).backgroundColor), 'rgb(29, 78, 216)', "a frame keeps the mockup's own look");
 
-  // #acceptance-one-control: a draft on a button, then the review panel: one Hand off, 1 draft, nothing else.
+  // #acceptance-handoff: a comment on a button in the desktop frame, sent: the notice, and its receipt Sent; the spool
+  // holds it with its own hand-off listing it alone.
   await page.click('#hx-mode');
   await page.click('[data-anchor="desktop-plan"] button');
   await save(page, 'Upgrade reads as a link');
-  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
-  assert.deepEqual(await oneControl(page), { handoff: 1, drafts: '1 draft', others: [], jev: 0 });
+  await page.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Sent, agent notified');
+  await sentAs(page, 'Upgrade reads as a link');
   const [button] = await keptWith('01-plan-page.mockup.html', 'Upgrade reads as a link');
   assert.deepEqual([button.anchorId, button.target], ['desktop-plan', { type: 'element', key: 'button[1]' }]);
+  const handoff = (await listed(() => spoolEvents('01-plan-page.mockup.html'), events => events.some(e => e.event === 'handoff'), 'the hand-off'))
+    .find(e => e.event === 'handoff');
+  assert.deepEqual(handoff.events, [button.id], 'a sent comment goes with its own hand-off');
+  // #acceptance-one-control: then the review panel: its bar's note, 1 open thread, and no Hand off, nothing else.
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  assert.deepEqual(await oneControl(page), { handoff: 0, drafts: '1 open thread', others: [], jev: 0 });
   assert.ok(meets(await rect(page, await pinOf(page, 'Upgrade reads as a link')), await rect(page, '[data-anchor="desktop-plan"] button')), 'the button shows a pin');
   // A pin among the frame's own rules for its buttons keeps the chrome's look, also hovered: none of them reaches it.
   const pinLook = async () => (await pinOf(page, 'Upgrade reads as a link')).evaluate(pin => {
@@ -278,21 +290,13 @@ try {
   await (await pinOf(page, 'Upgrade reads as a link')).hover();
   assert.deepEqual(await pinLook(), PIN_LOOK, 'hovered');
 
-  // #acceptance-handoff
-  await page.click('#hx-handoff');
-  await page.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Handed off 1 comment, agent notified');
-  await page.waitForFunction(() => document.querySelector('#hx-threads .hx-entry .hx-receipt')?.textContent === 'Sent');
-  const handoff = (await listed(() => spoolEvents('01-plan-page.mockup.html'), events => events.some(e => e.event === 'handoff'), 'the hand-off'))
-    .find(e => e.event === 'handoff');
-  assert.deepEqual(handoff.events, [button.id], 'a mockup hand-off lists its drafts');
-
   // #acceptance-comment-element: an image in the phone frame is a target of its own.
   await page.click('#hx-mode');
   await page.click('[data-anchor="phone-plan"] img');
   await save(page, 'Show initials when no photo');
+  await sentAs(page, 'Show initials when no photo');
   assert.ok(meets(await rect(page, await pinOf(page, 'Show initials when no photo')), await rect(page, '[data-anchor="phone-plan"] img')), 'the image shows a pin');
-  assert.equal((await threads(page)).find(t => t.messages[0] === 'Show initials when no photo').status, 'Draft');
-  assert.deepEqual((await keptWith('01-plan-page.mockup.html', 'Show initials when no photo')).at(-1).target, { type: 'element', key: 'img[1]' });
+  assert.deepEqual((await keptOne('01-plan-page.mockup.html', 'Show initials when no photo')).target, { type: 'element', key: 'img[1]' });
 
   // #acceptance-comment-region: an empty spot inside the card marks the card.
   await page.click('#hx-mode');
@@ -301,8 +305,8 @@ try {
   await save(page, 'Too much empty space');
   const cardPin = await rect(page, await pinOf(page, 'Too much empty space'));
   assert.ok(meets(cardPin, await rect(page, '[data-anchor="desktop-plan"]')), 'the card shows a pin');
-  assert.equal((await threads(page)).find(t => t.messages[0] === 'Too much empty space').status, 'Draft');
-  const region = (await keptWith('01-plan-page.mockup.html', 'Too much empty space')).at(-1);
+  await sentAs(page, 'Too much empty space');
+  const region = (await keptOne('01-plan-page.mockup.html', 'Too much empty space'));
   assert.deepEqual([region.anchorId, region.target], ['desktop-plan', null]);
 
   // #acceptance-reply: the owner's answer shows under the comment in its thread.
@@ -396,7 +400,8 @@ try {
   await page.tap('#hx-mode');
   await page.tap('[data-anchor="desktop-invoices"] button');
   await save(page, 'Download needs a format');
-  assert.deepEqual(await oneControl(page), { handoff: 1, drafts: '1 draft', others: [], jev: 0 });
+  if (!await page.locator('.hx-panel.open').count()) await page.tap('#hx-dock-open');
+  assert.deepEqual(await oneControl(page), { handoff: 0, drafts: '1 open thread', others: [], jev: 0 });
   assert.ok(await noSideScroll(page));
   await page.close();
 
@@ -405,11 +410,14 @@ try {
   await page.tap('#hx-mode');
   await page.tap('[data-anchor="desktop-usage"] button');
   await save(page, 'Add seats goes first');
-  assert.ok(meets(await rect(page, await pinOf(page, 'Add seats goes first')), await rect(page, '[data-anchor="desktop-usage"] button')), 'the button shows a pin');
+  await sentAs(page, 'Add seats goes first');
   const card2 = await rect(page, '#hx-threads .hx-entry');
-  assert.equal((await threads(page))[0].status, 'Draft');
   assert.ok(card2.left >= 0 && card2.right <= 390, 'the thread within the screen width');
-  assert.deepEqual((await keptWith('02-usage-on-phone.mockup.html', 'Add seats goes first')).at(-1).target, { type: 'element', key: 'button[1]' });
+  assert.deepEqual((await keptOne('02-usage-on-phone.mockup.html', 'Add seats goes first')).target, { type: 'element', key: 'button[1]' });
+  // #acceptance-comment-phone-pin: the review panel closed, the button shows a pin.
+  if (await page.locator('.hx-panel.open').count()) await page.tap('#hx-panel-toggle');
+  await page.waitForFunction(() => !document.querySelector('.hx-panel.open'));
+  assert.ok(meets(await rect(page, await pinOf(page, 'Add seats goes first')), await rect(page, '[data-anchor="desktop-usage"] button')), 'the button shows a pin');
   await page.close();
 
   // Walkthroughs (mockups #walkthrough). #walkthrough-none: a mockup with no walkthrough shows no step bar.
@@ -473,7 +481,7 @@ try {
   await page.mouse.click(teamCard.right - 6, teamCard.bottom - 6);
   await save(page, 'Show the week number');
   assert.equal((await threads(page)).find(t => t.messages[0] === 'Show the week number').where, 'Desktop card · Step 2 Team open');
-  const atStep = (await keptWith('04-team-panel.mockup.html', 'Show the week number')).at(-1);
+  const atStep = (await keptOne('04-team-panel.mockup.html', 'Show the week number'));
   assert.deepEqual([atStep.anchorId, atStep.step], ['desktop-card', 'team-open'], 'the comment carries the step its frames showed');
   assert.ok(meets(await rect(page, await pinOf(page, 'Show the week number')), teamCard), 'its pin on the card at its step');
   // #acceptance-step-pin: at the first step the card shows no pin of that thread, and the second step counts 1.
@@ -545,27 +553,34 @@ try {
     return { questions: card.querySelectorAll('.hx-question').length, text: card.querySelector('.hx-question .hx-bubble .hx-text').textContent,
       choices: [...card.querySelectorAll('.hx-question > .hx-msg .hx-choice')].map(c => [c.textContent, c.getAttribute('aria-pressed')]),
       chip: card.querySelector('.hx-question > .hx-chip').textContent,
-      answers: [...card.querySelectorAll('.hx-entry[data-thread] .hx-bubble')].map(b => [b.querySelector('.hx-text').textContent, b.hasAttribute('data-draft')]) };
+      answers: [...card.querySelectorAll('.hx-entry[data-thread]')].map(t => [t.querySelector('.hx-bubble .hx-text').textContent, t.querySelector('.hx-receipt')?.textContent]) };
   });
+  // Each answer under a question once every receipt reads Sent.
+  const answersSent = question => page.waitForFunction(question => {
+    const entries = [...document.querySelectorAll('#hx-threads .hx-question[data-question="' + question + '"] .hx-entry[data-thread]')];
+    return entries.length && entries.every(t => t.querySelector('.hx-receipt')?.textContent === 'Sent');
+  }, question);
   assert.deepEqual(await focused(), { questions: 1, text: 'Should the panel show a trend line?', chip: 'Desktop panel · Step 2 Team open',
     choices: [['Totals only (recommended)', 'false'], ['Add a trend line', 'false'], ['Reply', null]], answers: [] });
-  // #acceptance-mockup-question-answer: an answer button chosen, the answer under the question as a draft, 1 draft.
+  // #acceptance-mockup-question-answer: an answer button chosen, the answer under the question with the receipt Sent.
   await page.click('.hx-focused .hx-choice:has-text("Totals only")');
   await page.waitForFunction(() => document.querySelector('.hx-focused .hx-choice[aria-pressed="true"]')?.textContent === 'Totals only (recommended)');
-  assert.deepEqual((await focused()).answers, [['Totals only', true]]);
-  assert.equal(await page.textContent('#hx-drafts'), '1 draft');
-  const answered = (await keptWith('05-team-questions.mockup.html', 'Totals only')).at(-1);
+  await answersSent('question-trend');
+  assert.deepEqual((await focused()).answers, [['Totals only', 'Sent']]);
+  assert.equal(await page.textContent('#hx-drafts'), '1 open thread');
+  const answered = (await keptOne('05-team-questions.mockup.html', 'Totals only'));
   assert.deepEqual([answered.anchorId, answered.target, answered.text, answered.step], ['question-trend', { type: 'element', key: 'button[1]' }, 'Totals only', 'team-open']);
-  // #acceptance-question-words: Next TBD to the next question, its Reply, an answer in words under it as a draft.
+  // #acceptance-question-words: Next TBD to the next question, its Reply, an answer in words under it with the receipt Sent.
   await page.click('#hx-next-tbd');
   await page.waitForSelector('.hx-focused[data-question="question-file"]');
   assert.deepEqual(await shownAt(page), both('totals team-open export'));
   await page.click('.hx-focused .hx-choice[data-act="answer"]');
   await save(page, 'After the week, with its number');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-question[data-question="question-file"] .hx-entry[data-thread] .hx-bubble')]
-    .map(b => [b.querySelector('.hx-text').textContent, b.hasAttribute('data-draft')])), [['After the week, with its number', true]]);
-  assert.equal(await page.textContent('#hx-drafts'), '2 drafts');
-  assert.deepEqual((await oneControl(page)).handoff, 1, 'questions add no hand-off control');
+  await answersSent('question-file');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-question[data-question="question-file"] .hx-entry[data-thread]')]
+    .map(t => [t.querySelector('.hx-bubble .hx-text').textContent, t.querySelector('.hx-receipt')?.textContent])), [['After the week, with its number', 'Sent']]);
+  assert.equal(await page.textContent('#hx-drafts'), '2 open threads');
+  assert.deepEqual((await oneControl(page)).handoff, 0, 'questions add no Hand off');
   await page.close();
 
   // #acceptance-steps-phone: six steps on a phone; the bar scrolled sideways within itself, the last step tapped: both
@@ -590,7 +605,8 @@ try {
   assert.ok(await noSideScroll(page) && await page.evaluate(() => window.scrollX === 0), 'the page has not scrolled sideways');
   await page.close();
   // #acceptance-question-phone: Next TBD, then an answer button: the panel ringed above a sheet holding the question with
-  // that button chosen, within the screen's width, and the bottom toolbar shows the one Hand off.
+  // that button chosen, within the screen's width, and the bottom toolbar shows the one hand-off control: the bar with its
+  // note, no Hand off button.
   page = await open(phone, ASKS_PHONE);
   await page.tap('.hx-toolbar #hx-next-tbd');
   await page.waitForSelector('.hx-focused.hx-sheet[data-question="question-trend"]');
@@ -606,10 +622,12 @@ try {
   assert.ok(sheetBox.left >= 0 && sheetBox.right <= 390, 'the sheet within the screen\'s width');
   assert.deepEqual(await page.evaluate(() => {
     const shown = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-    const handoffs = [...document.querySelectorAll('button')].filter(b => shown(b) && /^Hand off/.test(b.textContent.trim()));
-    const r = handoffs[0].getBoundingClientRect();
-    return { count: handoffs.length, inToolbar: Boolean(handoffs[0].closest('.hx-toolbar')), onTop: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === handoffs[0] };
-  }), { count: 1, inToolbar: true, onTop: true }, 'the bottom toolbar shows the one Hand off');
+    const bars = [...document.querySelectorAll('.hx-handoff')]; // in the toolbar, its contents are the toolbar's own
+    const note = bars[0].querySelector('#hx-drafts');
+    const r = note.getBoundingClientRect();
+    return { count: bars.length, inToolbar: Boolean(bars[0].closest('.hx-toolbar')), onTop: shown(note) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === note,
+      handoff: [...document.querySelectorAll('button')].filter(b => shown(b) && /^Hand off/.test(b.textContent.trim())).length };
+  }), { count: 1, inToolbar: true, onTop: true, handoff: 0 }, 'the bottom toolbar shows the one hand-off control');
   assert.ok(await noSideScroll(page));
   await page.close();
 
@@ -691,11 +709,12 @@ try {
   await page.keyboard.press('ArrowLeft');
   await stays(page, SEARCH);
   assert.equal(await page.inputValue('.hx-composer textarea'), 'Name the travellers', 'the comment as typed');
-  // review-state #offline-leave, mockups #next-screen-press: text typed and not saved is saved as a draft as the page is
-  // left, by any way out, into the page's outbox, which sends it first as the page opens again (#offline-reopen).
+  // review-state #offline-leave, mockups #next-screen-press: text typed and not sent is this browser's draft, kept as the
+  // page is left, by any way out, and shown in its box as the page opens again; leaving sends nothing.
   const trips = join(specs, 'mockups/trips');
   const tripEvents = name => spoolEvents(name, 'human', trips);
-  // A page come back to: its threads drawn from the service's answer, its waiting drafts sent.
+  const tripsTold = () => ['01-arrivals', '02-search', '03-checkout'].flatMap(name => tripEvents(name + '.mockup.html')).length;
+  // A page come back to: its threads drawn from the service's answer.
   const cameBack = async (page, url) => {
     await page.waitForURL(url);
     await firstRead(page);
@@ -706,27 +725,33 @@ try {
     await page.click('[data-anchor="desktop-card"] button');
     await page.fill('.hx-compose .hx-composer textarea', text);
   };
+  const boxHolds = (page, selector, text) => page.waitForFunction(([selector, text]) => document.querySelector(selector)?.value === text, [selector, text], { timeout: 4000 });
   // By Left: a comment typed and left open, the focus outside its box.
   await page.click('.hx-mockup-slot[data-viewport="desktop"] .hx-mockup-label');
   assert.equal(await page.inputValue('.hx-composer textarea'), 'Name the travellers', 'the comment box stays open');
   await page.keyboard.press('ArrowLeft');
   await page.waitForURL(ARRIVALS);
-  // By Next: a reply typed in the focused thread.
+  // By Next: a reply typed in the focused thread of a comment sent.
   await page.click('#hx-mode');
   await page.click('[data-anchor="desktop-card"] button');
   await save(page, 'Say the dates');
+  await sentAs(page, 'Say the dates');
+  const told = tripsTold();
   await (await pinOf(page, 'Say the dates')).click();
   await page.fill('.hx-focused textarea', 'And the times');
   await page.click('#hx-pager-next');
   await cameBack(page, SEARCH);
-  assert.equal((await firstOf(page, 'Name the travellers'))?.status, 'Draft', 'the comment left by Left shows as a draft on coming back');
-  assert.deepEqual((await keptWith('02-search.mockup.html', 'Name the travellers', trips)).map(e => [e.event, e.anchorId]),
-    [['comment', 'desktop-card']], 'the comment kept as a draft');
+  await boxHolds(page, '.hx-compose .hx-composer textarea', 'Name the travellers');
+  assert.equal(await page.textContent('.hx-compose .hx-anchor'), '#desktop-card › button[1]', 'the comment left by Left in its box on its button');
   await page.goto(ARRIVALS);
   await cameBack(page, ARRIVALS);
-  const reply = (await keptWith('01-arrivals.mockup.html', 'And the times', trips)).at(-1);
-  assert.equal(reply.event, 'reply', 'the reply left by Next kept as a draft');
-  assert.equal(reply.threadId, tripEvents('01-arrivals.mockup.html').find(e => e.text === 'Say the dates').id);
+  await boxHolds(page, '.hx-focused textarea', 'And the times');
+  await page.waitForTimeout(500);
+  assert.equal(tripsTold(), told, 'leaving sent nothing');
+  // Sent from its box, the kept reply goes as any reply.
+  await page.click('.hx-focused [data-act=save]');
+  assert.equal((await keptOne('01-arrivals.mockup.html', 'And the times', trips)).threadId,
+    tripEvents('01-arrivals.mockup.html').find(e => e.text === 'Say the dates').id);
   await page.close();
   // By the spec link: a comment typed, then the link to its spec pressed, then Back to the mockup page.
   page = await open(desktop, CHECKOUT);
@@ -735,7 +760,10 @@ try {
   await page.waitForURL(url => url.pathname.endsWith('/trips.spec.html'));
   await page.goBack();
   await cameBack(page, CHECKOUT);
-  assert.equal((await firstOf(page, 'Show the fare'))?.status, 'Draft', 'the comment left by the spec link shows as a draft');
+  await boxHolds(page, '.hx-compose .hx-composer textarea', 'Show the fare');
+  assert.equal(tripEvents('03-checkout.mockup.html').length, 0, 'the comment left by the spec link sent nothing');
+  await page.click('.hx-compose [data-act=save]');
+  await sentAs(page, 'Show the fare');
   const fare = (await keptWith('03-checkout.mockup.html', 'Show the fare', trips)).find(e => e.event === 'comment');
   // By Previous: a reply typed in the Reply and reopen box a resolved thread shows when the agent's message is its last.
   execFileSync('sh', [resolve(root, 'skill/review-spec/scripts/emit-reply.sh'), join(trips, '03-checkout.mockup.html.review'), fare.id, fare.anchorId, JSON.stringify(fare.target), 'acknowledged', 'mockup edited', 'Added the fare']);
@@ -747,13 +775,14 @@ try {
   await cameBack(page, SEARCH);
   await page.goBack();
   await cameBack(page, CHECKOUT);
-  const reopened = (await keptWith('03-checkout.mockup.html', 'And the seat', trips)).at(-1);
-  assert.deepEqual([reopened.event, reopened.threadId], ['reply', fare.id], 'the Reply and reopen left by Previous kept as a draft');
-  await page.waitForFunction(() => document.getElementById('hx-threads').textContent.includes('And the seat'));
-  assert.equal((await firstOf(page, 'Show the fare'))?.status, 'Draft', 'its thread reopened by the draft');
+  await boxHolds(page, '.hx-focused textarea[aria-label="Reply and reopen"]', 'And the seat');
+  assert.deepEqual(tripEvents('03-checkout.mockup.html').filter(e => e.text === 'And the seat'), [], 'the Reply and reopen left by Previous sent nothing');
   await page.close();
-  // An Edit box left as it opened saves nothing: Edit on the draft, then Next, then Back.
+  // An Edit box left as it opened keeps nothing: the comment kept on Search sent, Edit on it, then Next, then Back.
   page = await open(desktop, SEARCH);
+  await boxHolds(page, '.hx-compose .hx-composer textarea', 'Name the travellers');
+  await page.click('.hx-compose [data-act=save]');
+  await sentAs(page, 'Name the travellers');
   await (await pinOf(page, 'Name the travellers')).click();
   await page.click('.hx-focused [data-act=edit]');
   assert.equal(await page.inputValue('.hx-focused textarea[aria-label="Edit"]'), 'Name the travellers');
@@ -761,10 +790,11 @@ try {
   await cameBack(page, CHECKOUT);
   await page.goBack();
   await cameBack(page, SEARCH);
-  await page.waitForTimeout(1500); // a poll's slack for a draft the page would send
-  assert.deepEqual(tripEvents('02-search.mockup.html').filter(e => e.event === 'edit'), [], 'no edit saved');
+  await page.waitForTimeout(1500); // a poll's slack for an edit the page would send
+  assert.deepEqual(tripEvents('02-search.mockup.html').filter(e => e.event === 'edit'), [], 'no edit sent');
   assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('spec-chat:outbox:') && k.includes('02-search'))
     .flatMap(k => JSON.parse(localStorage.getItem(k))).length), 0, 'none waiting');
+  assert.equal(await page.locator('.hx-focused textarea[aria-label="Edit"]').count(), 0, 'no Edit box kept');
   assert.deepEqual((await firstOf(page, 'Name the travellers'))?.messages, ['Name the travellers'], 'the comment as it was');
   // By Back: a comment typed, then Back to the page before, then Forward to it again.
   await page.goto(ARRIVALS);
@@ -774,8 +804,8 @@ try {
   await cameBack(page, SEARCH);
   await page.goForward();
   await cameBack(page, ARRIVALS);
-  assert.equal((await firstOf(page, 'Pick a seat'))?.status, 'Draft', 'the comment left by Back shows as a draft');
-  assert.deepEqual((await keptWith('01-arrivals.mockup.html', 'Pick a seat', trips)).filter(e => e.text === 'Pick a seat').map(e => e.event), ['comment']);
+  await boxHolds(page, '.hx-compose .hx-composer textarea', 'Pick a seat');
+  assert.deepEqual(tripEvents('01-arrivals.mockup.html').filter(e => e.text === 'Pick a seat'), [], 'the comment left by Back sent nothing');
   await page.close();
   // #acceptance-next-screen-steps: Right after a step pressed in the step bar leaves the page and its step showing.
   page = await open(desktop, TEAM);
