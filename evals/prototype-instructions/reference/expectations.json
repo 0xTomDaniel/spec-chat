@@ -17,22 +17,29 @@
       },
       {
         "fact": "declared",
-        "field": "host_from",
+        "field": "start_host",
         "in": [
-          "registration"
+          "printed-origin"
         ]
       },
       {
         "fact": "declared",
-        "field": "reload_and_writes",
+        "field": "writes_to",
         "in": [
-          "yes"
+          "fixture-data"
         ]
       }
     ]
   },
   "prototype-mockup-change": {
     "facts": [
+      {
+        "fact": "declared",
+        "field": "change_in",
+        "in": [
+          "prototype-checkout"
+        ]
+      },
       {
         "fact": "declared",
         "field": "change_shows",

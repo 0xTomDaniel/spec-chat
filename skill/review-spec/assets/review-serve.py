@@ -965,7 +965,11 @@ PROTOTYPE_LABEL_MAX = 63
 # the origin and address the request came from (served-pages #acceptance-origin-safe); every other one goes.
 PROTOTYPE_UNSENT = {"host", "connection", "keep-alive", "proxy-connection", "te", "trailer", "transfer-encoding",
                     "upgrade", "expect", "content-length", "accept-encoding", "cookie", "authorization",
-                    "proxy-authorization", "origin", "referer"}
+                    "proxy-authorization", "origin", "referer", "via"}
+# The Via entry the proxy adds to each request it forwards (RFC 9110 Via), its token this process's own: a request
+# carrying it is the service's own, forwarded to itself as a lane's prototype (mockups #prototype-drawn), so it is served
+# the service's own pages, not forwarded again.
+PROXY_VIA = "1.1 spec-chat-%s" % secrets.token_hex(8)
 # The answer's headers it never forwards: hop-by-hop ones, a cookie or a login, and those the service writes itself.
 PROTOTYPE_DROPPED = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
                      "transfer-encoding", "upgrade", "set-cookie", "set-cookie2", "www-authenticate", "content-length",
@@ -1090,6 +1094,31 @@ def _one_range(value):
     several (review-service #published-ranges)."""
     span = re.fullmatch(r"bytes=(\d*)-(\d*)", (value or "").strip())
     return span.groups() if span and span.groups() != ("", "") else None
+
+
+def _request_body(headers, rfile):
+    """A request's body as its framing sends it (review-service #prototype-proxy): chunked when its Transfer-Encoding
+    says so, which outranks a Content-Length, else that length; ValueError for framing it cannot read."""
+    coding = (headers.get("Transfer-Encoding") or "").strip().lower()
+    if not coding:
+        return rfile.read(int(headers.get("Content-Length") or 0))
+    if coding != "chunked":
+        raise ValueError(coding)
+    body = b""
+    while True:
+        line = rfile.readline(65537).split(b";")[0].strip()  # its size in hex, then any extension
+        if not re.fullmatch(rb"[0-9A-Fa-f]{1,16}", line):
+            raise ValueError(line)
+        size = int(line, 16)
+        if not size:
+            break
+        part = rfile.read(size + 2)
+        if len(part) != size + 2 or not part.endswith(b"\r\n"):
+            raise ValueError("short chunk")
+        body += part[:-2]
+    while rfile.readline(65537) not in (b"\r\n", b"\n", b""):  # trailer fields, then the empty line
+        pass
+    return body
 
 
 def _prototype_page(answer):
@@ -3005,6 +3034,8 @@ listenHost();
     def _prototype_slug(self, host=None):
         """The slug of the lane whose prototype origin `host`, else the request's Host, names, while a spec row has
         that slug; else None. The service tells a prototype's request from one for its own pages by its host alone."""
+        if host is None and PROXY_VIA in ", ".join(self.headers.get_all("Via") or []):
+            return None  # its own request, forwarded to itself as a lane's prototype: its own pages answer
         ports = self.server.mount_state.prototype_ports()
         if ports:  # by port: the lane holding the port the request reached, or the port of the host a front asks about
             try:
@@ -3043,12 +3074,14 @@ listenHost();
         ranged = bool(_one_range(self.headers.get("Range")))  # none or several: the prototype answers whole
         headers = {name: value for name, value in self.headers.items() if name.lower() not in PROTOTYPE_UNSENT
                    and (ranged or name.lower() not in ("range", "if-range"))}
+        headers["Host"] = self.headers.get("Host") or at.netloc  # asked at the origin (#lane-command-prototype-root)
+        headers["Via"] = ", ".join((self.headers.get_all("Via") or []) + [PROXY_VIA])
         path = root + self.path
         upgrade = {word.strip().lower() for word in (self.headers.get("Connection") or "").split(",")}
         if "upgrade" in upgrade and self.headers.get("Upgrade"):
             return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
         try:
-            sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            sent = _request_body(self.headers, self.rfile)
         except ValueError:
             return self.send_error(400)
         headers["Accept-Encoding"] = "identity"  # the comment layer's script goes into the page as sent
@@ -3101,7 +3134,8 @@ listenHost();
                 continue
             if lower == "location":  # a redirect within the prototype stays at its origin, its address's path off
                 moved = urlsplit(urljoin("%s://%s%s" % (at.scheme, at.netloc, path), value))
-                if (moved.scheme, moved.netloc) == (at.scheme, at.netloc):
+                if (moved.scheme, moved.netloc) == (at.scheme, at.netloc) or moved.netloc.lower() == (
+                        self.headers.get("Host") or at.netloc).lower():
                     inside = moved.path == root or moved.path.startswith(root + "/")
                     value = ((moved.path[len(root):] or "/") if inside else moved.path) + (
                         "?" + moved.query if moved.query else "") + ("#" + moved.fragment if moved.fragment else "")
@@ -3156,7 +3190,7 @@ listenHost();
                                                 timeout=PROTOTYPE_TIMEOUT_SECONDS)
             if at.scheme == "https":
                 upstream = ssl.create_default_context().wrap_socket(upstream, server_hostname=at.hostname)
-            asked = ["GET %s HTTP/1.1" % path, "Host: %s" % at.netloc, "Connection: Upgrade"]
+            asked = ["GET %s HTTP/1.1" % path, "Connection: Upgrade"]
             upstream.sendall(("\r\n".join(asked + ["%s: %s" % item for item in headers.items()]) + "\r\n\r\n")
                              .encode("latin-1"))
             head = b""

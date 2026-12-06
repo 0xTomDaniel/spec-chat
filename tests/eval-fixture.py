@@ -82,6 +82,24 @@ class EvalFixture(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("threads.spec.html", done.stderr)
 
+    def test_a_path_outside_the_fixture_is_refused_before_anything_is_written(self):
+        """Owner ruling 2026-12-06 (#43): only listed fixture files are seeded; an absolute or escaping --spool spec or
+        --path is refused, writing nothing, the fixture dir included."""
+        outside = self.work / "scratch" / "outside.spec.html"
+        outside.parent.mkdir()
+        outside.write_text("<html></html>")
+        out = self.work / "fixture" / "out"
+        for args in (("--spool", f"{outside}={SEED}"),
+                     ("--spool", f"../../scratch/outside.spec.html={SEED}"),
+                     ("--path", SPEC, "--spool", f"docs/specs/../../../../scratch/outside.spec.html={SEED}"),
+                     ("--path", str(ROOT / SPEC)),
+                     ("--path", "../spec-chat/" + SPEC)):
+            with self.subTest(args=args):
+                done = build(out, *args)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("inside the fixture", done.stderr)
+                self.assertEqual(sorted(p.name for p in self.work.rglob("*")), ["outside.spec.html", "scratch"])
+
     def test_spool_seed_is_read_back_by_the_review_scan_as_the_seeded_events(self):
         out = self.work / "out"
         done = build(out, "--path", SPEC, "--spool", f"{SPEC}={SEED}")
