@@ -281,9 +281,10 @@ def agent_scan(spool):
 
 
 def on_sentence(edit):
-    """Seed: the sentence comment, then the agent's edit."""
+    """Seed: the sentence comment, sent, then the agent's edit."""
     def seed(spool):
-        sentence_comment(spool)
+        root = sentence_comment(spool)
+        spool.add("handoff", "qa-sentence-handoff", "qa-browser-papaya", "Papaya", events=[root])
         return edit
     return seed
 
