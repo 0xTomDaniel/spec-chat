@@ -929,6 +929,21 @@ def prototype_address(rows, slug):
     return row["prototype"] if row else None
 
 
+def prototype_answers(address):
+    """mockups #prototype-down: whether a lane's prototype answers at `address`: it takes a connection, a secure one
+    for https, within PROTOTYPE_CONNECT_SECONDS. It is asked nothing, so no route of it runs or builds."""
+    at = urlsplit(address)
+    connection = (http.client.HTTPSConnection if at.scheme == "https" else http.client.HTTPConnection)(
+        at.netloc, timeout=PROTOTYPE_CONNECT_SECONDS)
+    try:
+        connection.connect()
+        return True
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
 def prototype_commit(rows, mount):
     """mockups #prototype-commit: (the commit the checkout a lane's prototype runs from is at, whether that checkout
     holds an uncommitted change, as Git reports one), read from local Git; None without Git or with no row naming the
@@ -956,6 +971,7 @@ PROTOTYPE_DROPPED = {"connection", "keep-alive", "proxy-authenticate", "proxy-au
                      "transfer-encoding", "upgrade", "set-cookie", "set-cookie2", "www-authenticate", "content-length",
                      "cache-control", "date", "server"}
 PROTOTYPE_TIMEOUT_SECONDS = 10
+PROTOTYPE_CONNECT_SECONDS = 2  # how long a mockup page's answer waits on its prototype's connection (prototype_answers)
 HEAD_OPEN_RE = re.compile(rb"<head(?:\s[^>]*)?>", re.IGNORECASE)
 HTML_OPEN_RE = re.compile(rb"<html(?:\s[^>]*)?>", re.IGNORECASE)
 
@@ -2844,8 +2860,9 @@ listenHost();
         """A mockup page's answer names the commit its lane is at, X-Spec-Chat-Commit, so an open prototype mockup
         page sees a new lane branch commit (mockups #prototype-updated), and under a row, X-Spec-Chat-Prototype, its
         lane's prototype origin, an absolute address ending in /, or none while the service has no prototype origin or
-        no row of the lane names where its prototype answers (#prototype-route). Whether the prototype answers there,
-        the page reads from its frames, whose routes say hello back only once they run (#prototype-down,
+        no row of the lane names where its prototype answers (#prototype-route); a prototype mockup's GET names it down
+        while the prototype takes no connection (prototype_answers, #prototype-down). Whether the browser reaches it
+        there, the page reads from its frames, whose routes say hello back only once they run (#prototype-unreachable,
         review-service #prototype-front). A prototype mockup's GET names, X-Spec-Chat-Prototype-Commit, the commit its
         prototype runs from, then working while its checkout holds an uncommitted change (#prototype-commit); a poll's
         HEAD does not, so it asks Git nothing more."""
@@ -2856,9 +2873,10 @@ listenHost();
         if mount.get("slug"):
             origin = self._prototype_origin(mount["slug"])
             named = prototype_address(self.server.mount_state.rows(), mount["slug"])
-            headers["X-Spec-Chat-Prototype"] = origin if origin and named else "none"
-            at = (self.command == "GET" and named and _mockup_page(_served_file(mount, relative))[5]
-                  and prototype_commit(self.server.mount_state.rows(), mount))
+            route = self.command == "GET" and named and _mockup_page(_served_file(mount, relative))[5]
+            down = origin and route and not prototype_answers(named)
+            headers["X-Spec-Chat-Prototype"] = "down" if down else origin if origin and named else "none"
+            at = route and prototype_commit(self.server.mount_state.rows(), mount)
             if at:
                 headers["X-Spec-Chat-Prototype-Commit"] = at[0] + (" working" if at[1] else "")
         return headers
