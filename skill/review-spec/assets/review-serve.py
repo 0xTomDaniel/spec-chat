@@ -1092,6 +1092,31 @@ def _one_range(value):
     return span.groups() if span and span.groups() != ("", "") else None
 
 
+def _request_body(headers, rfile):
+    """A request's body as its framing sends it (review-service #prototype-proxy): chunked when its Transfer-Encoding
+    says so, which outranks a Content-Length, else that length; ValueError for framing it cannot read."""
+    coding = (headers.get("Transfer-Encoding") or "").strip().lower()
+    if not coding:
+        return rfile.read(int(headers.get("Content-Length") or 0))
+    if coding != "chunked":
+        raise ValueError(coding)
+    body = b""
+    while True:
+        line = rfile.readline(65537).split(b";")[0].strip()  # its size in hex, then any extension
+        if not re.fullmatch(rb"[0-9A-Fa-f]{1,16}", line):
+            raise ValueError(line)
+        size = int(line, 16)
+        if not size:
+            break
+        part = rfile.read(size + 2)
+        if len(part) != size + 2 or not part.endswith(b"\r\n"):
+            raise ValueError("short chunk")
+        body += part[:-2]
+    while rfile.readline(65537) not in (b"\r\n", b"\n", b""):  # trailer fields, then the empty line
+        pass
+    return body
+
+
 def _prototype_page(answer):
     """Whether a prototype's answer is a page the proxy adds the comment layer to when it is whole: HTML as sent."""
     kind = (answer.getheader("Content-Type") or "").split(";")[0].strip().lower()
@@ -3048,7 +3073,7 @@ listenHost();
         if "upgrade" in upgrade and self.headers.get("Upgrade"):
             return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
         try:
-            sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            sent = _request_body(self.headers, self.rfile)
         except ValueError:
             return self.send_error(400)
         headers["Accept-Encoding"] = "identity"  # the comment layer's script goes into the page as sent

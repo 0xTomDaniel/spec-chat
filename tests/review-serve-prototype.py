@@ -273,6 +273,10 @@ class PrototypeProxyTest(PrototypeCase):
                 self.assertEqual(self.prototype.seen[-1][:2], (method, route))
                 got = self.prototype.seen[-1][2]
                 self.assertEqual((got["Content-Type"], got["X-Requested-With"]), (form["Content-Type"], "fetch"))
+        # A body sent in chunks, as a browser streams one, goes whole: an iterable body goes chunked.
+        status, body = self.sent("POST", "/reports/weekly/goal", iter((b"val", b"ue=", b"42")), form)
+        self.assertEqual((status, body), (200, b"POST /reports/weekly/goal value=42"))
+        self.assertEqual(self.prototype.seen[-1][2].get("Transfer-Encoding"), None)
 
     def test_a_streamed_answer_passes_on_as_it_arrives(self):
         """review-service #acceptance-prototype-stream, #prototype-proxy: each part of an answer the prototype streams
