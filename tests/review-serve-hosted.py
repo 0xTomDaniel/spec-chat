@@ -154,7 +154,7 @@ class HostedServiceCase(HostedCase):
         server = serve.ReviewThreadingHTTPServer((bind, 0), serve.MountHandler)
         server.mount_state = self.mount_state
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)

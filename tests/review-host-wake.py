@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -200,21 +201,6 @@ class WakeControllerTest(unittest.TestCase):
             self.assertIn(part, message)
         self.assertEqual(self.status(), "sent")
         self.assertFalse(self.cursor.exists(), "the host never advances the cursor")
-
-    def test_reproof_request_hand_off_wakes_the_row_owner(self):
-        """criterion-evidence #acceptance-reproof-owner, #acceptance-reproof-owner-main: a re-proof request is a comment, so
-        its hand-off wakes the row's owner, the lane owner's pane, or the operator's pane for a spec on main."""
-        for owner in ("w1:pLane", "w1:pOperator"):
-            for path in self.human.iterdir():
-                path.unlink()
-            self.record["owner"] = owner
-            self.waker.agent(owner)
-            self.write("100-comment-r.json", {"event": "comment", "id": "r",
-                                              "text": "acceptance-x changed since its evidence: please recapture it."})
-            self.write("110-handoff-r.json", {"event": "handoff", "id": "h", "events": ["r"]})
-            self.controller = self.new_controller()
-            self.controller.poll()
-            self.assertEqual(self.waker.says()[-1][:2], [owner, str(self.spec)])
 
     def test_no_wake_without_completed_handoff(self):
         self.event("100-comment-a.json")
@@ -793,6 +779,146 @@ class WakeHeaderHttpTest(unittest.TestCase):
         self.assertLess(time.monotonic() - started, recover)
         time.sleep(3.5)
         self.assertEqual(len(waker.says()), 1)
+
+
+class SentCommentWakeTest(unittest.TestCase):
+    """A reviewer sends a comment as a page does, POST /api/events of the comment, then of its own hand-off listing it,
+    to a running service whose wake provider is the fake: what the owner panes receive."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="spec-chat-host-wake-sent-")
+        self.addCleanup(temp.cleanup)
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))  # the service's wake log lines
+        self.work = Path(temp.name)
+        self.waker = FakeWaker(self.work, self.work / "state")
+        self.rows = []
+
+    def row(self, slug, owner, branch="main"):
+        """A spec registered with its owner pane, in a repo of its own on `branch`, a lane's or main; its spec file."""
+        repo = self.work / slug
+        spec = repo / "docs/specs" / f"{slug}.spec.html"
+        spec.parent.mkdir(parents=True)
+        spec.write_text(f"<title>{slug}</title>")
+        subprocess.run(("git", "init", "-q", "-b", branch, str(repo)), check=True)
+        subprocess.run(("git", "-C", str(repo), "add", "."), check=True)
+        subprocess.run(("git", "-C", str(repo), "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit",
+                        "-qm", "seed"), check=True)
+        self.waker.agent(owner)
+        self.rows.append(
+            "[[resource]]\n"
+            f'id = "spec:{slug}::docs/specs/{slug}.spec.html"\nslug = "{slug}"\nroot = "{repo}"\n'
+            f'narrow_root = "{repo}/docs"\nspec = "docs/specs/{slug}.spec.html"\nbase = "HEAD"\n'
+            f'owner = "{owner}"\nchecker = "checker"\ncursor_name = ".cursor-owner"\n')
+        return spec
+
+    def start(self):
+        """The service on the rows registered so far, its wake running as the service runs it."""
+        registry = self.work / "state/registry.toml"
+        registry.write_text("\n".join(self.rows))
+        server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
+        server.mount_state = serve.MountState(
+            serve._resource_records(serve._registry_document(str(registry)), trust=True), str(registry))
+        server.state_dir = str(self.work / "state")
+        server.jev = types.SimpleNamespace(accepted=lambda *args: None, queue_counts=lambda: (0, 0))
+        server.wake_controller = serve.WakeController(server)
+        threads = [threading.Thread(target=server.serve_forever, daemon=True),
+                   threading.Thread(target=server.wake_controller.run, daemon=True)]
+        for thread in threads:
+            thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(lambda: [thread.join(5) for thread in threads])
+        self.addCleanup(server.wake_controller.stop)
+        self.addCleanup(server.shutdown)
+        self.port = server.server_port
+
+    def send(self, slug, cid, text="Name the week."):
+        """The comment `cid` on the slug's spec, then its own hand-off listing it, as a spec page sends them."""
+        events = f"http://127.0.0.1:{self.port}/api/events?" + urllib.parse.urlencode(
+            {"dir": f"{slug}/docs/specs/{slug}.spec.html.review"})
+        sent = {"actor": "human", "schemaVersion": 1, "createdAt": "2026-12-06T00:00:00Z", "browser": "b1"}
+        stamp = time.time_ns()
+        for name, body in (
+                (f"{stamp}-comment-{cid}.json", {**sent, "id": cid, "event": "comment", "anchorId": "a", "text": text}),
+                (f"{stamp + 1}-handoff-h{cid}.json", {**sent, "id": "h" + cid, "event": "handoff", "events": [cid]})):
+            request = urllib.request.Request(events + "&" + urllib.parse.urlencode({"name": name}),
+                                             data=json.dumps(body).encode(), method="POST")
+            with urllib.request.urlopen(request, timeout=5) as response:
+                self.assertEqual(json.load(response), {"ok": True, "name": name})
+
+    def woken(self, count, seconds=10):
+        """The prompts the owner panes received, once `count` arrived or `seconds` passed."""
+        deadline = time.monotonic() + seconds
+        while len(self.waker.says()) < count and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return self.waker.says()
+
+    def test_a_sent_comment_reaches_the_idle_owner_within_2_seconds(self):
+        """host-wake #acceptance-wake-fast, #wake-rule-poll: the service checks the batch as it stores the hand-off,
+        not at its next poll, every few seconds."""
+        spec = self.row("wake", "w1:pOwner")
+        self.start()
+        time.sleep(0.5)  # the service's first poll has run: its next is a poll interval away
+        started = time.monotonic()
+        self.send("wake", "u1")
+        says = self.woken(1)
+        elapsed = time.monotonic() - started
+        self.assertEqual([say[:2] for say in says], [["w1:pOwner", str(spec)]])
+        self.assertIn("2 events", says[0][2], "the prompt is for that comment and its hand-off")
+        self.assertLess(elapsed, 2)
+
+    def test_the_owner_is_prompted_once_per_unchanged_batch_and_no_second_processor_starts(self):
+        """portable-handoffs #acceptance-agent-wake; host-wake #wake-rule-batch: polls while the batch is unchanged
+        prompt no more; a comment sent before the owner processed the last changes the batch, the last hand-off and the
+        new one with the events each lists, so it prompts once more. The service starts only the provider's check and
+        send, no processor of its own."""
+        spec = self.row("wake", "w1:pOwner")
+        launched = []
+        popen = subprocess.Popen
+
+        def record(argv, *args, **kwargs):
+            launched.append(argv[0])
+            return popen(argv, *args, **kwargs)
+
+        with mock.patch.object(serve, "WAKE_POLL_SECONDS", 0.05), \
+                mock.patch.object(serve.subprocess, "Popen", side_effect=record):
+            self.start()
+            self.send("wake", "u1")
+            self.woken(1)
+            time.sleep(1.5)  # many polls, past the racy second in which each poll reads the batch again
+            self.assertEqual(len(self.waker.says()), 1, "one prompt for the unchanged batch")
+            self.send("wake", "u2")
+            self.woken(2)
+            time.sleep(1.5)
+        says = self.waker.says()
+        self.assertEqual([say[:2] for say in says], [["w1:pOwner", str(spec)]] * 2)
+        self.assertEqual(["2 events" in says[0][2], "4 events" in says[1][2]], [True, True])
+        # Beside its own git reads, the service started the provider's check and send per prompt, nothing else.
+        self.assertEqual([argv0 for argv0 in launched if argv0 != "git"], [str(self.waker.check), str(self.waker.send)] * 2)
+
+    def reproof(self, branch, owner):
+        """A re-proof request, sent on a spec registered with `owner` in a repo on `branch`: the prompts received."""
+        self.row("other", "w1:pOther")
+        spec = self.row("evidence", owner, branch)
+        self.start()
+        self.send("evidence", "r1", "acceptance-x changed since its evidence (#12, 2026-12-01): please recapture it.")
+        says = self.woken(1)
+        time.sleep(0.5)
+        self.assertEqual(says, self.waker.says())
+        return spec, says
+
+    def test_a_sent_reproof_request_wakes_the_lane_owner(self):
+        """criterion-evidence #acceptance-reproof-owner, #reproof-route: a re-proof request is an ordinary comment, so
+        sending it wakes the lane owner's pane, the row's owner, with the batch."""
+        spec, says = self.reproof("lane", "w1:pLane")
+        self.assertEqual([say[:2] for say in says], [["w1:pLane", str(spec)]])
+        self.assertIn("2 events", says[0][2])
+
+    def test_a_sent_reproof_request_on_main_wakes_the_registered_owner(self):
+        """criterion-evidence #acceptance-reproof-owner-main: a spec on main is registered with an owner as a lane's is,
+        so sending a re-proof request on it wakes the pane registered as its owner, with the batch."""
+        spec, says = self.reproof("main", "w1:pOperator")
+        self.assertEqual([say[:2] for say in says], [["w1:pOperator", str(spec)]])
+        self.assertIn("2 events", says[0][2])
 
 
 if __name__ == "__main__":

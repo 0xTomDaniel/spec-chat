@@ -421,3 +421,51 @@ covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js
 command = "node tests/runtime-conversation.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-wake-fast"]
+command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_a_sent_comment_reaches_the_idle_owner_within_2_seconds"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
+
+[demo."portable-handoffs#acceptance-agent-wake"]
+command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_the_owner_is_prompted_once_per_unchanged_batch_and_no_second_processor_starts"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
+
+[demo."criterion-evidence#acceptance-reproof-owner"]
+command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_a_sent_reproof_request_wakes_the_lane_owner"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
+
+[demo."criterion-evidence#acceptance-reproof-owner-main"]
+command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_a_sent_reproof_request_on_main_wakes_the_registered_owner"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
+
+[demo."review-service#acceptance-session-wake"]
+command = "python3 tests/review-host.py ReviewHostTest.test_wake_reaches_only_the_owner_pane_of_the_specs_session"
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/review-host.py", "tests/review-host.py"]
+
+[demo."compared-range#acceptance-reviewed-kept"]
+command = "python3 tests/review-host.py ReviewHostTest.test_reviewed_commits_a_dirty_spec_and_page_defaults_to_the_row_base"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."compared-range#acceptance-reviewed-kept-clean"]
+command = "python3 tests/review-host.py ReviewHostTest.test_reviewed_commits_a_dirty_spec_and_page_defaults_to_the_row_base"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."compared-range#acceptance-reviewed-accepted"]
+command = "python3 tests/review-host.py ReviewHostTest.test_reviewed_records_no_acceptance_and_drops_an_old_mark"
+covers = ["skill/review-spec/scripts/review-host.py", "tests/review-host.py"]
+
+[demo."compared-range#acceptance-reviewed-past"]
+command = "python3 tests/review-host.py ReviewHostTest.test_reviewed_bases_the_row_on_the_newest_commit_holding_the_version_the_page_showed"
+covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
+
+[demo."review-state#acceptance-local-file-scan"]
+command = "node tests/runtime-fsa-transport.mjs"
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/scripts/watch-specs.sh", "tests/runtime-fsa-transport.mjs"]
+
+[demo."served-pages#acceptance-service-no-origin"]
+command = "python3 tests/review-serve-no-origin.py ServedNoOriginTest.test_public_listener_answers_no_origin_and_its_preflight"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-no-origin.py"]
+
+[demo."served-pages#acceptance-service-direct"]
+command = "python3 tests/review-serve-no-origin.py ServedNoOriginTest.test_page_served_directly_gets_no_cross_origin_permission"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-no-origin.py"]
