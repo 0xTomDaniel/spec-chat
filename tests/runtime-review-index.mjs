@@ -167,6 +167,12 @@ try {
         `desktop: ${row.title}'s mark and gate word sit on its first line`);
     }
     desktopOrder = s.rows.map(r => r.lane + ' ' + r.title);
+    // #acceptance-index-gate-done: QA-7's Report filters holds a comment the agent answered as done (spools.py
+    // agent_done): its row reads Reply waiting, and its lane sits under Needs you.
+    assert.deepEqual(await page.evaluate(() => {
+      const lane = document.querySelector('section.lane[aria-label="QA-7"]');
+      return [lane.closest('nav.part').getAttribute('aria-label'), [...lane.querySelectorAll('li.spec')].map(li => [li.querySelector('.title').textContent, li.querySelector('.gate').textContent])];
+    }), ['Needs you', [['Report filters', 'Reply waiting']]]);
     await close();
   }
 

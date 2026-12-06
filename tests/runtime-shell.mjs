@@ -162,6 +162,15 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   assert.deepEqual(marks, { type: 'spec-chat-marks', frame: 'page-1', answers: [], threads: [{ id: 'qa-shell', number: 1, state: 'open',
     status: 'pending', anchor: 'report-totals', target: null, quote: null }] });
   assert.deepEqual(log.find(m => m.direction === 'page' && m.data.type === 'spec-chat-marks').data, { type: 'spec-chat-marks', missing: [] });
+  // #shell-fields-marks: a held page draws a done thread's pin by its status, and a status it does not know as an open
+  // thread's.
+  const marked = async (status, drawn) => {
+    await shell.tab.evaluate(status => document.getElementById('held').contentWindow.postMessage({ type: 'spec-chat-marks', frame: 'page-1', answers: [],
+      threads: [{ id: 'qa-shell', number: 1, state: 'waiting', status, anchor: 'report-totals', target: null, quote: null }] }, '*'), status);
+    await shell.frame.waitForFunction(drawn => document.querySelector('.hx-pin[data-waiting]')?.dataset.s === drawn, drawn, { timeout: 5000 });
+  };
+  await marked('done', 'done');
+  await marked('a-later-status', 'pending');
   // #shell-ui-page-only, #shell-protocol-plain: a publish naming a spec page at an address outside the comment UI page's
   // own review service loads nothing there; the conversation stays the held spec's.
   const elsewhere = [];

@@ -445,7 +445,7 @@ class ReviewStateCollections(unittest.TestCase):
         return result
 
     def test_index_gate_lanes_read_as_their_criteria_say(self):
-        """review-index #acceptance-index-gate-decision, -gate-reply, -gate-draft, -gate-agent, -gate-ready,
+        """review-index #acceptance-index-gate-decision, -gate-reply, -gate-done, -gate-agent, -gate-ready,
         -gate-sent, -no-provider Givens, on the review service, which has no evidence provider: qa-3 to qa-7 hold
         Report filters alone with one thread each; Accept spec, as the page writes it, turns QA-5 to Accept spec sent."""
         site = Site()  # its own site: the Accept spec save leaves the shared seeded spools untouched
@@ -459,7 +459,7 @@ class ReviewStateCollections(unittest.TestCase):
                     "QA-4": ("Needs you", "1 needs you", None, {"Report filters": "Ready to accept"}),
                     "QA-5": ("Needs you", "1 needs you", None, {"Report filters": "Ready to accept"}),
                     "QA-6": ("Needs you", "1 needs you", None, {"Report filters": "Reply waiting"}),
-                    "QA-7": ("Needs you", "1 needs you", None, {"Report filters": "Draft not sent"})}
+                    "QA-7": ("Needs you", "1 needs you", None, {"Report filters": "Reply waiting"})}
         self.assertEqual({key: lanes[key] for key in expected}, expected)
         # Accept spec: the page's empty hand-off, naming the version it was served (review-state #live-accept).
         path = "/qa-5/" + spools.LATER.replace(os.sep, "/")

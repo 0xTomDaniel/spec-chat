@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -1443,7 +1443,7 @@ function saveAnswer(holder, el, choice, spot = {}) {
 function foldThreads(events, unsent = new Set()) {
   // The statuses an event may name (event schema): an agent reply's, and the human's resolve. Any other value is no
   // status: an agent reply naming none acknowledges, a status event naming none changes nothing.
-  const NAMED = ['acknowledged', 'orphaned', 'resolved'];
+  const NAMED = ['acknowledged', 'done', 'orphaned', 'resolved'];
   const threads = new Map();
   const drafts = draftIds(events);
   const ids = new Set(events.map(e => e.body.id));
@@ -1476,6 +1476,9 @@ function foldThreads(events, unsent = new Set()) {
         markDraft(th, e);
       } else if (b.respondsTo === th.latestHumanId) {
         th.status = NAMED.includes(b.status) ? b.status : 'acknowledged';
+        // threads #receipts: a done thread's time, from the sending of the message answered to the done reply.
+        const answered = messageSlot.get(b.respondsTo);
+        th.doneIn = th.status === 'done' && answered ? Date.parse(b.createdAt) - Date.parse(answered.th.messages[answered.index].body.createdAt) : null;
       }
       return;
     }
@@ -1686,9 +1689,18 @@ function conversationEntries(threads, questions) {
 }
 
 // threads #receipts: a thread's status read as a receipt.
-const RECEIPTS = { draft: 'Draft', waiting: 'Waiting to send', pending: 'Sent', acknowledged: 'Seen', orphaned: 'Seen', resolved: 'Resolved' };
-function receiptWord(status) {
-  return RECEIPTS[status] || 'Sent';
+const RECEIPTS = { draft: 'Draft', waiting: 'Waiting to send', pending: 'Sent', acknowledged: 'Seen', orphaned: 'Seen', done: 'Done', resolved: 'Resolved' };
+function receiptWord(status, doneIn) {
+  return (RECEIPTS[status] || 'Sent') + (status === 'done' && doneIn >= 0 ? ' in ' + durationWords(doneIn) : '');
+}
+
+// How long a change took, as a done receipt reads it: Done in 9 s, 4 min, 2 h, or 3 d.
+function durationWords(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return seconds + ' s';
+  if (seconds < 3600) return Math.round(seconds / 60) + ' min';
+  if (seconds < 86400) return Math.round(seconds / 3600) + ' h';
+  return Math.round(seconds / 86400) + ' d';
 }
 
 // threads #unread: a thread whose newest message is the agent's, and that is not resolved, waits on the reviewer.
@@ -1727,7 +1739,7 @@ function threadDockEntries(threads) {
 }
 
 function acknowledgedReplyCount(threads) {
-  return [...threads.values()].filter(thread => thread.status === 'acknowledged').length;
+  return [...threads.values()].filter(thread => ['acknowledged', 'done'].includes(thread.status)).length;
 }
 
 // With open TBDs the action is TBD open once settled; until then Next TBD sits beside Hand off.
@@ -2948,7 +2960,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 .hx-dock-threads::-webkit-scrollbar{display:none}
 .hx-dock-thread{font:var(--ui-weight-semibold) var(--ui-text-xs)/1 var(--ui-mono)}
 .hx-dock-thread[data-s=draft],.hx-dock-thread[data-s=waiting],.hx-dock-thread[data-s=pending]{border-color:var(--ui-draft);color:var(--ui-draft);background:var(--ui-draft-soft)}
-.hx-dock-thread[data-s=acknowledged]{border-color:var(--ui-ack);color:var(--ui-ack);background:var(--ui-ack-soft)}
+.hx-dock-thread[data-s=acknowledged],.hx-dock-thread[data-s=done]{border-color:var(--ui-ack);color:var(--ui-ack);background:var(--ui-ack-soft)}
 .hx-dock-thread[data-s=resolved]{border-color:var(--ui-resolved);color:var(--ui-resolved);background:var(--ui-resolved-soft)}
 .hx-dock-thread.active{box-shadow:0 0 0 2px var(--ui-pin-ring)}
 /* conversation (threads #stream, spec-page-design #surface-panel): one column of bubbles, oldest thread at the top and
@@ -2978,7 +2990,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 .hx-replies:hover{text-decoration:underline;text-underline-offset:2px}
 .hx-receipt{padding:0 var(--ui-space-3);font:var(--ui-weight-semibold) var(--ui-text-xs)/1.5 var(--ui-font)}
 .hx-receipt[data-s=draft],.hx-receipt[data-s=waiting],.hx-receipt[data-s=pending]{color:var(--ui-draft)}
-.hx-receipt[data-s=acknowledged],.hx-receipt[data-s=orphaned]{color:var(--ui-ack)}
+.hx-receipt[data-s=acknowledged],.hx-receipt[data-s=orphaned],.hx-receipt[data-s=done]{color:var(--ui-ack)}
 .hx-receipt[data-s=resolved]{color:var(--ui-resolved)}
 .hx-resolved-line{align-self:stretch;box-sizing:border-box;margin:0;padding:var(--ui-space-1) var(--ui-space-3);border:0;border-top:1px solid var(--ui-border);border-bottom:1px solid var(--ui-border);background:none;color:var(--ui-muted);font:var(--ui-text-xs)/1.5 var(--ui-font);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .hx-resolved-line .hx-receipt{padding:0}
@@ -3031,7 +3043,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 :is(.hx-pin,.hx-qmark):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus)!important;outline-offset:var(--ui-focus-offset)!important}
 .hx-pin{position:absolute!important;z-index:700!important;width:24px!important;height:24px!important;border-radius:50% 50% 50% 4px!important;border:none!important;font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font)!important;color:var(--ui-page)!important;display:flex!important;align-items:center!important;justify-content:center!important;box-shadow:0 2px 8px var(--ui-shadow)!important}
 .hx-pin[data-s=draft],.hx-pin[data-s=waiting],.hx-pin[data-s=pending]{background:var(--ui-draft)!important}
-.hx-pin[data-s=acknowledged]{background:var(--ui-ack)!important}
+.hx-pin[data-s=acknowledged],.hx-pin[data-s=done]{background:var(--ui-ack)!important}
 .hx-pin[data-s=resolved]{background:var(--ui-surface)!important;color:var(--ui-resolved)!important;border:2px solid var(--ui-resolved)!important}
 .hx-pin.active{box-shadow:0 0 0 3px var(--ui-pin-ring),0 2px 8px var(--ui-shadow)!important}
 [data-anchor]:where(:not(.hx-mockup-fit *)){position:relative}
@@ -3122,7 +3134,7 @@ body.hx-comment [data-anchor] video{cursor:crosshair;touch-action:none}
 .hx-video-rail{position:relative;display:block;box-sizing:border-box;height:28px;margin-top:var(--ui-space-2);border-bottom:1px solid var(--ui-border)}
 .hx-video-mark{position:absolute;top:2px;width:22px;height:22px;transform:translateX(-50%);margin:0;padding:0;border:none;border-radius:50% 50% 50% 4px;display:grid;place-items:center;cursor:pointer;color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font)}
 .hx-video-mark[data-s=draft],.hx-video-mark[data-s=waiting],.hx-video-mark[data-s=pending]{background:var(--ui-draft)}
-.hx-video-mark[data-s=acknowledged]{background:var(--ui-ack)}
+.hx-video-mark[data-s=acknowledged],.hx-video-mark[data-s=done]{background:var(--ui-ack)}
 .hx-video-mark[data-s=resolved]{background:var(--ui-surface);color:var(--ui-resolved);border:2px solid var(--ui-resolved)}
 .hx-video-mark.active{box-shadow:0 0 0 4px var(--ui-pin-ring)}
 .hx-video-time{position:absolute;right:0;top:4px;color:var(--ui-muted);font:var(--ui-text-xs) var(--ui-mono)}
@@ -3941,7 +3953,7 @@ function receiptOf(th) {
   const receipt = document.createElement('span');
   receipt.className = 'hx-receipt';
   receipt.dataset.s = th.status;
-  receipt.textContent = receiptWord(th.status);
+  receipt.textContent = receiptWord(th.status, th.doneIn);
   return receipt;
 }
 
@@ -4057,6 +4069,12 @@ function threadEntry(th, ctx) {
     d.dataset.waiting = '';
     first.querySelector('.hx-bubble').appendChild(waitingDot());
   }
+  if (th.status === 'done') { // threads #receipts: Resolve on a done thread's first bubble, this thread alone
+    const actions = first.appendChild(document.createElement('div'));
+    actions.className = 'hx-msg-actions';
+    actions.innerHTML = '<button class="hx-btn" type="button" data-act="resolve">Resolve</button>';
+    actions.firstChild.addEventListener('click', e => { e.stopPropagation(); resolveThread(th); });
+  }
   const place = ctx.place(th);
   if (ctx.chip !== false) d.appendChild(spotChip(spotWords(th, place), () => goToSpot(th)));
   for (const note of threadNotes(th, place)) d.appendChild(note);
@@ -4167,7 +4185,7 @@ function renderFocus(stream, holder, sheet) {
   if (q) return renderFocusedQuestion(card, q);
   delete card.dataset.question;
   card.dataset.thread = th.id;
-  if (th.status === 'acknowledged') {
+  if (['acknowledged', 'done'].includes(th.status)) {
     const resolve = head.appendChild(document.createElement('button'));
     resolve.className = 'hx-btn';
     resolve.type = 'button';
@@ -7397,7 +7415,7 @@ function shellMessage(data) {
   if (data.type === 'spec-chat-marks') return takeMarks(data);
 }
 
-const MARK_STATUSES = ['draft', 'pending', 'acknowledged', 'resolved'];
+const MARK_STATUSES = ['draft', 'pending', 'acknowledged', 'done', 'resolved'];
 // #shell-fields-marks: a thread as a held page draws it: its spot, number, review status, and whether it waits. A host
 // page's thread is its item's by subject.
 function markThread(t) {

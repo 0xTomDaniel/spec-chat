@@ -17,7 +17,7 @@
 # is never created), so its card shows that row Stale (review-index #acceptance-index-stale).
 # qa-3 to qa-7 are index gate lanes (review-index #index-gates), each registering Report filters
 # alone (no open decision), its one thread seeded by spools.py: with the agent, resolved twice
-# (qa-5 is pressed Accept spec), replied, and a draft. qa-15 registers Report page alone, pressed Accept spec before
+# (qa-5 is pressed Accept spec), replied, and answered as done. qa-15 registers Report page alone, pressed Accept spec before
 # its set gained 03 Export dialog (review-index #acceptance-index-gate-sent-new-mockup); qa-16 Report filters alone,
 # whose spool cannot be read (#acceptance-index-stale-unreadable). qa-17 to qa-19 register Report filters alone, each at
 # the stage spools.py STAGES names (threads #stage-tag): qa-18 holds a comment written at an earlier stage, and qa-19 also
@@ -138,7 +138,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   layer-stage-lane layer-stage-none layer-stage-reply-lane
   threads-order threads-sides threads-replies threads-focus threads-focus-reply threads-pin threads-chip threads-new
   threads-seen threads-resolved threads-waiting threads-question threads-answer threads-answer-same threads-colors
-  threads-video threads-video-box threads-video-chip
+  threads-video threads-video-box threads-video-chip threads-done threads-done-resolve threads-done-reply
   shell-held shell-alone shell-unnamed shell-close shell-pick shell-pick-key shell-wake shell-page-tools shell-publish
   shell-answer shell-show shell-pin-focus shell-handoff shell-accept shell-accept-waits shell-host-item shell-host-box
   shell-native shell-box-picture shell-phone shell-phone-id"
