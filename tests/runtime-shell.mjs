@@ -746,11 +746,14 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.tab.click('#hold');
   await shell.frame.waitForFunction(() => document.body.classList.contains('hx-held'));
   assert.deepEqual(await ownComments(shell.frame), NONE);
-  assert.equal(await shell.frame.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('spec-chat:typed:')
-    && value.includes('Typed before the hello.'))), true, 'kept in this browser');
   await sleep(2500); // the comment UI page's next read
   assert.equal(await shell.ui.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-text')].some(e => e.textContent === 'Typed before the hello.')), false,
     'sent nothing');
+  // Kept in this browser: the spec opened directly at the same service origin shows it in its comment box.
+  const direct = await desktop.newPage();
+  await direct.goto(shell.frame.url());
+  await direct.waitForFunction(() => document.querySelector('.hx-compose .hx-composer textarea')?.value === 'Typed before the hello.', null, { timeout: 5000 });
+  await direct.close();
   await shell.tab.close();
 }
 
