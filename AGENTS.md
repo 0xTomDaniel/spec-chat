@@ -13,6 +13,7 @@ docs/specs/.style/   shared visual-spec styles
 skill/shape-spec/    shaping skill, validator, references
 skill/review-spec/   review skill, review-host, watch, server assets
 scripts/             install-spec-chat (onboarding entry point), design-set-sync
+                     eval-fixture: the one builder of an eval case's fixture dir from a commit (--help)
 design-set.toml      the one pin of the shared design set
 tests/               all tests (Python, Node, shell)
 DESIGN.md            consensus design document
