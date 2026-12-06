@@ -588,18 +588,10 @@ def resolved_and_question(spool):
     return one_question
 
 
-def shell_draft(spool):
-    """The capture browser's one comment on the totals criterion, saved in the comment UI, not handed off: Papaya's, the
-    browser id its start point keeps in the test shell's storage (qa.toml acceptance-shell-handoff)."""
-    comment(spool, "qa-shell-draft", *ME, "report-totals", None, "Round totals to whole units?")
-    return None
-
-
 # collection -> (its seed, the spec it seeds)
 SHELL = {
     **{collection: (shell_thread, SPEC) for collection in ("shell-held", "shell-alone", "shell-unnamed", "shell-close")},
-    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake")},
-    "shell-handoff": (shell_draft, SPEC),
+    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake", "shell-handoff")},
     "shell-publish": (question_only, SPEC), "shell-answer": (question_only, SPEC),
     "shell-phone": (no_events, SPEC), "shell-phone-id": (no_events, SPEC),
     "shell-show": (far_below, LATER), "shell-pin-focus": (one_on_block, LATER),

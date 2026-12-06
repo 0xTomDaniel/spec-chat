@@ -574,7 +574,7 @@ try {
   await page.close();
 
   // #acceptance-video-layer, comment-layer #ui-same: on a host page, an anchored item's paused video; the item's comment
-  // control opened and a comment saved: the item's conversation shows its bubble with a chip reading that moment. The
+  // control opened and a comment sent: the item's conversation shows its bubble with a chip reading that moment. The
   // host's look stays its own: no rail and no box under its video (comment-layer #ui-place).
   page = await open('layer-video', { page: 'docs/pane.html' });
   const HOSTED = '.item[data-comment-label="Report walkthrough"] video';
@@ -657,7 +657,7 @@ try {
   await page.close();
 
   // #acceptance-stage-lane, -none, comment-layer #anchor-lane: an item in a scope that holds no spec; its anchor names a
-  // lane the box names at QA, or none. The comment saved through its control shows the tag QA, or no tag, and carries it.
+  // lane the box names at QA, or none. The comment sent through its control shows the tag QA, or no tag, and carries it.
   for (const [collection, scope, stage] of [['layer-stage-lane', 'stage-lane-evidence', 'QA'], ['layer-stage-none', 'stage-none-evidence', null]]) {
     page = await open(collection, { page: 'docs/pane.html' });
     await page.click('.hx-layer-control[aria-label="Comment on Weekly report QA run"]');
@@ -666,10 +666,10 @@ try {
     await page.waitForSelector('.hx-layer-box .hx-threads > .hx-entry');
     const author = await page.evaluate(() => JSON.parse(localStorage.getItem('spec-chat:reviewer')).author);
     assert.deepEqual(await heads(page, 'layer'), [['Which criteria did this run skip?', author, stage]], collection);
-    const stored = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
-      .map(e => e.body), scope), 1, collection + ': the comment');
-    assert.equal(stored.length, 1, collection + ': one comment stored');
-    const [hosted] = stored;
+    const sent = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
+      .map(e => e.body), scope), 2, collection + ': the comment and its hand-off');
+    const [hosted] = sent.filter(e => e.event === 'comment');
+    assert.deepEqual(sent.filter(e => e.event === 'handoff').map(e => e.events), [[hosted.id]], collection + ': one comment sent, with its own hand-off');
     assert.equal(hosted.stage ?? null, stage, collection + ': the comment carries its lane\'s stage');
     assert.equal(hosted.lane ?? null, stage ? 'qa-20' : null, collection + ': and records the lane it took it from');
     await page.close();

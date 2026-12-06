@@ -174,27 +174,17 @@ class ReviewStateCollections(unittest.TestCase):
             self.assertEqual((self.site.root / "serve" / "comments" / scope).is_dir(), hosted is not None, collection)
             self.assertTrue(collection in hinted or "'%s'" % collection in browser_test, collection)
 
-    def test_handoff_drafts_are_the_start_browsers_own(self):
-        """comment-layer #acceptance-host-handoff, -two; shell #acceptance-shell-handoff: each Given's drafts are seeded, never
-        handed off, by the browser its qa.toml start point keeps: on a host page, the page's own reviewer; in the test
-        shell with no-origin frames, the shell's browser id the comment UI page takes (shell.py /bare/)."""
-        nav = tomllib.loads((ROOT / "qa.toml").read_text())["nav"]
-
-        def drafts(review):
-            return sorted((th["ev"]["body"]["browser"], th["ev"]["body"]["author"], th["ev"]["body"]["text"])
-                          for th in spool.fold_threads(spool.read_events(str(review))).values() if th["status"] == "draft")
+    def test_send_givens_hold_no_thread(self):
+        """comment-layer #acceptance-host-handoff, -two; shell #acceptance-shell-handoff: each Given holds no thread, so
+        the comment the criterion sends is the page's one (review-state #live-handoff: no draft waits for a Hand off)."""
+        def threads(review):
+            return spool.fold_threads(spool.read_events(str(review))) if os.path.isdir(review) else {}
 
         hosted = lambda collection: self.site.root / "serve" / "comments" / collection
         spec = lambda collection: self.site.spec(collection) + ".review"
-        for collection, reviews, texts in (
-                ("host-handoff", [hosted], ["Saved on the host page."]),
-                ("host-handoff-two", [hosted, spec], ["Why the table headers?", "Round to whole units."])):
-            me = json.loads(nav["acceptance-" + collection]["storage"]["local"]["spec-chat:reviewer"])
-            self.assertEqual([d for review in reviews for d in drafts(review(collection))],
-                             [(me["browser"], me["author"], text) for text in texts], collection)
-        start = nav["acceptance-shell-handoff"]
-        self.assertTrue(start["path"].startswith("{shell}/bare/"))
-        self.assertEqual([d[0] for d in drafts(spec("shell-handoff"))], [start["storage"]["local"]["test-shell:browser"]])
+        for collection, review in (("host-handoff", hosted), ("host-handoff-two", hosted), ("host-handoff-two", spec),
+                                   ("shell-handoff", spec)):
+            self.assertEqual(threads(review(collection)), {}, collection)
 
     def test_seeded_events_name_their_version_and_file(self):
         for collection in spools.COLLECTIONS:
