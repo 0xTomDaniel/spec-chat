@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,8 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 
 // The fixture: specs with one criterion a mockup part illustrates and one none does, each with its own set and spools.
 const repo = mkdtempSync(join(tmpdir(), 'spec-mockups-'));
+// Removed on exit (AGENTS.md, Run all tests), after the server's stop below, which is prepended.
+process.on('exit', () => rmSync(repo, { recursive: true, force: true, maxRetries: 5 }));
 const specs = join(repo, 'docs/specs');
 mkdirSync(specs, { recursive: true });
 cpSync(resolve(root, 'docs/specs/.viz'), join(specs, '.viz'), { recursive: true });
@@ -174,7 +176,7 @@ const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-
   stdio: 'ignore', env: { ...process.env, HOME: join(repo, '.home'), XDG_STATE_HOME: join(repo, '.state'), XDG_CONFIG_HOME: join(repo, '.config'), HERDR_SOCKET_PATH: '' },
 });
 // Stop the server on any exit, also when a step throws before the finally below.
-process.on('exit', () => server.kill());
+process.prependListener('exit', () => server.kill());
 const service = `http://127.0.0.1:${port}`;
 const url = name => `${service}/specs/${name}.spec.html`;
 const mockupUrl = name => `${service}/specs/mockups/${name}/01-host-page.mockup.html`;
