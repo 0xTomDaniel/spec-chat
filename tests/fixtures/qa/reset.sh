@@ -136,7 +136,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   host-quote host-quote-gone host-only-comments host-phone host-frame one-thread-spec one-thread-host
   no-scope no-service layer-markup layer-stores layer-focus layer-stream layer-video host-place-scrolled host-place-grows
   layer-stage-lane layer-stage-none layer-stage-reply-lane
-  threads-order threads-sides threads-replies threads-focus threads-focus-reply threads-pin threads-chip threads-sent threads-new
+  threads-order threads-sides threads-replies threads-focus threads-focus-reply threads-pin threads-chip threads-new
   threads-seen threads-resolved threads-waiting threads-question threads-answer threads-answer-same threads-colors
   threads-video threads-video-box threads-video-chip
   shell-held shell-alone shell-unnamed shell-close shell-pick shell-pick-key shell-wake shell-page-tools shell-publish

@@ -36,14 +36,15 @@ const sent = service => service.stored.map(event => event.body.text);
 // One page load in the frame: a page at its own address, or the layer loaded from its service on a host page. Its
 // store is the one the runtime keeps its fruit name and outbox in.
 function load(frame, address, { service = reviewService(), layerService = null } = {}) {
-  const state = { reviewer: null, version: null, lastStamp: 0, outboxBlocked: false,
+  const state = { reviewer: null, version: null, lastStamp: 0, outboxBlocked: false, events: [],
     transport: { postEvent: async entry => { if (!service.online) throw new Error('offline'); service.stored.push({ actor: 'human', name: entry.name, body: entry.body }); return 'stored'; } } };
   const none = () => {};
   const page = Function('window', 'OWN_ADDRESS', 'LAYER_SERVICE', 'REVIEW_DIR', 'REVIEWER_KEY', 'state', 'nextStamp', 'eventName',
     'layerRoute', 'ingest', 'forgetEvent', 'renderOffline', 'COMMENT_UI', 'uiHost', 'ui', 'PROTOTYPE_ROUTE',
+    'sendsAsWritten', 'shell',
     outboxCode + '\n; return { store: reviewStorage(), save, flushOutbox, outboxEntries };')(
     frame, new URL(address), layerService && new URL(layerService), REVIEW_DIR, REVIEWER, state, nextStamp, eventName, none, none, none, none,
-    false, () => false, { dir: null }, null);
+    false, () => false, { dir: null }, null, () => false, { held: false });
   return Object.assign(page, { state });
 }
 // A page opening: the runtime boots with its fruit name, then sends its waiting changes.

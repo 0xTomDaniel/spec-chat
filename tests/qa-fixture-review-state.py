@@ -258,7 +258,6 @@ class ReviewStateCollections(unittest.TestCase):
                                                   ("context", ["Mango"], "pending")])
         self.assertEqual(shape("threads-pin"), [("filter-team", ["Mango", "agent"], "acknowledged")])
         self.assertEqual(shape("threads-chip"), [("filter-team", ["Mango"], "pending")])
-        self.assertEqual(shape("threads-sent"), [("filter-team", ["Papaya"], "draft")])
         self.assertEqual(shape("threads-new"), [])
         self.assertEqual(shape("threads-seen"), [("filter-team", ["Mango"], "acknowledged")])
         self.assertEqual(shape("threads-resolved"), [("filter-team", ["Mango", "agent", "Mango"], "resolved")])

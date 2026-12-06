@@ -324,9 +324,9 @@ path = "{review}/choice-comment-mode/docs/specs/report.spec.html"
 #   both of this reviewer's messages and their author.
 # - typed-kept (review-state #acceptance-typed-kept): typed-kept's report spec holds no thread. Turn on Comment (C),
 #   click the export paragraph, the one holding "The export button downloads a CSV of the current table.", type the
-#   value in the comment box, and do not save it. Press "Review index" at the start of the top line; once the review
-#   index shows, press the browser's Back. Then capture the spec page: the export paragraph's pin, and in the review
-#   panel its thread, the typed comment marked Draft.
+#   value in the comment box, and do not send it. Press "Review index" at the start of the top line; once the review
+#   index shows, press the browser's Back. Then capture the spec page: in the review panel the comment box on the
+#   export paragraph, the typed comment in it, kept in this browser and sent nowhere.
 [nav.acceptance-anchor-moved]
 path = "{review}/anchor-moved/docs/specs/report.spec.html"
 [nav.acceptance-anchor-changed]
@@ -1011,8 +1011,8 @@ path = "{review}/next-screen-one/docs/specs/mockups/report-page/01-report-page.m
 # - focus-pin: one thread on the filter criterion; press its pin, the numbered marker at the criterion's right.
 # - chip-jump: one thread on the filter criterion, which forty filler paragraphs put far below the top of the page. Press
 #   the thread's chip, "Acceptance criteria · The report page filters rows by the…".
-# - receipt-sent: Papaya's draft on the filter criterion; press "Hand off to agent →" in the panel.
-# - receipt-draft: no thread. Turn on Comment, click the filter criterion, type the value, press Comment.
+# - receipt-sent: no thread. Turn on Comment, click the filter criterion, type the value, press Send.
+# - receipt-draft: no thread. Turn on Comment, click the filter criterion, type the value, press Send.
 # - receipt-seen: Mango's comment the agent acknowledged without a reply. receipt-resolved: Mango's thread of three
 #   messages, resolved.
 # - waiting-pin: Mango's thread on the filter criterion ends with the agent's reply; Papaya's on the context paragraph
@@ -1056,9 +1056,12 @@ path = "{review}/threads-focus/docs/specs/later-only.spec.html"
 storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
 [nav.acceptance-chip-jump]
 path = "{review}/threads-chip/docs/specs/later-only.spec.html"
+# - handoff-own (review-state #acceptance-handoff-own): no thread. Turn on Comment, click the filter criterion, type the
+#   value, press Send; then capture the review panel: the thread's receipt Sent and no Hand off button.
+[nav.acceptance-handoff-own]
+path = "{review}/threads-new/docs/specs/later-only.spec.html"
 [nav.acceptance-receipt-sent]
-path = "{review}/threads-sent/docs/specs/later-only.spec.html"
-storage.local = { "spec-chat:reviewer" = '{"browser":"qa-browser-papaya","author":"Papaya"}' }
+path = "{review}/threads-new/docs/specs/later-only.spec.html"
 [nav.acceptance-receipt-draft]
 path = "{review}/threads-new/docs/specs/later-only.spec.html"
 [nav.acceptance-receipt-seen]
@@ -1596,8 +1599,12 @@ fixture = "spec_review_site"
 fixture = "spec_review_site"
 [entry.criteria.acceptance-chip-jump]
 fixture = "spec_review_site"
+[entry.criteria.acceptance-handoff-own]
+fixture = "spec_review_site"
+values = ["Name the teams the filter lists."]
 [entry.criteria.acceptance-receipt-sent]
 fixture = "spec_review_site"
+values = ["List the teams alphabetically?"]
 [entry.criteria.acceptance-receipt-draft]
 fixture = "spec_review_site"
 values = ["List the teams alphabetically?"]
@@ -1678,10 +1685,8 @@ cannot_host = "capture has one browser context; the Then needs both reviewers' p
 cannot_host = "capture has one browser context; the Then needs both reviewers' pages showing the same edit; proven by tests/runtime-review-live.mjs"
 [entry.criteria.acceptance-edit-race-other]
 cannot_host = "capture has one browser context; the Then needs both reviewers' pages showing the same edit; proven by tests/runtime-review-live.mjs"
-[entry.criteria.acceptance-handoff-own]
-cannot_host = "capture has one browser context; the Given needs two live browsers each holding a draft, and a seeded draft cannot carry the capture browser's own id; proven by tests/runtime-review-live.mjs"
 [entry.criteria.acceptance-handoff-own-other]
-cannot_host = "capture has one browser context; the Given needs two live browsers each holding a draft, and a seeded draft cannot carry the capture browser's own id; proven by tests/runtime-review-live.mjs"
+cannot_host = "capture has one browser context; the When needs a second live browser typing while the first reads; proven by tests/runtime-review-live.mjs"
 [entry.criteria.acceptance-store-flow]
 cannot_host = "capture has one browser context and creates no load on the shared box (no synthetic load), so no other reviewers' pages read Jev marks and no answers are recorded while the page opens, and no store many times the server's memory is written; proven by tests/jev-record-store.py (StoreMemoryTest, StoreLockTest) and tests/review-serve-jev.py test_overlapping_reads_of_one_page_keep_the_asks_both_want"
 # Capture runs story-review-index at desktop viewport; criteria cannot set a viewport.

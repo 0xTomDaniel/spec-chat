@@ -17,6 +17,7 @@ import time
 import types
 import unittest
 from unittest import mock
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -723,6 +724,41 @@ class WakeHeaderHttpTest(unittest.TestCase):
         self.assertEqual(process.wait(5), -signal.SIGTERM)
         time.sleep(1.5)  # past the end of the send's sleep, had it run on
         self.assertFalse(waker.slept(), "the send ran on after the service stopped")
+
+    def test_a_sent_comment_wakes_the_owner_for_its_hand_off(self):
+        """review-service #acceptance-wake: a reviewer sends a comment as a spec page does (review-state #live-handoff),
+        the comment, then its own hand-off listing it, each POST /api/events naming its file; the registered owner's
+        pane receives the wake message for that hand-off, its batch the two events."""
+        waker, _, human, url = self.serve()
+        waker.agent("w1:pGone")
+
+        def post(name, body):
+            request = urllib.request.Request(url + "&" + urllib.parse.urlencode({"name": name}),
+                                             data=json.dumps(body).encode(), method="POST")
+            for _ in range(50):
+                try:
+                    with urllib.request.urlopen(request, timeout=2) as response:
+                        return json.load(response)
+                except urllib.error.HTTPError:
+                    raise
+                except OSError:
+                    time.sleep(0.1)
+            raise AssertionError("server did not answer")
+
+        sent = {"actor": "human", "schemaVersion": 1, "createdAt": "2026-12-06T00:00:00Z", "browser": "b1", "author": "Mango"}
+        post("1000-comment-u1.json", {**sent, "id": "u1", "event": "comment", "anchorId": "a", "target": None,
+                                      "quote": None, "text": "Name the week."})
+        post("1001-handoff-h1.json", {**sent, "id": "h1", "event": "handoff", "events": ["u1"], "anchorId": "",
+                                      "target": None, "quote": None, "text": "batch from http"})
+        deadline = time.monotonic() + serve.WAKE_POLL_SECONDS * 3
+        while not waker.says() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        says = waker.says()
+        self.assertEqual(len(says), 1, "the owner is woken once")
+        owner, artifact, message = says[0]
+        self.assertEqual((owner, artifact), ("w1:pGone", str(human.parent)[:-len(".review")]))
+        self.assertIn("2 events", message, "the batch is the comment and its hand-off")
+        self.assertEqual(sorted(path.name for path in human.iterdir()), ["1000-comment-u1.json", "1001-handoff-h1.json"])
 
     def test_events_carry_wake_state_header(self):
         waker, _, human, url = self.serve()

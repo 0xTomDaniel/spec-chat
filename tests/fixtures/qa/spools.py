@@ -493,12 +493,6 @@ def far_below(spool):
     return tall_above
 
 
-def own_draft(spool):
-    """The capture browser's comment, saved, not handed off."""
-    comment(spool, "qa-draft", *ME, "filter-team", None, "List the teams alphabetically?")
-    return None
-
-
 def seen(spool):
     """A handed-off comment the agent acknowledged with no reply: a status event, no message."""
     root = sent(spool, "qa-seen", OTHER, "filter-team", "Name the teams the filter lists.")
@@ -643,7 +637,7 @@ THREADS = {
     "threads-order": three_times, "threads-sides": answered_mine, "threads-replies": three_replies,
     "threads-focus": own_three_replies,
     "threads-focus-reply": answered_mine, "threads-pin": one_on_block, "threads-chip": far_below,
-    "threads-sent": own_draft, "threads-new": no_events, "threads-seen": seen, "threads-resolved": resolved_three,
+    "threads-new": no_events, "threads-seen": seen, "threads-resolved": resolved_three,
     "threads-waiting": waiting, "threads-question": thread_and_question, "threads-answer": question_only,
     "threads-answer-same": question_only, "threads-colors": three_statuses,
     "threads-video": no_events, "threads-video-box": no_events, "threads-video-chip": boxed_moment,
