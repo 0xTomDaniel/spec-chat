@@ -3861,14 +3861,16 @@ function renderPanel() {
   document.getElementById('hx-count').textContent = (named ? named + ' · ' : '') + conversationCount(shown.size, questions.length);
   const handoffState = host ? layerHandoffState() : pageHandoffState(renderHighlight());
   const drafts = handoffState.drafts;
-  // mockups #review-chrome: a mockup page sends each message as written, so its bar's note counts its open threads.
+  // mockups #review-chrome: a mockup page sends each message as written, so its bar's note counts its open threads; a
+  // spec page's note is its own (specHandoffState).
   const openThreads = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length;
-  document.getElementById('hx-drafts').textContent = handoffState.finish ? 'Ready to accept'
+  document.getElementById('hx-drafts').textContent = handoffState.note || (handoffState.finish ? 'Ready to accept'
     : MOCKUP_SPEC && sendsAsWritten() ? mockupOpenCounts({ open: openThreads, questions: 0 }) || 'No open threads'
-    : drafts + ' draft' + (drafts === 1 ? '' : 's');
+    : drafts + ' draft' + (drafts === 1 ? '' : 's'));
   const handoffButton = document.getElementById('hx-handoff');
   handoffButton.disabled = !handoffState.enabled;
-  // review-state #live-handoff: a spec page sends each message as written, so its one control is TBD open or Accept spec.
+  // review-state #live-handoff: every page sends each message as written, so its one control is Next TBD, TBD open, or
+  // Accept spec, and no Hand off.
   handoffButton.hidden = sendsAsWritten() && !handoffState.finish && !handoffState.tbd;
   handoffButton.textContent = handoffState.finish ? 'Accept spec' : handoffState.tbd ? tbdCountLabel('TBD open', handoffState.openTbds) : 'Hand off to agent →';
   const nextButton = document.getElementById('hx-next-tbd');
@@ -5730,7 +5732,19 @@ function fitMockup() {
 // #review-chrome: a mockup page's bar never offers Accept spec or TBD open: it shows its note, with Next TBD beside it
 // while one of its questions is open, and no Hand off, each message going as it is written (sendsAsWritten).
 function pageHandoffState(action) {
+  if (!COMMENT_UI && !reviewsMockup()) return specHandoffState(action); // the spec page's own bar
   return reviewsMockup() ? { ...action, finish: false, tbd: false, nextTbd: action.openTbds > 0, enabled: action.drafts > 0 } : action;
+}
+
+// prompt-first-shaping #finish-current: a spec page sends each message as written, so its bar holds no Hand off: Next
+// TBD while a TBD is open, Accept spec once the spec can be accepted, and a note saying what Accept spec waits on, the
+// first that holds: its open threads and its mockups' counted, as 2 open threads (the panel lists each mockup by its
+// screen, mockups #accept-gate); No open threads while only open TBDs or mockup questions remain; Ready to accept.
+function specHandoffState(action) {
+  const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
+    + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
+  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : action.finish ? 'Ready to accept' : 'No open threads';
+  return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }
 
 // The mockup's spec, beside its set's folder, at the same compared range (#review-chrome).

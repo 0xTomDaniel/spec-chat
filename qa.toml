@@ -221,10 +221,11 @@ path = "{review}/tbd-open-wrap/docs/specs/report.spec.html"
 [nav.acceptance-mobile-composer]
 path = "{review}/mobile-composer/docs/specs/report.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
-# viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A draft comment
-# on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Comment. The
-# bottom toolbar holds the drafts note, Next TBD (2), and "Hand off to agent →"; "Open review sidebar" opens the panel.
-# - mobile-one-control: after the draft, open the review panel.
+# viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
+# on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The
+# bottom toolbar holds the bar's note (1 open thread), Next TBD (2), and no Hand off button; "Open review sidebar" opens
+# the panel.
+# - mobile-one-control: after the comment, open the review panel.
 # - mobile-count: the first value on "The report page shows totals per week.", the second on another paragraph.
 # - mobile-handoff-wake: the owner's wake is a line the fixture's wake provider (reset.sh) logs; no screen shows it.
 # - mobile-handoff-frame, served-reload-*: the test host frames the spec with no origin; reloading the page is its frame

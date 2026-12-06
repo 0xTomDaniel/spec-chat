@@ -211,13 +211,14 @@ try {
     await context.close();
   }
 
-  // #acceptance-choice-phone
+  // #acceptance-choice-phone: chosen, no full-viewport composer, and the bottom toolbar's note reads 1 open thread.
   {
     const { context, page } = await reviewer('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await answer(page, FIRST).tap();
     assert.deepEqual(await pressed(page), ['true', 'false']);
     assert.deepEqual(await surface(page), { composer: 0, panel: false, toast: SAVED }, 'no full-viewport composer or panel on a phone');
     await until(() => spool('phone').some(b => b.event === 'handoff'), 'the answer is sent with its hand-off');
+    await page.waitForFunction(() => document.querySelector('.hx-toolbar #hx-drafts')?.textContent === '1 open thread', null, { timeout: 4000 });
     await context.close();
   }
 

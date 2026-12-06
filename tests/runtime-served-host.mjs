@@ -135,10 +135,11 @@ const phoneComment = async (frame, block, text, status = 'Sent') => {
   await frame.tap('.hx-composer [data-act=save]');
   await shows(frame, text, status);
 };
-// The bottom toolbar's shown buttons, and every shown hand-off control on the screen.
+// The bottom toolbar's note and shown buttons, and every shown hand-off control on the screen.
 const toolbar = frame => frame.evaluate(() => {
   const bar = document.querySelector('.hx-toolbar');
   return {
+    note: bar.querySelector('#hx-drafts')?.textContent ?? null,
     buttons: [...bar.querySelectorAll('button')].filter(b => b.checkVisibility()).map(b => ({ text: b.textContent, tall: b.getBoundingClientRect().height >= 44 })),
   };
 });
@@ -209,13 +210,14 @@ try {
   await served(frame, address);
   await page.close();
 
-  // Phone, served directly. #acceptance-mobile-review: a comment sent, the toolbar holds Comment, Next TBD (2), and
-  // Reading view, every control 44 pixels tall, and no Hand off button (review-state #live-handoff).
+  // Phone, served directly. #acceptance-mobile-review: a comment sent, the toolbar holds the bar's note, 1 open thread,
+  // Comment, Next TBD (2), and Reading view, every control 44 pixels tall, and no Hand off button (review-state
+  // #live-handoff).
   ({ page, frame } = await open('mobile-handoff', { on: phone, direct: true }));
   await phoneComment(frame, TOTALS, 'Saved on a phone.');
   // #acceptance-mobile-handoff: the notice Sent, agent notified.
   await notice(frame, SENT);
-  assert.deepEqual(await toolbar(frame), { buttons: [
+  assert.deepEqual(await toolbar(frame), { note: '1 open thread', buttons: [
     { text: 'Comment', tall: true }, { text: 'Next TBD (2)', tall: true }, { text: 'Reading view', tall: true },
   ] }, 'the panel\'s one hand-off bar in the bottom toolbar, every control 44 pixels tall, no Hand off');
   // #acceptance-mobile-one-control: with the panel open, one Next TBD (2) on the screen and no Hand off.
@@ -241,6 +243,7 @@ try {
   await phoneComment(frame, STORY, 'Second on a phone.');
   await handedOff('mobile-count', 'First on a phone.');
   await handedOff('mobile-count', 'Second on a phone.');
+  assert.equal((await toolbar(frame)).note, '2 open threads');
   // #acceptance-one-handoff-rule-desktop: at desktop width the same one control, from the same review state, ends the panel.
   await page.setViewportSize({ width: 1280, height: 800 });
   await frame.waitForFunction(() => document.querySelector('#hx-panel-content > .hx-handoff:last-child #hx-next-tbd')?.checkVisibility(), null, { timeout: 5000 });
