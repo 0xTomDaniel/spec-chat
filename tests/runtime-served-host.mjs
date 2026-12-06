@@ -298,7 +298,7 @@ try {
   await frame.waitForURL(url => !url.href.startsWith(host), { timeout: 5000 }); // the browser's offline page
   await context.setOffline(false);
   frame = await press(page, 2, `${second}/served-storage-return/${REPORT}`);
-  assert.deepEqual(await threads(frame), [], 'the second spec shows no draft of the comment');
+  assert.deepEqual(await threads(frame), [], 'the second spec shows no thread of the comment');
   assert.equal(await frame.textContent('#hx-offline'), '', 'nor waits to send it');
   assert.deepEqual(spoolEvents('served-storage-return'), [], 'and no service stored it');
   frame = await press(page, 1, `${service}/served-storage-return/${REPORT}`);
@@ -310,7 +310,7 @@ try {
   // on the first service's spec while the frame cannot reach it waits; Service 2 pressed while offline takes the frame to
   // the browser's offline page, and pressed again opens the second service's spec. The frame's own offline state ends as
   // the frame leaves the first page, which, still running, sends its comment to its own service: here the move waits
-  // until it has, so the first service always holds it. The second service's page shows no draft of it, and the second
+  // until it has, so the first service always holds it. The second service's page shows no thread of it, and the second
   // service, whose spool is its own (reset.sh), stores nothing.
   ({ page, frame } = await open('served-storage-service'));
   await served(frame, `${service}/served-storage-service/${REPORT}`);
@@ -331,7 +331,7 @@ try {
   await until(() => !frame.url().startsWith(host), 'the browser\'s offline page');
   frame = await press(page, 2, `${second}/served-storage-service/${REPORT}`);
   await sleep(2500); // the second page's next read, after any send it would make
-  assert.deepEqual(await threads(frame), [], 'the second spec shows no draft of the comment');
+  assert.deepEqual(await threads(frame), [], 'the second spec shows no thread of the comment');
   assert.equal(await frame.textContent('#hx-offline'), '', 'nor waits to send it');
   assert.deepEqual(spoolEvents('served-storage-service', 'site-second'), [], 'and the second service stored nothing');
   await page.close();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -10,8 +10,9 @@ import { dirname, join, resolve } from 'node:path';
 import { listed } from './fixtures/listed.mjs';
 
 // Shared review state between reviewers' pages (review-state #live, #offline, #model-fields,
-// #model-author-shown, #model-edit-history): the full runtime on the QA fixture's report spec,
-// served by the real review-serve.py, in headless Chromium with one browser context per reviewer.
+// #model-author-shown, #model-edit-history, #acceptance-local-file; jev-suggestions #acceptance-neutral-off): the full
+// runtime on the QA fixture's report spec, served by the real review-serve.py, and opened as a plain file, in headless
+// Chromium with one browser context per reviewer.
 // Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
@@ -86,6 +87,11 @@ try {
   // #acceptance-no-presence: before anyone saves, no list of viewers and no other reviewer's selection.
   const presence = await b.page.evaluate(() => Boolean(/view(ing|ers)|online now|cursor/i.test(document.querySelector('.hx-panel, .hx-toolbar')?.textContent || '') || document.querySelectorAll('[class*=presence],[class*=cursor-]').length));
   assert.equal(presence, false, 'no presence surface');
+  // jev-suggestions #acceptance-neutral-off: this box holds no Jev key (its state is the test's own): one Jev off note,
+  // and the comment controls stay available, as the comments sent below show.
+  await b.page.waitForSelector('.hx-jev-note', { timeout: 5000 });
+  assert.deepEqual(await b.page.evaluate(() => [...document.querySelectorAll('.hx-jev-note')].map(n => n.textContent)), ['Jev off'], 'one Jev off note');
+  assert.equal(await b.page.isEnabled('#hx-mode'), true, 'comment mode available');
 
   // #acceptance-live-comment and #model-fields
   await comment(a.page, TOTALS, 'first from A');
@@ -98,14 +104,27 @@ try {
   assert.equal(stored.body.version, createHash('sha256').update(shown).digest('hex'), 'version is the shown spec hash');
   assert.deepEqual(byText(await threadsOf(b.page), 'first from A').map(t => t.messages[0].who), [nameA], "B's page shows A's fruit name");
 
-  // #acceptance-name: no prompt; after reload, A's next message shows the same fruit.
+  // #acceptance-name: no prompt; after reload, a reply A sends in that comment's thread, and A's next comment, show the
+  // same fruit.
   await a.page.close();
   a.page = await a.open();
+  assert.equal(await a.page.locator('input:visible, [role=dialog]:visible').count(), 0, 'no name prompt');
+  await a.page.click('#hx-dock-open');
+  await a.page.locator('#hx-threads .hx-entry', { hasText: 'first from A' }).locator('.hx-bubble').first().click();
+  await a.page.fill('.hx-focused textarea', 'reply from A');
+  await a.page.click('.hx-focused [data-act=save]');
+  await a.page.waitForFunction(() => [...document.querySelectorAll('.hx-focused .hx-msg')].map(m => m.querySelector('.hx-text')?.textContent).includes('reply from A'), null, LIVE);
+  // One author's run of messages is headed once by its name (threads #stream): both under that one fruit.
+  assert.deepEqual(await a.page.evaluate(() => [...document.querySelectorAll('.hx-focused .hx-msg')].map(m => [m.querySelector('.hx-who')?.firstChild?.textContent ?? null, m.querySelector('.hx-text').textContent])),
+    [[nameA, 'first from A'], [null, 'reply from A']], 'comment and reply under the same fruit');
+  await a.page.click('.hx-focused [data-act=back]');
+  await a.page.waitForSelector('.hx-focused', { state: 'detached' });
   await comment(a.page, EXPORT, 'second from A');
   await waitThread(a.page, 'second from A');
   const both = await listed(spoolEvents, events => events.some(e => e.body.text === 'second from A'), 'the second comment');
   assert.equal(new Set(both.map(e => e.body.author)).size, 1, 'one fruit for this browser across reloads');
   assert.equal(new Set(both.map(e => e.body.browser)).size, 1);
+  assert.deepEqual(both.filter(e => e.body.text === 'reply from A').map(e => [e.body.event, e.body.author]), [['reply', nameA]], 'the reply under the same fruit');
 
   // #acceptance-handoff-own: a comment sent is pending at once, with its own hand-off listing it alone (#live-handoff);
   // the review panel shows no Hand off button.
@@ -114,7 +133,7 @@ try {
   }
   assert.equal(await a.page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open')), true, 'the panel is open');
   assert.equal(await a.page.evaluate(() => [...document.querySelectorAll('.hx-panel button')].some(b => b.checkVisibility() && /hand off/i.test(b.textContent))), false, 'no Hand off button');
-  const sentIds = spoolEvents().filter(e => e.body.event === 'comment').map(e => e.body.id);
+  const sentIds = spoolEvents().filter(e => ['comment', 'reply'].includes(e.body.event)).map(e => e.body.id);
   assert.deepEqual(spoolEvents().filter(e => e.body.event === 'handoff').map(e => e.body.events), sentIds.map(id => [id]), 'one hand-off per comment, listing it');
 
   // #acceptance-handoff-own-other: B types a comment on another block without sending it; A's page shows no thread of B's.
@@ -128,7 +147,7 @@ try {
 
   // #acceptance-edit-race: both edit A's pending message in its focused thread; the later save shows; history lists both.
   for (const page of [a.page, b.page]) {
-    await page.locator('#hx-threads .hx-entry', { hasText: 'first from A' }).locator('.hx-bubble').click();
+    await page.locator('#hx-threads .hx-entry', { hasText: 'second from A' }).locator('.hx-bubble').click();
     await page.click('.hx-focused [data-act=edit]');
   }
   for (const [page, text] of [[a.page, 'edit by A'], [b.page, 'edit by B']]) {
@@ -159,8 +178,25 @@ try {
   await a.page.unroute('**/api/events?*name=*');
   assert.ok(dropped);
   assert.equal(spoolEvents().filter(e => e.body.text === 'lost response').length, 1, 'stored once');
-  await waitThread(b.page, 'lost response');
-  assert.equal(byText(await threadsOf(b.page), 'lost response').length, 1, 'shown once');
+  for (const page of [a.page, b.page]) {
+    await waitThread(page, 'lost response');
+    assert.equal(byText(await threadsOf(page), 'lost response').length, 1, 'shown once');
+  }
+
+  // #acceptance-live-concurrent, -other: both send a comment on the same block in the same second; after 2 seconds each
+  // page shows both threads on that block, each once, each with its author's name.
+  await new Promise(r => setTimeout(r, 1000 - Date.now() % 1000)); // at the start of a second
+  await Promise.all([comment(a.page, EXPORT, 'same second from A'), comment(b.page, EXPORT, 'same second from B')]);
+  const sameSecond = spoolEvents().filter(e => /^same second/.test(e.body.text || ''));
+  assert.equal(new Set(sameSecond.map(e => e.name.slice(0, 10))).size, 1, 'sent in the same second');
+  assert.deepEqual(sameSecond.map(e => e.body.anchorId), ['report-export', 'report-export'], 'on the same block');
+  const nameB = spoolEvents().find(e => e.body.text === 'edit by B').body.author;
+  for (const page of [a.page, b.page]) {
+    await page.waitForTimeout(LIVE.timeout);
+    const all = await threadsOf(page);
+    assert.deepEqual(byText(all, 'same second from A').map(t => t.messages[0].who), [nameA], 'A\'s once, with A\'s name');
+    assert.deepEqual(byText(all, 'same second from B').map(t => t.messages[0].who), [nameB === nameA ? nameA + ' 2' : nameB], 'B\'s once, with B\'s name');
+  }
 
   // #offline-notice: a save that never answers stalls no read; it times out, waits, and is sent again.
   let hung = 0;
@@ -277,6 +313,43 @@ try {
   assert.deepEqual(plainEvents.map(e => e.event), ['comment', 'handoff'], 'the comment and its own hand-off');
   assert.deepEqual(plainEvents[1].events, [plainEvents[0].id]);
   await local.close();
+
+  // #acceptance-local-file: the same spec opened as a plain file, its folder granted with write access (the browser's
+  // folder picker answered with that folder on disk, the one boundary a headless browser cannot show), and a comment
+  // sent: its thread shows the receipt Sent, and the folder's spool holds it with its own hand-off.
+  const file = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await file.exposeFunction('diskOp', (op, path, data) => {
+    const at = join(plain, ...path);
+    if (!at.startsWith(plain)) throw new Error('outside the granted folder');
+    if (op === 'dir') { if (data) mkdirSync(at, { recursive: true }); return statSync(at).isDirectory(); }
+    if (op === 'file') { if (data && !existsSync(at)) writeFileSync(at, ''); return statSync(at).isFile(); }
+    if (op === 'list') return readdirSync(at, { withFileTypes: true }).map(d => [d.name, d.isDirectory() ? 'directory' : 'file']);
+    if (op === 'read') return readFileSync(at, 'utf8');
+    if (op === 'write') return writeFileSync(at, data);
+    throw new Error('unknown op ' + op);
+  });
+  await file.addInitScript(() => {
+    const fail = name => Object.assign(new Error(name), { name: 'NotFoundError' });
+    const fileHandle = path => ({ kind: 'file', name: path.at(-1),
+      getFile: async () => { const text = await window.diskOp('read', path); return { text: async () => text, lastModified: 0 }; },
+      createWritable: async () => { let data = ''; return { write: async chunk => { data += chunk; }, close: () => window.diskOp('write', path, data) }; } });
+    const dirHandle = path => ({ kind: 'directory', name: path.at(-1) || 'plain',
+      queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+      getFileHandle: async (name, o = {}) => { try { if (await window.diskOp('file', [...path, name], !!o.create)) return fileHandle([...path, name]); } catch {} throw fail(name); },
+      getDirectoryHandle: async (name, o = {}) => { try { if (await window.diskOp('dir', [...path, name], !!o.create)) return dirHandle([...path, name]); } catch {} throw fail(name); },
+      entries: async function* () { for (const [name, kind] of await window.diskOp('list', path)) yield [name, kind === 'file' ? fileHandle([...path, name]) : dirHandle([...path, name])]; } });
+    window.showDirectoryPicker = async () => dirHandle([]);
+  });
+  const filePage = await file.newPage();
+  filePage.on('pageerror', e => errors.push(String(e)));
+  await filePage.goto('file://' + join(plain, 'report.spec.html'));
+  await filePage.click('#hx-connect');
+  await filePage.waitForFunction(() => /connected · local folder/.test(document.getElementById('hx-status')?.textContent || ''));
+  await comment(filePage, EXPORT, 'sent from a plain file');
+  await waitThread(filePage, 'sent from a plain file', "t.querySelector('.hx-receipt').textContent === 'Sent'");
+  const fileEvents = readdirSync(plainHuman).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8'))).filter(e => !plainEvents.some(p => p.id === e.id));
+  assert.deepEqual(fileEvents.map(e => [e.event, e.event === 'handoff' ? e.events : e.text]), [['comment', 'sent from a plain file'], ['handoff', [fileEvents[0].id]]], 'the comment and its own hand-off, in the folder');
+  await file.close();
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {

@@ -131,7 +131,7 @@ assert.equal(load(frame, 'https://wb.example/pane', { layerService: 'https://spe
 assert.equal(load(frame, 'https://bb.example/pane', { layerService: 'https://other.example/' }).store.getItem(REVIEWER), null, 'the same host page with another service');
 
 // served-pages #acceptance-served-storage-service: offline, a comment saved on the first service's spec waits in the
-// frame; the second service's spec, opened in that frame with its service reachable, shows no draft of it and is
+// frame; the second service's spec, opened in that frame with its service reachable, shows no thread of it and is
 // never sent it.
 const first = reviewService(), second = reviewService();
 frame = noOrigin('');
@@ -141,7 +141,7 @@ page.save({ event: 'comment', id: 'c1', text: 'Saved offline in the host frame.'
 assert.deepEqual(waiting(page), ['Saved offline in the host frame.'], 'offline, the comment waits');
 const saver = page.state.reviewer;
 page = await open(frame, OTHER, { service: second });
-assert.deepEqual(waiting(page), [], 'the second spec holds no draft of the comment');
+assert.deepEqual(waiting(page), [], 'the second spec holds no thread of the comment');
 assert.notEqual(page.state.reviewer.browser, saver.browser, 'nor the first service\'s browser id');
 assert.deepEqual(second.stored, [], 'and its service is never sent it');
 const left = kept(frame)['https://specs.example'];
@@ -153,7 +153,7 @@ assert.deepEqual(JSON.parse(left[REVIEWER]), saver, 'and its reviewer, the brows
 // hand-off lists it.
 first.online = true;
 page = load(frame, SPEC, { service: first });
-assert.deepEqual(waiting(page), ['Saved offline in the host frame.'], 'back at the first spec, the comment is its draft');
+assert.deepEqual(waiting(page), ['Saved offline in the host frame.'], 'back at the first spec, the comment waits to send');
 page.state.reviewer = reviewerIdentity(page.store, Math.random);
 assert.deepEqual(page.state.reviewer, saver, 'the page is the reviewer the comment was saved by');
 await page.flushOutbox();

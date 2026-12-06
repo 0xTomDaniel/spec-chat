@@ -128,7 +128,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   block-target-enter block-target-space block-target-off
   choice-press choice-phone choice-thread choice-again choice-change choice-reload
   choice-handoff choice-comment-mode
-  anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice
+  anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice jev-down jev-move jev-move-all
   clear-thread dismiss dismiss-reload not-a-rule bar-dirty
   served-threads served-handoff served-index served-focus served-reload-handoff served-reload-outbox coverage-undeclared
   served-storage-service served-storage-return served-storage-stored served-storage-host-named
