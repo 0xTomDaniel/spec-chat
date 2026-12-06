@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,8 @@ const service = `http://127.0.0.1:${port}`;
 const shellAt = `http://127.0.0.1:${shellPort}`;
 const otherAt = `http://127.0.0.1:${otherPort}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'shell-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended.
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_SHELL: shellAt };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
 const wakes = join(qaRoot, 'wakes.log');
@@ -48,7 +50,7 @@ const ready = async url => {
   }
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 servers.push(start([join(fixture, 'shell.py'), service, String(shellPort)]));
 servers.push(start([join(fixture, 'shell.py'), service, String(otherPort)]));
 await ready(`${service}/qa-fixture/${REPORT}`);
