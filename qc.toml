@@ -71,3 +71,36 @@ browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+# The live reload, unreachable, and no round video criteria (mockups #prototype-reload-control, #prototype-unreachable,
+# #round-video-none) are driven by the same test: Reload frames at the second step on prototype-frames;
+# prototype-unreachable behind the fixture's login front (tests/fixtures/qa/front.py), which the test starts before its
+# review service, then Open prototype and its tab's login; prototype-no-video, whose spool holds no video.
+
+[demo."mockups#acceptance-live-reload"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-unreachable"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-prototype-unreachable-open"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-round-video-none"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]

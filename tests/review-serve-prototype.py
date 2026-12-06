@@ -601,9 +601,10 @@ class PrototypeMockupTest(PrototypeCase):
         self.assertEqual((status, headers["x-spec-chat-commit"]), (304, git(self.repo, "rev-parse", "HEAD")))
 
     def test_a_mockup_page_is_answered_without_asking_its_prototype(self):
-        """mockups #prototype-down, review-service #prototype-front: a mockup page's answer names its lane's prototype
-        origin whether or not the prototype answers, and asks it nothing: the page reads down from frames whose routes
-        never say hello back, a prototype that does not answer, or a front that does not answer the origin."""
+        """mockups #prototype-down, #prototype-unreachable, review-service #prototype-front: a mockup page's answer names
+        its lane's prototype origin while the prototype answers, and asks it nothing: no request reaches it. Once it does
+        not answer, the page's GET names it down, so the page reads Prototype not running at once, and a route that says
+        no hello while it answers is one the browser does not reach; a poll's HEAD still names the origin."""
         self.start()
         page = self.page("04-weekly-report.mockup.html")
         origin = "http://%s-prototype.localhost:%d/" % (SLUG, self.server.server_port)
@@ -612,7 +613,8 @@ class PrototypeMockupTest(PrototypeCase):
         self.assertEqual(self.prototype.seen, [])
         self.prototype.shutdown()
         self.prototype.server_close()
-        self.assertEqual(self.request("GET", page)[1]["x-spec-chat-prototype"], origin)
+        self.assertEqual(self.request("GET", page)[1]["x-spec-chat-prototype"], "down")
+        self.assertEqual(self.request("HEAD", page)[1]["x-spec-chat-prototype"], origin)
 
     def test_a_poll_asks_git_for_the_lanes_commit_only_once_its_head_moved(self):
         """mockups #prototype-updated: a page polling its lane's commit forks no Git while the lane worktree's head stays

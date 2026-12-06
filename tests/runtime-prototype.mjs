@@ -19,7 +19,8 @@ import { rewritingProduct } from './fixtures/rewriting-product.mjs';
 // OWN_CHROME). The mockup page frames the route at the lane's prototype origin, <slug>-prototype.localhost at the
 // service's port, which Chromium reaches on loopback, held across the two origins by the shell messages, at desktop and
 // phone width; on a desktop and a phone. The prototype serves its route with helmet's default Content-Security-Policy and
-// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). Headless Chromium. Needs
+// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). The fixture's login front
+// (front.py) stands before the service for the cases a front asking each browser to log in reaches. Headless Chromium. Needs
 // PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
@@ -29,7 +30,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const MOCKUP = 'docs/specs/mockups/report-page/06-weekly-report.mockup.html';
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const [port, prototypePort, productPort] = [await freePort(), await freePort(), await freePort()];
+const [port, prototypePort, productPort, frontPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
 const service = `http://127.0.0.1:${port}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
@@ -47,7 +48,8 @@ const ready = async url => {
   }
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(port)]),
-  start([join(fixture, 'prototype.py'), String(productPort)])];
+  start([join(fixture, 'prototype.py'), String(productPort)]),
+  start([join(fixture, 'front.py'), service, String(frontPort)])]; // a login front before the service (front.py)
 process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 const product = await rewritingProduct(prototypePort, productPort);
 await ready(`${service}/prototype-frames/docs/specs/report-page.spec.html`);
@@ -557,6 +559,81 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
   await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
   assert.equal((await threads(page)).find(t => t.text === 'Show the change from last week?').where, 'Team panel · Step 2 Team open');
+  assert.match(await page.locator('#hx-threads').innerText(), /Should the team panel show a trend line\?/);
+  await page.close();
+}
+
+// #acceptance-live-reload, #prototype-reload-control: the second step pressed, then the top line's Reload frames: both
+// frames load the route again, each a new document, and reach the second step again, the step bar showing it pressed.
+{
+  const page = await open('prototype-frames');
+  assert.equal(await page.locator('#hx-top-line button', { hasText: 'Reload frames' }).count(), 1, 'Reload frames in the top line');
+  await page.click('#hx-steps .hx-step[data-step="team-open"]');
+  await until(async () => await panelOpen(page, 'desktop') && await panelOpen(page, 'phone'), 'both frames show the team panel');
+  for (const viewport of VIEWPORTS) await inFrame(page, viewport, () => { window.before = true; });
+  await page.click('#hx-top-line button:has-text("Reload frames")');
+  const again = viewport => inFrame(page, viewport, () => !window.before && document.querySelector('[data-spec-chat]')
+    && !document.getElementById('team-panel').hidden && getComputedStyle(document.getElementById('team-panel')).opacity === '1').catch(() => false);
+  await until(async () => await again('desktop') && await again('phone'), 'both frames loaded again at the second step', 15000);
+  assert.deepEqual(await pressed(page), ['team-open']);
+  await page.close();
+}
+
+// #acceptance-prototype-unreachable, #prototype-unreachable: behind the fixture's login front (front.py), a browser that
+// has logged in at the service's address but never opened the lane's prototype origin: its frames get the front's login,
+// so the page reads Prototype not reachable with the route and offers Open prototype, the route at that origin in a tab
+// of its own; its conversation still shows the mockup's threads and questions.
+// #acceptance-prototype-unreachable-open: Open prototype pressed, logged in on the tab it opens, back on the page: both
+// frames run the route.
+{
+  const behind = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await behind.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${frontPort}/prototype-unreachable/${MOCKUP}`);
+  await page.click('button:has-text("Log in")');
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await page.waitForSelector('.hx-proto-down', { timeout: 15000 });
+  const origin = `http://prototype-unreachable-prototype.localhost:${frontPort}`;
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.hx-proto-down strong').textContent,
+    document.querySelector('.hx-proto-down code').textContent, document.querySelector('.hx-proto-down a')?.textContent,
+    document.querySelector('.hx-proto-down a')?.href, document.querySelector('.hx-proto-down a')?.target]),
+  ['Prototype not reachable', '/reports/weekly', 'Open prototype', origin + '/reports/weekly', '_blank']);
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
+  assert.match(await page.locator('#hx-threads').innerText(), /Should the team panel show a trend line\?/);
+
+  const [tab] = await Promise.all([behind.waitForEvent('page'), page.click('.hx-proto-down a')]);
+  await tab.waitForLoadState();
+  assert.equal(new URL(tab.url()).origin, origin);
+  await tab.click('button:has-text("Log in")');
+  await tab.waitForSelector('.team-card');
+  await page.bringToFront();
+  await until(async () => {
+    for (const viewport of VIEWPORTS) {
+      const frame = await frameOf(page, viewport).catch(() => null);
+      if (!frame || !await frame.evaluate(() => Boolean(document.querySelector('[data-spec-chat]') && document.querySelector('.team-card'))).catch(() => false)) return false;
+    }
+    return true;
+  }, 'both frames run the route', 15000);
+  assert.equal(await page.locator('.hx-proto-down').count(), 0);
+  await behind.close();
+}
+
+// #acceptance-round-video-none, #round-video-none: a prototype mockup whose spool holds no video: the page ends with the
+// frames, with no video and no Earlier rounds; its step bar and conversation as on any prototype mockup page.
+{
+  const page = await open('prototype-no-video');
+  assert.deepEqual(await page.evaluate(() => {
+    const stage = document.querySelector('.hx-mockup');
+    return { videos: document.querySelectorAll('video').length, rounds: document.querySelectorAll('#hx-rounds, .hx-round').length,
+      earlier: [...document.querySelectorAll('button')].filter(b => /Earlier rounds/.test(b.textContent)).length,
+      below: document.documentElement.scrollHeight - (stage.getBoundingClientRect().bottom + scrollY) };
+  }).then(shown => ({ ...shown, below: shown.below < 64 })), { videos: 0, rounds: 0, earlier: 0, below: true });
+  assert.deepEqual(await pressed(page), ['totals']);
+  await page.click('#hx-steps .hx-step[data-step="team-open"]');
+  await until(async () => await panelOpen(page, 'desktop') && await panelOpen(page, 'phone'), 'both frames show the team panel');
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
   assert.match(await page.locator('#hx-threads').innerText(), /Should the team panel show a trend line\?/);
   await page.close();
 }

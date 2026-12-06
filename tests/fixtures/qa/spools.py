@@ -123,9 +123,14 @@ WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtu
 PROTOTYPE_WORKING = ("prototype-commit-working",)
 PROTOTYPE_ROOTS = ("prototype-commit-root",)
 PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
+# A prototype mockup whose spool holds no video (mockups #round-video-none), prototype-no-video's, and one reviewed behind
+# the fixture's login front (front.py, mockups #prototype-unreachable), prototype-unreachable's; each holds Mango's thread
+# on the team panel, as prototype-down's does.
+NO_VIDEO = ("prototype-no-video",)
+UNREACHABLE = ("prototype-unreachable",)
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
               "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
-    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS
+    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
 OWN_CHROME_PAGE = """<!doctype html>
@@ -731,6 +736,7 @@ SET_COLLECTIONS = {
     "shell-mockup-step": {TEAM_PANEL: handed_at_step},
     "prototype-down": {PROTOTYPE_MOCKUP: thread_on_panel},
     "screens-index": {PROTOTYPE_MOCKUP: thread_on_panel},
+    **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_VIDEO + UNREACHABLE},
     "directions-drawn": {REPORT_PAGE: resolved_on_spec},
     "directions-kept": {PROTOTYPE_MOCKUP: picked_table},
 }
@@ -781,8 +787,8 @@ def write_walkthrough(root, page, screen, count, questions, directions=""):
 def write_prototype(root, collection):
     """Weekly report, the prototype mockup, in `collection` at `root` (PROTOTYPES): committed in the first round, then
     the second round's commit, each round's videos in its spool by its commit, the newer written last. In a directions
-    collection it names its two directions in its question's place, and its spool holds no video; in directions-kept
-    the second round is Team table's route alone (PROTOTYPE_DIRECTIONS, KEPT_DIRECTIONS)."""
+    collection it names its two directions in its question's place, and its spool holds no video, as in NO_VIDEO's; in
+    directions-kept the second round is Team table's route alone (PROTOTYPE_DIRECTIONS, KEPT_DIRECTIONS)."""
     git = lambda *args: subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True).stdout.strip()
     with open(PROTOTYPE_TEMPLATE, encoding="utf-8") as stream:
         text = stream.read()
@@ -800,7 +806,7 @@ def write_prototype(root, collection):
         git("add", "-A", PROTOTYPE_MOCKUP, "prototype-round.txt")
         git("commit", "-qm", message)
         commits.append(git("rev-parse", "HEAD"))
-    if directions:
+    if directions or collection in NO_VIDEO:
         return
     videos = os.path.join(root, PROTOTYPE_MOCKUP + ".review", "videos")
     os.makedirs(videos, exist_ok=True)

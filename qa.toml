@@ -75,6 +75,15 @@ command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state-prototype" "$QA_ROOT/config"
 url = "http://127.0.0.1:{port}"
 ready = "/prototype-frames/docs/specs/report-page.spec.html"
 
+[services.front]
+# The fixture's login front (tests/fixtures/qa/front.py, mockups #prototype-unreachable): before review-prototype, it asks
+# each browser to log in once at each address, the service's own and each lane's prototype origin alike, by a cookie per
+# host, then passes each request on with its host kept, so review-prototype names each lane's prototype origin at the
+# front's port. Declared after review-prototype, so it starts with QA_URL_REVIEW_PROTOTYPE. Spec Chat names no front.
+command = 'cd "$QA_REPO_SPEC_CHAT" && exec python3 tests/fixtures/qa/front.py "$QA_URL_REVIEW_PROTOTYPE" "$PORT"'
+url = "http://127.0.0.1:{port}"
+ready = "/"
+
 [services.evidence]
 # The evidence provider's answers (review-index #index-gates-provider). The provider is a peer outside
 # this repository, so its answers are fixture data (annotateanything jev-capture #qa-rules-real-data):
@@ -865,6 +874,15 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 #   both frames to show the report, then read the top line beside the compared range.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
 #   seconds, pause it, turn on Comment, click the video, type the value, save.
+# - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then press Reload
+#   frames in the top line.
+# - prototype-unreachable: the page is behind the login front ({front}); press Log in on the front's page, which returns
+#   to the mockup page, wait 6 seconds, then open the review panel. prototype-unreachable's mockup holds Mango's thread
+#   on the team panel at step 2, as prototype-down's does.
+# - prototype-unreachable-open: as prototype-unreachable, then press Open prototype, press Log in on the tab it opens, and
+#   return to the mockup page's tab.
+# - round-video-none: scroll to the bottom of the page. prototype-no-video's spool holds no video; its mockup holds
+#   Mango's thread on the team panel at step 2.
 [nav.acceptance-fidelity-rule]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-frames]
@@ -897,6 +915,14 @@ path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-we
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-round-video-comment]
 path = "{review-prototype}/prototype-video-comment/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-live-reload]
+path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-unreachable]
+path = "{front}/prototype-unreachable/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-unreachable-open]
+path = "{front}/prototype-unreachable/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-round-video-none]
+path = "{review-prototype}/prototype-no-video/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 # Fitting settles in one pass (mockups.spec.html#acceptance-fit-settles, -fit-settles-prototype): no error overlay, the
 # red band under the top line, shows as a mockup page fits its frames. fit-settles is Report page, a drawn screen of
 # mockup-steps' set; fit-settles-prototype is Weekly report in prototype-press (the prototype hints above).
@@ -1513,6 +1539,14 @@ fixture = "spec_review_site"
 [entry.criteria.acceptance-round-video-comment]
 fixture = "spec_review_site"
 values = ["The panel should fade in faster here."]
+[entry.criteria.acceptance-live-reload]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-prototype-unreachable]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-prototype-unreachable-open]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-round-video-none]
+fixture = "spec_review_site"
 # screens-index provides the Screens index criteria's Givens, and Weekly report's spec, which has no mockup set,
 # -none's. values: the address a criterion opens, then the fixture's words its Given and Then
 # stand for.
