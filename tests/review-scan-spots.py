@@ -1,7 +1,8 @@
-"""The owner's scan reports each comment's spot, each message's stage, and each TBD question's newest answer (threads
-#story-owner, #acceptance-scan-spot, #acceptance-supersede, #supersede, #stage-tag; mockups #acceptance-step-scan,
-#acceptance-question-scan; review-state #model-fields-spot, #model-fields-stage), over a fixture worktree of a spec
-showing a video and a mockup with a walkthrough."""
+"""The owner's scan reports each comment's spot, each message's stage, each TBD question's newest answer, and each
+thread resolved before the agent read it (threads #story-owner, #acceptance-scan-spot, #acceptance-supersede,
+#supersede, #stage-tag, #acceptance-done-scan; mockups #acceptance-step-scan, #acceptance-question-scan; review-state
+#model-fields-spot, #model-fields-stage), over a fixture worktree of a spec showing a video and a mockup with a
+walkthrough."""
 
 import hashlib
 import json
@@ -305,6 +306,22 @@ class SpotScanTest(unittest.TestCase):
                                           input=c1 + "\n" + a1 + "\n", text=True, capture_output=True, check=True)
         self.assertEqual(run("spot").stdout, "spot\t%s\t\t1.5\t\t\n" % c1)
         self.assertEqual(run("answer").stdout, "answer\t%s\t#seat-limit\t\t\tFive seats\n" % a1)
+
+    def test_a_thread_resolved_before_the_agent_read_it_reports_resolved(self):
+        """threads #acceptance-done-scan: the reviewer sent a comment, then resolved its thread; the scan still reports the
+        hand-off, and reports the comment's thread resolved, so the agent makes no change for it. A thread still open
+        beside it has no resolved line."""
+        c1 = self.save(self.spec, "100-comment-c1.json", comment(
+            "c1", "acceptance-plan", None, None, "Show the yearly price too.", SPEC))
+        h1 = self.save(self.spec, "110-handoff-h1.json", handoff("h1", ["c1"]))
+        c2 = self.save(self.spec, "120-comment-c2.json", comment("c2", "plans-title", None, None, "Title case?", SPEC))
+        h2 = self.save(self.spec, "130-handoff-h2.json", handoff("h2", ["c2"]))
+        self.save(self.spec, "140-status-s1.json", {
+            "id": "s1", "event": "status", "respondsTo": "c1", "threadId": "c1", "status": "resolved",
+            "actor": "human", **MANGO, "createdAt": "2026-11-02T10:06:00Z", "schemaVersion": 1})
+        code, rows, lines = scan(self.docs)
+        self.assertEqual((code, [row[1] for row in rows]), (0, [c1, h1, c2, h2]), lines)
+        self.assertEqual(kind(lines, "resolved"), [["resolved", c1]])
 
 
 if __name__ == "__main__":

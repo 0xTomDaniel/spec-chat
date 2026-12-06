@@ -177,3 +177,27 @@ covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js
 command = "node tests/runtime-shell.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-shell.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-receipt-done"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-done-resolve"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-done-reply"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-done-scan"]
+command = "python3 tests/review-scan-spots.py SpotScanTest.test_a_thread_resolved_before_the_agent_read_it_reports_resolved"
+covers = ["skill/review-spec/assets/spool.py", "skill/review-spec/scripts/watch-specs.sh", "tests/review-scan-spots.py"]
+
+[demo."review-index#acceptance-index-gate-done"]
+command = "node tests/runtime-review-index.mjs"
+browser = true
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/spool.py", "tests/runtime-review-index.mjs", "tests/fixtures/qa"]

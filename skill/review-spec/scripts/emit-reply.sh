@@ -7,7 +7,8 @@
 #   ANCHOR_ID: the comment's anchorId, or '' in hosted threads (the reply joins
 #     its thread by RESPONDS_TO; its subject stays on the root comment)
 #   TARGET_JSON: the comment's target verbatim, or 'null'
-#   STATUS: acknowledged | orphaned
+#   STATUS: acknowledged | done | orphaned (done: the change the comment asked for is made and showing; the thread
+#     waits on the reviewer to resolve it or reply)
 #   CHANGE: short change summary, or 'no spec change'
 # The reply also carries `stage`, the stage its lane is at now, as its session's review service tells it
 # (review-host.py stage): its thread's lane, the one its comment recorded, else the spool's; none when the service tells

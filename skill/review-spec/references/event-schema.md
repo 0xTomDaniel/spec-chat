@@ -126,7 +126,7 @@ An agent reply is written by `emit-reply.sh`:
 ```
 
 - `respondsTo`: the exact human `comment`, `reply`, or `edit` id being answered. Do not respond to the root id when a newer human message is pending.
-- `status`: `acknowledged` (addressed, awaiting human resolve) or `orphaned` (anchor gone — quote the stored quote, don't guess).
+- `status`: `acknowledged` (addressed, awaiting human resolve), `done` (the change the message asked for is made and showing; the thread waits on the human, whose receipt reads Done with the time from that message to this reply), or `orphaned` (anchor gone — quote the stored quote, don't guess).
 - `change`: short summary the page badges, or `"no spec change"` for informational replies.
 
 ## `edit` (human)
@@ -152,7 +152,7 @@ Human-authored comments and follow-up replies remain append-only on disk. Editin
  "actor":"human","createdAt":"...","schemaVersion":1}
 ```
 
-Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: `draft` (new human comment/reply/edit, pre-hand-off) → `pending` → `acknowledged` (agent replied to the newest human message) → `resolved`.
+Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: `draft` (new human comment/reply/edit, pre-hand-off) → `pending` → `acknowledged` or `done` (agent replied to the newest human message) → `resolved`; a human reply to a done thread makes it `pending` again.
 
 ## Resolved place (read side)
 
@@ -164,6 +164,7 @@ The zero-wait scan prints, on stderr, for each reported event (`assets/spool.py`
 
 - `spot <event-filename> <step> <moment> <box> <picture>` when its thread's root comment carries a spot: `<box>` is `<left>,<top>,<width>,<height>`; `<picture>` is the path of the picture's file in the spool, what the human saw when they wrote; each is empty when absent. A reply or edit reads at its thread's spot.
 - `stage <event-filename> <words>` when its message carries a stage, the stage its lane was at when it was written; an edit's is the stage of the message it edits.
+- `resolved <event-filename>` when its thread is resolved, as when the human resolved it before you read it: make no change for it.
 - `answer <event-filename> #<question> <about> <step> <words>` for the newest answer to a TBD question, and `superseded <event-filename> <newer-event-filename>` for each earlier one. A question is the anchored block holding a `data-spec-tbd` marker in the page as it now reads; an answer is a handed-off human comment on that block, by an answer button or in words, with its edits; `<words>` is its newest handed-off text. `<about>` and `<step>` are a mockup question's `data-about` and `data-step`, else empty. A draft answer supersedes nothing until handed off.
 
 ## Hosted threads
@@ -183,4 +184,4 @@ Two folds apply these rules and agree: the page's `foldThreads` in the runtime a
 - Human and agent `reply` events join the thread containing `respondsTo`.
 - `edit` replaces the effective human message named by `supersedes`, while the original file remains immutable.
 - Sort by event filename, collapse edits, then derive status from the newest effective human message. An agent reply acknowledges the thread only when it responds to that message id.
-- A status an event names counts only when it is `acknowledged`, `orphaned`, or `resolved`: an agent reply naming any other value acknowledges, and a `status` event naming one changes nothing.
+- A status an event names counts only when it is `acknowledged`, `done`, `orphaned`, or `resolved`: an agent reply naming any other value acknowledges, and a `status` event naming one changes nothing.

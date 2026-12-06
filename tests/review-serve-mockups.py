@@ -485,7 +485,7 @@ class MockupIndexTest(MockupCase):
         self.thread(spec, "a", 100, "handoff", "reply", "resolve")
         self.thread(spec, "b", 200, "handoff", "reply", "resolve")
         self.thread(self.repo / SET / "01-host-page.mockup.html", "m", 300)
-        self.assertEqual(self.rows(), {"Demo": ["Draft not sent", "1 open", "2 resolved"]})
+        self.assertEqual(self.rows(), {"Demo": ["With the agent", "1 open", "2 resolved"]})
 
     def test_a_mockups_open_question_is_its_specs_open_decision(self):
         """review-index #index-gate-decision, mockups #accept-index: an open question on a mockup of the set reads as
@@ -512,7 +512,7 @@ class MockupIndexTest(MockupCase):
                    respondsTo="m", threadId="m", status="resolved")
         self.assertEqual(self.rows()["Demo"], ["With the agent", "1 open", "3 resolved"])
         self.thread(self.repo / SET / "03-settings.mockup.html", "d", 600)
-        self.assertEqual(self.rows()["Demo"], ["Draft not sent", "2 open", "3 resolved"])
+        self.assertEqual(self.rows()["Demo"], ["With the agent", "2 open", "3 resolved"])
 
     def test_accept_spec_sent_holds_while_the_set_is_the_one_it_names_unchanged(self):
         """review-index #index-gate-sent, mockups #accept-set: the newest hand-off is Accept spec, naming each mockup
@@ -671,7 +671,7 @@ class MockupLinkedSpecTest(MockupCase):
         self.assertEqual(status, 200)
         self.assertEqual([(item["page"], item["open"]) for item in json.loads(body)["mockups"]],
                          [("mockups/linked/01-host-page.mockup.html", 1)])
-        self.assertEqual(self.rows(), {"Demo": ["Draft not sent", "1 open", "Changed"]})
+        self.assertEqual(self.rows(), {"Demo": ["With the agent", "1 open", "Changed"]})
         # Accept spec, written to the spec's spool beside its file, names the mockup at the version its page showed.
         self.event(self.mockup, "human", 1001, id="s1", event="status", respondsTo="c1", threadId="c1", status="resolved")
         self.event(self.specs / "real-linked.html", "human", 1002, id="acc", event="handoff",

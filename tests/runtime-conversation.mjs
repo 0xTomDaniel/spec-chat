@@ -349,6 +349,54 @@ try {
   assert.equal(await page.locator('.hx-focused .hx-bubble').count(), 3);
   await page.close();
 
+  // #acceptance-receipt-done: the reviewer's sent comment the agent answered as done nine seconds later (spools.py
+  // agent_done): its receipt reads Done in 9 s, in the answered color, its bubble shows the waiting dot, and Resolve
+  // shows on that bubble's row.
+  page = await open('threads-done', { own: true });
+  await openPanel(page);
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts, e.dot]), [['me', ['Filter by region too?'], ['Done in 9 s'], true]]);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hx-threads > .hx-entry > .hx-msg [data-act=resolve]')]
+    .map(b => [b.textContent, b.closest('.hx-msg').querySelector('.hx-text').textContent])), [['Resolve', 'Filter by region too?']]);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.hx-pin')).backgroundColor),
+    await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color), 'Done in its pin\'s color');
+  await page.close();
+
+  // #acceptance-done-resolve: Resolve on the done thread's bubble folds it to one line, Resolved and its first message's
+  // first words, opening nothing; stored, a reload reads it so.
+  page = await open('threads-done-resolve', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads [data-act=resolve]');
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.resolved, e.bubbles]), [['Resolved · Filter by region too?', []]]);
+  assert.equal(await page.locator('.hx-focused').count(), 0, 'Resolve opens nothing');
+  await page.reload();
+  await openPanel(page);
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  assert.deepEqual((await conversation(page)).map(e => e.resolved), ['Resolved · Filter by region too?']);
+  await page.close();
+
+  // #acceptance-done-reply: a reply sent in the done thread reads Sent under it, and the thread shows no waiting dot, on
+  // its bubble or its pin: it is back with the agent.
+  page = await open('threads-done-reply', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads .hx-bubble');
+  await page.fill('.hx-focused textarea', 'Sort the regions by name.');
+  await page.click('.hx-focused [data-act=save]');
+  await page.waitForFunction(() => document.querySelectorAll('.hx-focused .hx-bubble').length === 3);
+  await page.waitForFunction(() => document.querySelector('.hx-focused .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.hx-focused .hx-msg')].map(m => [m.querySelector('.hx-text').textContent,
+    m.querySelector('.hx-receipt')?.textContent ?? null, Boolean(m.querySelector('.hx-dot'))])),
+  [['Filter by region too?', null, false], ['Done: the filter lists regions too.', null, false], ['Sort the regions by name.', 'Sent', false]]);
+  await page.click('.hx-focused [data-act=back]');
+  await page.waitForSelector('.hx-focused', { state: 'detached' });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.receipts, e.dot]), [[['Sent'], false]]);
+  assert.equal(await page.locator('#hx-threads [data-act=resolve]').count(), 0, 'no Resolve once it is back with the agent');
+  assert.equal(await page.locator('.hx-pin .hx-dot').count(), 0, 'no dot on its pin');
+  await page.close();
+
   // #acceptance-waiting-root: the thread whose last message is the agent's shows a dot on its first message; the one
   // ending with the reviewer's shows none. #acceptance-waiting-pin: with the panel closed, its block's pin shows the dot.
   page = await open('threads-waiting', { own: true });

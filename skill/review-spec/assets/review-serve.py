@@ -1390,9 +1390,7 @@ def _gate(open_tbds, reading, version, fact):
         return "Decision open", True, "attention"
     if waiting - {"draft", "pending"}:
         return "Reply waiting", True, "attention"  # an agent reply answers the thread's newest human message
-    if "draft" in waiting:
-        return "Draft not sent", True, "attention"
-    if "pending" in waiting:
+    if waiting & {"draft", "pending"}:  # a stored message no hand-off lists reads as sent
         return "With the agent", False, "running"
     if fact.get("accepted"):
         return "Accepted " + fact["accepted"][:7], False, "pass"

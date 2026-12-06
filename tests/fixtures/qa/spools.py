@@ -341,9 +341,13 @@ def all_resolved(spool):
     return None
 
 
-def unsent(spool):
-    """A saved comment never handed off: a draft."""
-    comment(spool, "qa-draft", "qa-browser-mango", "Mango", "filter-team", None, "Filter by region too?")
+def agent_done(spool):
+    """A sent comment the agent answered as done, as emit-reply.sh writes it with status done: nine seconds after the
+    comment, so its receipt reads Done in 9 s (threads #receipts)."""
+    root = comment(spool, "qa-done", "qa-browser-papaya", "Papaya", "filter-team", None, "Filter by region too?")
+    spool.add("handoff", "qa-done-handoff", "qa-browser-papaya", "Papaya", events=[root])
+    spool.agent_reply("qa-done-answer", root, "filter-team", "Done: the filter lists regions too.", status="done",
+                      change="edited #filter-team: regions", createdAt="2026-01-01T00:00:10Z")
     return None
 
 
@@ -633,6 +637,7 @@ THREADS = {
     "threads-waiting": waiting, "threads-question": thread_and_question, "threads-answer": question_only,
     "threads-answer-same": question_only, "threads-colors": three_statuses,
     "threads-video": no_events, "threads-video-box": no_events, "threads-video-chip": boxed_moment,
+    **{collection: agent_done for collection in ("threads-done", "threads-done-resolve", "threads-done-reply")},
 }
 VIDEO = ("threads-video", "threads-video-box", "threads-video-chip")
 THREADS_ON = {**{collection: SPEC for collection in ("threads-question", "threads-answer", "threads-answer-same")},
@@ -678,7 +683,7 @@ COLLECTIONS = {
     "qa-4": all_resolved,
     "qa-5": all_resolved,
     "qa-6": agent_replied,
-    "qa-7": unsent,
+    "qa-7": agent_done,
     "qa-10": with_agent,
     "qa-12": with_agent,
     "qa-18": stage_kept,
