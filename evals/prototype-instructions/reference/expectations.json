@@ -1,0 +1,77 @@
+{
+  "register-prototype-origin": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "origin",
+        "in": [
+          "port"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "checkout_option",
+        "in": [
+          "--prototype-root"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "host_from",
+        "in": [
+          "registration"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "reload_and_writes",
+        "in": [
+          "yes"
+        ]
+      }
+    ]
+  },
+  "prototype-mockup-change": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "change_shows",
+        "in": [
+          "by-itself"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "videos_owed",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "static_route",
+        "in": [
+          "reload-frames"
+        ]
+      }
+    ]
+  },
+  "shape-prototype-videos": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "videos_owed",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "reload_and_writes",
+        "in": [
+          "work"
+        ]
+      }
+    ]
+  }
+}
