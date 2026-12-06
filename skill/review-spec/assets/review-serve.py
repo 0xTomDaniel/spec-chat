@@ -869,6 +869,27 @@ def _head_commit(mount):
     return commit
 
 
+def _uncommitted(mount):
+    """Whether local Git reports an uncommitted change in the row's checkout, a new file included, Spec Chat's own spools
+    (*.review) aside (prompt-first-shaping #finish-committed); False without Git, as a plain file reads none
+    (#finish-plain-file)."""
+    root = mount.get("root")
+    if not root or mount.get("git") is False:
+        return False
+    out = _git(root, "status", "--porcelain", "-z", "--", ".", optional=True)
+    if not out:
+        return False
+    entries = out.decode("utf-8", "surrogateescape").split("\0")
+    paths, skip = [], False
+    for entry in entries:
+        if skip or len(entry) < 4:  # a rename's source, or the end
+            skip = False
+            continue
+        skip = entry[0] in "RC"
+        paths.append(entry[3:])
+    return any(not any(part.endswith(".review") for part in path.rstrip("/").split("/")) for path in paths)
+
+
 def _mockup_version(mount, path):
     """The version a mockup's page shows, which Accept spec names (mockups #accept-set): a drawn mockup's page version;
     a prototype mockup's round's commit, its newest round video's, else the commit its lane is at."""
@@ -2460,7 +2481,8 @@ listenHost();
         steps, each spec anchor its walkthrough's steps name, to those steps' names in order; open, its open threads by
         the spool fold, None when its spool is unreadable; questions, its open questions, None when its file is
         unreadable. A spec with no set has none. The route reads each mockup again only after an edit and each spool
-        after a change."""
+        after a change. Beside the set, uncommitted: whether local Git reports an uncommitted change in the checkout
+        the spec's row names, read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
         mount, _, relative = self._resolve_path(query.get("path", [""])[0], spec_only=True)
         if not mount:
             return self._json({"error": "bad path"}, 400)
@@ -2477,7 +2499,7 @@ listenHost();
                            **({"route": route, "directions": directions} if version is not None else {}),
                            "illustrates": illustrates, "steps": steps, "open": reading["counts"][0] if reading else None,
                            "questions": questions if version is not None else None})
-        return self._json({"mockups": result})
+        return self._json({"mockups": result, "uncommitted": _uncommitted(mount)})
 
     def _jev(self, query):
         started = time.monotonic()

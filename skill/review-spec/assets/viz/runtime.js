@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -113,6 +113,8 @@ const state = {
   mockups: [],           // the spec's mockup set as the service last told it (#chip-source); null until it first answers
   mockupAsk: false,      // an HTTP page asks for its set, a mockup page its spec's, with each read; a page that is no spec is told so and stops
   mockupAsking: false,
+  uncommitted: false,    // the service read an uncommitted change in the lane's checkout with the set (#finish-committed)
+  stale: false,          // the agent edited the spec since this page loaded: it shows no longer the newest version
   mockupChips: '',       // what the drawn chips show, so a read that changes only open counts redraws none
   screenIndex: '[]',     // what the drawn Screens index shows (mockups #screen-index-live)
 };
@@ -485,7 +487,13 @@ async function requestMockups() {
       return showMockups([]);
     }
     const result = response.ok ? await response.json() : null;
-    if (result && Array.isArray(result.mockups)) showMockups(result.mockups.filter(mockupEntry));
+    if (result && Array.isArray(result.mockups)) {
+      // prompt-first-shaping #finish-committed: the service reads the lane checkout's Git state with each ask.
+      const moved = state.uncommitted !== (result.uncommitted === true);
+      state.uncommitted = result.uncommitted === true;
+      showMockups(result.mockups.filter(mockupEntry));
+      if (moved && !MOCKUP_SPEC) renderPanel();
+    }
   } catch (_) { /* offline: the set last told stands */
   } finally {
     state.mockupAsking = false;
@@ -1745,11 +1753,13 @@ function acknowledgedReplyCount(threads) {
 // With open TBDs the action is TBD open once settled; until then Next TBD sits beside Hand off.
 // `browser` counts only that browser's draft threads: its Hand off hands off only its own drafts.
 // `mockupOpen`, the open threads and questions of the spec's mockups (mockupOpen): the review settles only at 0 (mockups #accept-gate).
-function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 0) {
+// `changing`, a newer version than the page shows or an uncommitted change in the lane: it settles only without
+// (prompt-first-shaping #finish-ready).
+function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 0, changing = false) {
   const values = [...threads.values()];
   const drafts = values.filter(thread => browser ? thread.draftBy?.has(browser) || thread.draftBy?.has('') : thread.status === 'draft').length;
   const unsent = values.some(thread => thread.status === 'draft');
-  const settled = !unsent && mockupOpen === 0 && values.every(thread => thread.status === 'resolved');
+  const settled = !unsent && !changing && mockupOpen === 0 && values.every(thread => thread.status === 'resolved');
   const finish = !openTbds && settled;
   const tbd = openTbds > 0 && settled;
   return { drafts, openTbds, finish, tbd, nextTbd: openTbds > 0 && !tbd, enabled: drafts > 0 || finish || tbd };
@@ -1798,7 +1808,7 @@ function advanceTbd(st, open) {
 
 // Open TBDs and the addressed anchor share one highlight; the addressed one keeps it while it is the address.
 function renderHighlight() {
-  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups));
+  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
   if (COMMENT_UI) return handoffState; // the comment UI page draws on no page (shell #shell-review-actions)
   const openTbds = openTbdMarkers(document.querySelectorAll('[data-spec-tbd]'));
   const addressed = addressPlace();
@@ -5140,7 +5150,7 @@ const sendsAsWritten = () => true;
 
 function handoff() {
   if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
-  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups));
+  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
   const action = pageHandoffState(reviewed);
   if (action.tbd) return nextTbd();
   if (state.handoffPosting || !action.enabled) return;
@@ -5427,6 +5437,12 @@ async function watchSpec() {
     b.innerHTML = (moved ? 'Prototype' : MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(b);
+    // prompt-first-shaping #finish-current: Accept spec waits until the page shows the newest version; a plain file
+    // waits on threads and TBDs alone (#finish-plain-file).
+    if (!moved && state.transport.mode === 'http') {
+      state.stale = true;
+      renderPanel();
+    }
   }
   if (m) state.specMtime = state.specMtime || m;
 }
@@ -5739,11 +5755,14 @@ function pageHandoffState(action) {
 // prompt-first-shaping #finish-current: a spec page sends each message as written, so its bar holds no Hand off: Next
 // TBD while a TBD is open, Accept spec once the spec can be accepted, and a note saying what Accept spec waits on, the
 // first that holds: its open threads and its mockups' counted, as 2 open threads (the panel lists each mockup by its
-// screen, mockups #accept-gate); No open threads while only open TBDs or mockup questions remain; Ready to accept.
+// screen, mockups #accept-gate); Reload to see the newest version once the agent edited the spec; Agent is changing this
+// spec while the lane's checkout holds an uncommitted change; No open threads while only open TBDs or mockup questions
+// remain; Ready to accept.
 function specHandoffState(action) {
   const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
     + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
-  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : action.finish ? 'Ready to accept' : 'No open threads';
+  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : state.stale ? 'Reload to see the newest version'
+    : state.uncommitted ? 'Agent is changing this spec' : action.finish ? 'Ready to accept' : 'No open threads';
   return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }
 

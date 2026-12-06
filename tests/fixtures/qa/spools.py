@@ -341,6 +341,18 @@ def all_resolved(spool):
     return None
 
 
+def filters_edit(text):
+    """Agent edit on Report filters: a new paragraph at its end."""
+    return _replace(text, "</article>", '<p data-anchor="filter-region">Filters list regions too.</p>\n</article>')
+
+
+def resolved_uncommitted(spool):
+    """Every thread resolved, and the agent's edit left in the worktree, never committed (prompt-first-shaping
+    #acceptance-accept-uncommitted)."""
+    all_resolved(spool)
+    return filters_edit
+
+
 def agent_done(spool):
     """A sent comment the agent answered as done, as emit-reply.sh writes it with status done: nine seconds after the
     comment, so its receipt reads Done in 9 s (threads #receipts)."""
@@ -658,6 +670,7 @@ LANES = {
 SPEC_OF = {lane: page for lane, (_, _, page) in LANES.items() if page}
 SPEC_OF.update({collection: THREADS_ON.get(collection, LATER) for collection in THREADS})
 SPEC_OF.update({collection: spec for collection, (_, spec) in SHELL.items()})
+SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread")})
 
 # collection -> seeds the spool, returns the agent edit applied now (or None)
 COLLECTIONS = {
@@ -683,6 +696,9 @@ COLLECTIONS = {
     "qa-19": stage_reply,
     "qa-21": waiting_staged,
     "bar-dirty": uncommitted,
+    "accept-stale": all_resolved,
+    "accept-uncommitted": resolved_uncommitted,
+    "accept-open-thread": agent_done,
     **THREADS,
     **{collection: seed for collection, (seed, _) in SHELL.items()},
 }
@@ -864,6 +880,9 @@ def build(site, reset):
         _write(os.path.join(site, collection, OWN_CHROME_MOCKUP), OWN_CHROME_PAGE % collection)
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
+        # Committed, as an agent commits its edits before a reviewer can accept them (prompt-first-shaping #finish-committed).
+        subprocess.run(["git", "-C", os.path.join(site, collection), "add", "--", TEAM_PANEL], check=True)
+        subprocess.run(["git", "-C", os.path.join(site, collection), "commit", "-qm", "directions"], check=True)
     _write(os.path.join(site, "prototype-updated", PROTOTYPE_MOCKUP + WATCHED_COMMIT), "")
     for collection in ONE_SCREEN:
         for page in ONE_SCREEN_GONE:

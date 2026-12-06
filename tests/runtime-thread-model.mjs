@@ -177,7 +177,7 @@ assert.deepEqual(allBlocks.map(b => b.classList.contains('hx-tbd-open')), [true,
 renderTbdHighlight(fakeRoot(allBlocks), tbdHighlightBlocks([]));
 assert.deepEqual(allBlocks.map(b => b.classList.contains('hx-tbd-open')), [false, false, false], 'highlight clears when no open TBD remains');
 assert.match(runtime, /renderTbdHighlight\(document, tbdHighlightBlocks\(openTbds\)\.concat\(/, 'the panel renders the open TBD highlight');
-assert.equal((runtime.match(/const \w+ = reviewHandoffState\(state\.threads, openTbdCount\(\), state\.reviewer\??\.browser, mockupOpen\(state\.mockups\)\);/g) || []).length, 2, 'render and activation gate eligibility on open TBD markers and the mockup set\'s open threads and questions');
+assert.equal((runtime.match(/const \w+ = reviewHandoffState\(state\.threads, openTbdCount\(\), state\.reviewer\??\.browser, mockupOpen\(state\.mockups\), state\.stale \|\| state\.uncommitted\);/g) || []).length, 2, 'render and activation gate eligibility on open TBD markers, the mockup set\'s open threads and questions, and a newer version or uncommitted change');
 // shell #shell-review-actions-rule: the comment UI page gates them by the same rule, on the questions its held page publishes.
 assert.match(runtime, /function openTbdCount\(\) \{ return COMMENT_UI \? pageQuestions\(\)\.length : openTbdMarkers\(document\.querySelectorAll\('\[data-spec-tbd\]'\)\)\.length; \}/, 'open TBD markers on a page, its published questions on the comment UI page');
 // Next TBD: one position shared with TBD open, beside Hand off on desktop and mobile.

@@ -220,6 +220,15 @@ path = "{review}/tbd-open-jump/docs/specs/report.spec.html"
 path = "{review}/tbd-open-wrap/docs/specs/report.spec.html"
 [nav.acceptance-mobile-composer]
 path = "{review}/mobile-composer/docs/specs/report.spec.html"
+# When Accept spec waits (prompt-first-shaping #finish-current): Report filters, no open TBD. accept-stale: its one thread
+# resolved; the agent edits the spec while the review panel is open. accept-uncommitted: so too, with the agent's edit
+# uncommitted in its worktree. accept-open-thread: its one thread answered as done (reset.sh, spools.py).
+[nav.acceptance-accept-stale]
+path = "{review}/accept-stale/docs/specs/later-only.spec.html"
+[nav.acceptance-accept-uncommitted]
+path = "{review}/accept-uncommitted/docs/specs/later-only.spec.html"
+[nav.acceptance-accept-open-thread]
+path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
 # viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
 # on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The

@@ -472,6 +472,9 @@ try {
   await phoneScreens.waitForURL(`${service}/specs/mockups/screens/02-weekly-report.mockup.html?base=main`);
   await phoneScreens.close();
 
+  // The agent commits the screens it added: Accept spec waits on no uncommitted change (prompt-first-shaping #finish-committed).
+  git('add', '--', 'docs/specs/mockups/screens/03-settings.mockup.html', 'docs/specs/mockups/screens/04-empty-state.mockup.html');
+  git('commit', '-qm', 'screens added');
   // A spec with no set: no chip, and Accept spec names no mockup.
   const plain = await open(desktop, 'plain');
   // #acceptance-screen-index-none: no Screens index, and the first section follows the header.

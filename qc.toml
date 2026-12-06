@@ -421,3 +421,18 @@ covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js
 command = "node tests/runtime-conversation.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."prompt-first-shaping#acceptance-accept-stale"]
+command = "node tests/runtime-spec-surface.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-spec-surface.mjs", "tests/fixtures/qa"]
+
+[demo."prompt-first-shaping#acceptance-accept-uncommitted"]
+command = "node tests/runtime-spec-surface.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-spec-surface.mjs", "tests/fixtures/qa"]
+
+[demo."prompt-first-shaping#acceptance-accept-open-thread"]
+command = "node tests/runtime-spec-surface.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-spec-surface.mjs", "tests/fixtures/qa"]
