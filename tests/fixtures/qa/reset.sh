@@ -64,6 +64,10 @@
 # bar-dirty's report spec carries the agent's edit uncommitted in its worktree (spools.py), so it differs from its head
 # (compared-range #acceptance-bar-dirty).
 #
+# accept-stale, accept-uncommitted, and accept-open-thread seed Report filters' threads (spools.py) as Accept spec's waits
+# read them (prompt-first-shaping #finish-current): every thread resolved, and so too with the agent's edit uncommitted
+# in the worktree; one thread the agent answered as done.
+#
 # The registry records a public base address, so the service, though on loopback, is public
 # and answers a page with no origin (served-pages #served-private): the test host (host.py)
 # serves the served-* collections' pages at its own address, in a frame with no origin. The review-second service's
@@ -129,7 +133,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   choice-press choice-phone choice-thread choice-again choice-change choice-reload
   choice-handoff choice-comment-mode
   anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice jev-down jev-move jev-move-all
-  clear-thread dismiss dismiss-reload not-a-rule bar-dirty
+  clear-thread dismiss dismiss-reload not-a-rule bar-dirty accept-stale accept-uncommitted accept-open-thread
   served-threads served-handoff served-index served-focus served-reload-handoff served-reload-outbox coverage-undeclared
   served-storage-service served-storage-return served-storage-stored served-storage-host-named
   host-draft host-starters host-handoff host-handoff-two host-reply host-live host-same-subject

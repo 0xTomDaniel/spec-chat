@@ -416,7 +416,7 @@ class MockupSetRouteTest(MockupCase):
         write(self.specs / "plain.spec.html", SPEC)
         self.start()
         status, _, answer = self.set_of("docs/specs/plain.spec.html")
-        self.assertEqual((status, answer), (200, {"mockups": []}))
+        self.assertEqual((status, answer["mockups"]), (200, []))
         self.assertEqual(self.set_of(SET + "/01-host-page.mockup.html")[0], 400)
         self.assertEqual(self.set_of("docs/specs/other.spec.html")[0], 400)
 

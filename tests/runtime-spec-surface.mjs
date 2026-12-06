@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -384,6 +384,41 @@ try {
       const { page, close } = await visit('tbd-later-handoff', 'later-only', PHONE, PHONE_OPTIONS);
       await page.waitForFunction(() => document.querySelector('.hx-toolbar #hx-handoff')?.checkVisibility(), null, { timeout: 6000 });
       assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
+      await close();
+    }
+    // #finish-current, the note's waits in their order: each spec below has no open TBD.
+    const settles = (page, note) => page.waitForFunction(note => document.getElementById('hx-drafts')?.textContent === note,
+      note, { timeout: 12000 });
+    // #acceptance-accept-open-thread: its one thread answered as done is still open: no Accept spec, 1 open thread.
+    {
+      const { page, close } = await visit('accept-open-thread', 'later-only', DESKTOP);
+      await openPanel(page);
+      await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent.startsWith('Done'), null, { timeout: 6000 });
+      assert.deepEqual(await bar(page), { note: '1 open thread', controls: [] }, 'a done thread holds Accept spec');
+      await close();
+    }
+    // #acceptance-accept-uncommitted: every thread resolved, the spec's edit uncommitted in the lane's checkout: no Accept
+    // spec, Agent is changing this spec.
+    {
+      const { page, close } = await visit('accept-uncommitted', 'later-only', DESKTOP);
+      await openPanel(page);
+      await settles(page, 'Agent is changing this spec');
+      assert.deepEqual(await bar(page), { note: 'Agent is changing this spec', controls: [] }, 'an uncommitted change holds Accept spec');
+      await close();
+    }
+    // #acceptance-accept-stale: every thread resolved, Accept spec offered; the agent edits the spec while the panel is
+    // open: no Accept spec, Reload to see the newest version (first, though the edit is also uncommitted).
+    {
+      const { page, close } = await visit('accept-stale', 'later-only', DESKTOP);
+      await openPanel(page);
+      await settles(page, 'Ready to accept');
+      assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
+      const spec = join(qaRoot, 'site/accept-stale/docs/specs/later-only.spec.html');
+      writeFileSync(spec, readFileSync(spec, 'utf8').replace('</article>', '<p data-anchor="filter-edit">The agent edits.</p>\n</article>'));
+      const later = Date.now() / 1000 + 2;
+      utimesSync(spec, later, later);
+      await settles(page, 'Reload to see the newest version');
+      assert.deepEqual(await bar(page), { note: 'Reload to see the newest version', controls: [] }, 'a newer version holds Accept spec');
       await close();
     }
   }
