@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,10 @@ const freePort = () => new Promise(res => { const s = createServer(); s.listen(0
 const [port, prototypePort, productPort] = [await freePort(), await freePort(), await freePort()];
 const service = `http://127.0.0.1:${port}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended; SIGINT and SIGTERM exit
+// too, so the exit handlers run then as well (Playwright closes its browser on its own exit handler).
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
   QA_URL_REVIEW_PROTOTYPE: service };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
@@ -48,7 +52,7 @@ const ready = async url => {
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(port)]),
   start([join(fixture, 'prototype.py'), String(productPort)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 const product = await rewritingProduct(prototypePort, productPort);
 await ready(`${service}/prototype-frames/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
