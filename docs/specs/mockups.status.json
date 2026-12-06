@@ -263,20 +263,32 @@
       "pr": null
     },
     "acceptance-prototype-commit": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T172840Z-57742c0a",
+      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "tests": []
     },
     "acceptance-prototype-commit-working": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T172840Z-44f56efd",
+      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "tests": []
     },
     "acceptance-prototype-commit-root": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T172840Z-67e3d71a",
+      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "tests": []
     },
     "acceptance-prototype-commit-new": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 52,
+      "record": "20261206T172841Z-e2bd227f",
+      "commit": "64a424dacc380977614b9b9a563b3859caa555c6",
+      "tests": []
     },
     "acceptance-prototype-updated": {
       "status": "planned",
