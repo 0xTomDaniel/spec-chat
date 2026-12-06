@@ -366,15 +366,42 @@ def _shells(document):
     return tuple(shell for shell in shells if isinstance(shell, str) and shell != "null" and ORIGIN_RE.fullmatch(shell))
 
 
+def prototype_range(text):
+    """The ports box setup's --prototype-ports <first>-<last> names (review-service #box-setup), a range; None for
+    none or a malformed one, so prototype origins are addressed by host name (#prototype-proxy)."""
+    match = re.fullmatch(r"(\d{1,5})-(\d{1,5})", text) if isinstance(text, str) else None
+    first, last = (int(match.group(1)), int(match.group(2))) if match else (0, 0)
+    return range(first, last + 1) if 1 <= first <= last <= 65535 else None
+
+
+def _prototype_range(document):
+    """The range of prototype ports review-host records in [process] as prototype_ports, else None."""
+    process = document.get("process")
+    return prototype_range(process.get("prototype_ports") if isinstance(process, dict) else None)
+
+
+def lane_ports(rows, ports):
+    """review-service #prototype-proxy, by port: each lane's prototype port, {slug: port}, the port of `ports` a spec
+    row of its slug holds as prototype_port (#published-rows)."""
+    held = {}
+    for row in rows:
+        port = row.get("prototype_port")
+        if ports and not is_scope_row(row) and type(port) is int and port in ports:
+            held.setdefault(row["slug"], port)
+    return held
+
+
 class MountState:
     """The one mount list used by both command-line modes, the registry's scope rows, which serve no page, and its
     recorded public base address and shell origins."""
 
-    def __init__(self, records, path=None, public_base=None, shells=()):
+    def __init__(self, records, path=None, public_base=None, shells=(), ports=None):
         self.path = os.path.realpath(path) if path else None
         self._split(records)
         self.base = public_base
         self.shell_origins = tuple(shells)
+        self.ports = ports
+        self.reloaded = None  # called after each reload of the registry, as the service's prototype listeners follow it
         self.signature = self._signature() if self.path else None
 
     def _split(self, records):
@@ -403,7 +430,10 @@ class MountState:
         self._split(records)
         self.base = _public_base(document)
         self.shell_origins = _shells(document)
+        self.ports = _prototype_range(document)
         self.signature = signature
+        if self.reloaded:
+            self.reloaded()
         return self.records
 
     def public_base(self):
@@ -416,6 +446,12 @@ class MountState:
         #shell-setting-rule); box setup changes them with no restart."""
         self.snapshot()
         return self.shell_origins
+
+    def prototype_ports(self):
+        """The range of prototype ports box setup names, as of the registry now; None while prototype origins are
+        addressed by host name (review-service #prototype-proxy)."""
+        self.snapshot()
+        return self.ports
 
     def rows(self):
         """Every registered row as of the registry now, spec rows then scope rows (comment-layer #scope)."""
@@ -959,6 +995,20 @@ def prototype_lane(host, suffix, slugs):
     label, _, rest = name.rstrip(".").partition(".")
     slug = label.removesuffix(PROTOTYPE_LABEL)
     return slug if suffix and rest == suffix and slug in slugs and prototype_label(slug) == label else None
+
+
+def prototype_origin(address, slug, port=None):
+    """A lane's prototype origin (review-service #prototype-proxy), an absolute address ending in /, from the service's
+    own `address`: by port, its scheme and host at `port`, as https://box.example:7512/; by host name, with no port,
+    <slug>-prototype. before its host name, as http://<slug>-prototype.localhost:<port>/ for one private on loopback;
+    None when that address names an IP address off loopback, or the slug makes too long a label."""
+    at = urlsplit(address)
+    if port:
+        return "%s://%s:%d/" % (at.scheme, "[%s]" % at.hostname if ":" in at.hostname else at.hostname, port)
+    suffix, label = prototype_suffix(None, at.hostname), prototype_label(slug)
+    if not (suffix and label):
+        return None
+    return "%s://%s.%s%s/" % (at.scheme, label, suffix, ":%d" % at.port if at.port else "")
 
 
 def runs_spec_chat(body):
@@ -2907,16 +2957,11 @@ listenHost();
             return None
 
     def _prototype_origin(self, slug):
-        """The lane's prototype origin (review-service #prototype-proxy), an absolute address ending in /: the
-        service's own address with <slug>-prototype. before its host name, as http://<slug>-prototype.localhost:<port>/
-        for one private on loopback; None when its address names an IP address off loopback, or the slug makes too long
-        a label."""
-        suffix, label = self._prototype_suffix(), prototype_label(slug)
-        if not (suffix and label):
-            return None
-        base = self.server.mount_state.public_base()
-        scheme, port = (urlsplit(base).scheme, urlsplit(base).port) if base else ("http", self._request_port())
-        return "%s://%s.%s%s/" % (scheme, label, suffix, ":%d" % port if port else "")
+        """The lane's prototype origin (review-service #prototype-proxy), from the service's own address: by port, at
+        the port its rows hold, None while they hold none; else by host name (prototype_origin)."""
+        ports = self.server.mount_state.prototype_ports()
+        port = lane_ports(self.mounts, ports).get(slug) if ports else None
+        return None if ports and not port else prototype_origin(self._service_address(), slug, port)
 
     def _service_address(self):
         """The service's own address as a page at a prototype origin reaches it, with no last slash: its public base
@@ -2924,7 +2969,8 @@ listenHost();
         base = self.server.mount_state.public_base()
         if base:
             return base.rstrip("/")
-        host, port = self._own_host(), self._request_port()
+        # A prototype listener's request came in at a prototype port: the service's own is its main listener's.
+        host, port = self._own_host(), (self.server.main.server_port if self.server.main else self._request_port())
         return "http://%s%s" % ("[%s]" % host if ":" in host else host, ":%d" % port if port else "")
 
     def _service_origins(self):
@@ -2941,6 +2987,13 @@ listenHost();
     def _prototype_slug(self, host=None):
         """The slug of the lane whose prototype origin `host`, else the request's Host, names, while a spec row has
         that slug; else None. The service tells a prototype's request from one for its own pages by its host alone."""
+        ports = self.server.mount_state.prototype_ports()
+        if ports:  # by port: the lane holding the port the request reached, or the port of the host a front asks about
+            try:
+                port = (self.server.main and self.server.server_port) if host is None else urlsplit("//" + host).port
+            except ValueError:
+                return None
+            return next((slug for slug, held in lane_ports(self.mounts, ports).items() if held == port), None)
         host = (self.headers.get("Host") or "") if host is None else host
         return prototype_lane(host, self._prototype_suffix(), {row.get("slug") for row in self.mounts})
 
@@ -3123,7 +3176,8 @@ listenHost();
 
     def do_GET(self):
         slug = self._prototype_slug()
-        if slug:  # review-service #prototype-proxy: every route at a lane's prototype origin is its prototype's
+        # review-service #prototype-proxy: every route at a lane's prototype origin, or a prototype port, is its prototype's
+        if slug or self.server.main:
             return self._prototype(slug)
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
@@ -3214,6 +3268,7 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     own_host = None  # the host the service's address names, as it prints it (review-service #prototype-proxy)
+    main = None  # a prototype listener's main listener (PrototypeListener)
 
     def __init__(self, *args, **kwargs):
         self.started = time.monotonic()  # /api/status uptime_seconds counts from here (review-service #steady-status)
@@ -3230,6 +3285,55 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
         finally:
             with self._connections_lock:
                 self.connections -= 1
+
+
+class PrototypeListener(ReviewThreadingHTTPServer):
+    """review-service #prototype-proxy, by port: the service listening at a lane's prototype port as it listens for its
+    own pages, its bind, handler, and state its `main` listener's."""
+
+    own_host = property(lambda self: self.main.own_host)
+
+    def __init__(self, main, port):
+        self.main = main
+        super().__init__((main.server_address[0], port), MountHandler)
+
+    def __getattr__(self, name):
+        return getattr(self.main, name)
+
+
+class PrototypeListeners:
+    """The service's prototype listeners, one at each port of the range a lane holds, following the registry: a port
+    a lane takes opens as the registry names it, and one no lane holds closes."""
+
+    def __init__(self, main):
+        self.main, self.open, self.lock = main, {}, threading.Lock()
+
+    def sync(self):
+        state = self.main.mount_state
+        held = set(lane_ports(state.records, state.ports).values())
+        with self.lock:
+            for port in set(self.open) - held:
+                self._close(self.open.pop(port))
+            for port in sorted(held - set(self.open)):
+                try:
+                    listener = PrototypeListener(self.main, port)
+                except OSError as exc:
+                    print("review-serve: prototype port %d: %s" % (port, exc), file=sys.stderr, flush=True)
+                    continue
+                self.open[port] = listener
+                threading.Thread(target=listener.serve_forever, name="spec-chat-prototype-%d" % port,
+                                 daemon=True).start()
+
+    @staticmethod
+    def _close(listener):
+        threading.Thread(target=lambda: (listener.shutdown(), listener.server_close()), daemon=True).start()
+
+    def close(self):
+        with self.lock:
+            for listener in self.open.values():
+                listener.shutdown()
+                listener.server_close()
+            self.open.clear()
 
 
 def _rss_bytes():
@@ -3300,7 +3404,8 @@ def main(argv=None):
         except (OSError, ValueError) as exc:
             print("review-serve: %s" % exc, file=sys.stderr)
             return 2
-        state = MountState(records, args.registry, _public_base(document), _shells(document))
+        state = MountState(records, args.registry, _public_base(document), _shells(document),
+                           _prototype_range(document))
     else:
         try:
             state = MountState([_single_mount(args.root)])
@@ -3321,6 +3426,9 @@ def main(argv=None):
     server.jev = JevService(api_key=lambda: jev_provider(server.state_dir),
                             llm_model=lambda: jev_llm_model(server.state_dir), runs=runs)
     server.wake_controller = WakeController(server, runs)
+    prototypes = PrototypeListeners(server)
+    state.reloaded = prototypes.sync
+    prototypes.sync()
     wake_thread = threading.Thread(target=server.wake_controller.run, name="spec-chat-wake", daemon=True)
 
     def stopped(signum, frame):
@@ -3344,6 +3452,7 @@ def main(argv=None):
             signal.signal(signal.SIGTERM, previous)
         server.wake_controller.stop()
         wake_thread.join(timeout=1)
+        prototypes.close()
         server.server_close()
         server.jev.stop()
     return 0
