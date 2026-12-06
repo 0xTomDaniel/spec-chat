@@ -2681,11 +2681,12 @@ listenHost();
             return self._json({"error": "a human status is resolved"}, 400)
         if placed is not None:
             if event_name == "handoff" and not isinstance(event.get("events"), list):
-                # A host page hands off its drafts only; a hand-off with no list is Accept spec (comment-layer #ui-same).
+                # A host page's hand-off lists the message it sends; one with no list is Accept spec (comment-layer #ui-same).
                 return self._json({"error": "a host page's hand-off lists its events"}, 400)
             event = placed_event(event, placed)
         elif event_name == "handoff" and not isinstance(event.get("events"), list) and _set_page(mount, page):
-            # A mockup page's Hand off never becomes Accept spec: that is the spec page's, over its set (mockups #review).
+            # A mockup page's hand-off lists the message it sends and never becomes Accept spec: that is the spec page's,
+            # over its set (mockups #review).
             return self._json({"error": "a mockup page's hand-off lists its events"}, 400)
         # The page names the event (review-state #live-save); unnamed posts take the service clock.
         name = query.get("name", ["%d-%s-%s.json" % (time.time_ns(), event_name, event_id)])[0]
