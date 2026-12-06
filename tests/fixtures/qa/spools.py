@@ -166,6 +166,15 @@ CONVENTION = ("rule-loading", "story-learn", "Every loading state uses the desig
 # reset's project (reset.sh), its rule check each reset's own key: no earlier reset's answer matches it.
 HELD = {"rule-pending": ("export-wait", "The export button waits until the totals have loaded.", None),
         "rule-answer": ("export-ready", "The export button shows once the totals have loaded.", 5)}
+# Jev collections (jev-suggestions #neutral-questions, #orphan): jev-down's Weekly report gains, in the working tree, a
+# criterion of its own (JEV_DOWN: anchor, story, text), whose coverage question the fixture's Jev and its general LLM
+# both fail (serve.py), so it reads Jev unavailable. In jev-move and jev-move-all, Papaya's sent comments quote passages
+# an edit moved to the behavior section under new anchors, removing their own (MOVED: quote -> its anchor before, its
+# anchor now); the fixture's Jev answers each one's orphan question with the section it moved to, so its thread offers
+# Move comment here; jev-move-all's also holds a thread on the totals criterion, which no edit moved.
+JEV_DOWN = ("report-print", "story-totals", "The report prints its weekly totals on one page.")
+MOVED = {"The totals row stays pinned under the weekly table header.": ("totals-row", "totals-pinned"),
+         "The downloaded file names the week it was exported for.": ("export-file", "export-week")}
 
 
 @functools.cache
@@ -281,6 +290,28 @@ def on_sentence(edit):
 
 def no_events(spool):
     return None
+
+
+def jev_down(spool):
+    """No events; the JEV_DOWN criterion added after Weekly report's last criterion."""
+    anchor, story, text = JEV_DOWN
+    line = '<p data-acceptance-criterion data-anchor="%s" data-story="%s">%s</p>\n' % (anchor, story, text)
+    return lambda page: _replace(page, EXPORT_LINE, EXPORT_LINE + line)
+
+
+def moved(count, other=False):
+    """Papaya's sent comments on the first `count` MOVED passages, then the edit that moved them; `other`: Mango's sent
+    comment on the totals criterion too."""
+    def seed(spool):
+        quotes = list(MOVED)[:count]
+        for index, quote in enumerate(quotes):
+            root = comment(spool, "qa-moved-%d" % index, *ME, MOVED[quote][0], quote, "Keep this as it reads.")
+            spool.add("handoff", "qa-moved-%d-handoff" % index, *ME, events=[root])
+        if other:
+            sent(spool, "qa-unmoved", OTHER, "report-totals", "Round the totals to whole units.")
+        moved_lines = "".join('<p data-anchor="%s">%s</p>\n' % (MOVED[quote][1], quote) for quote in quotes)
+        return lambda page: _replace(page, '<p data-anchor="export-schedule"', moved_lines + '<p data-anchor="export-schedule"')
+    return seed
 
 
 def uncommitted(spool):
@@ -678,6 +709,9 @@ COLLECTIONS = {
     "stale-page": no_events,
     "name-reply": no_events,
     "typed-kept": no_events,
+    "jev-down": jev_down,
+    "jev-move": moved(1),
+    "jev-move-all": moved(2, other=True),
     "qa-1": every_status,
     "qa-2": one_open,
     "advice": later_tbds,

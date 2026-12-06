@@ -341,6 +341,20 @@ path = "{review}/agent-scan/docs/specs/report.spec.html"
 path = "{review}/name-reply/docs/specs/report.spec.html"
 [nav.acceptance-typed-kept]
 path = "{review}/typed-kept/docs/specs/report.spec.html"
+# Jev collections (tests/fixtures/qa/spools.py JEV_DOWN, MOVED; serve.py answers them):
+# - neutral: jev-down's report spec holds the criterion "The report prints its weekly totals on one page.", whose
+#   coverage question the fixture's Jev and general LLM both fail. Open its Jev marker's popover, then hover its note:
+#   Jev unavailable, muted, its sentence shown on hover. Comment stays available.
+# - move: jev-move's spec holds Papaya's sent comment on a passage the agent moved to the behavior section, removing its
+#   anchor. Open the review panel: under that thread's first message Jev reads Possibly moved to; press Move comment here.
+# - move-all: jev-move-all's holds two such comments and Mango's on the totals criterion. Open the review panel and
+#   press Move all (2) in the conversation.
+[nav.acceptance-neutral]
+path = "{review}/jev-down/docs/specs/report.spec.html"
+[nav.acceptance-move]
+path = "{review}/jev-move/docs/specs/report.spec.html"
+[nav.acceptance-move-all]
+path = "{review}/jev-move-all/docs/specs/report.spec.html"
 # spec-page-design #acceptance-icons, #acceptance-icons-dock, #acceptance-receipt-case: qa-1's report spec holds a
 # draft, a handed-off, a replied, and a resolved thread (spools.py every_status). Its page opens with the review panel
 # closed; the thread dock is the column of buttons at the top right, its first the one named "Open review sidebar".

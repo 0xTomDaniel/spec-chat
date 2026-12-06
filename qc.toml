@@ -64,3 +64,173 @@ covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js
 [demo."review-service#acceptance-wake"]
 command = "python3 tests/review-host-wake.py WakeHeaderHttpTest.test_a_sent_comment_wakes_the_owner_for_its_hand_off"
 covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
+
+[demo."review-state#acceptance-live-comment"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-live-concurrent"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-live-concurrent-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-name"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-name-collision"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-name-collision-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-edit-race"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-edit-race-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-lost-response"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-handoff-own-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-offline-save"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-offline-reconnect"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-offline-reconnect-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-offline-closed"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-offline-closed-other"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-no-presence"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-local-file"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."jev-suggestions#acceptance-neutral-off"]
+command = "node tests/runtime-review-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-live.mjs"]
+
+[demo."review-state#acceptance-anchor-stale-page"]
+command = "node tests/runtime-review-place.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-review-place.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-receipt-draft"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-focus-reply"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-video-moment"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-video-box"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."threads#acceptance-stage-tag"]
+command = "node tests/runtime-conversation.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-conversation.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-handoff"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-reload-handoff"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-reload-outbox"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-storage-service"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-storage-return"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-storage-stored"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-storage-host-named"]
+command = "node tests/runtime-served-host.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-served-host.mjs", "tests/fixtures/qa"]
+
+[demo."jev-suggestions#acceptance-neutral"]
+command = "node tests/runtime-jev-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/jev.py", "tests/runtime-jev-page.mjs", "tests/fixtures/qa"]
+
+[demo."jev-suggestions#acceptance-move"]
+command = "node tests/runtime-jev-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/jev.py", "tests/runtime-jev-page.mjs", "tests/fixtures/qa"]
+
+[demo."jev-suggestions#acceptance-move-all"]
+command = "node tests/runtime-jev-page.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/jev.py", "tests/runtime-jev-page.mjs", "tests/fixtures/qa"]
