@@ -1365,6 +1365,34 @@ cursor_name = ".cursor-test"
         plain = self.run_cli(*self.register_args(long, slug="a" * 54), state=long)
         self.assertEqual(plain.returncode, 0, plain.stderr)
 
+    def test_the_lane_command_names_the_checkout_its_prototype_runs_from(self):
+        """review-service #lane-command-prototype-root, #published-rows, mockups #acceptance-prototype-commit-root:
+        --prototype-root beside --prototype records the checkout on the row as prototype_root, its absolute path;
+        registering again changes it, a registration without it keeps it, '' clears it, and a path that is no directory
+        is refused."""
+        help_text = self.run_cli("register", "--help")
+        self.assertIn("--prototype-root PATH", help_text.stdout)
+        state, first, second = self.work / "state", self.work / "checkout-a", self.work / "checkout-b"
+        first.mkdir()
+        second.mkdir()
+        named = self.run_cli(*self.register_args(state, prototype="http://127.0.0.1:5173", prototype_root=str(first) + "/"),
+                             state=state)
+        self.assertEqual(named.returncode, 0, named.stderr)
+        self.assertEqual(self.registry(state)["resource"][0]["prototype_root"], str(first.resolve()))
+        again = self.run_cli(*self.register_args(state, prototype_root=str(second)), state=state)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        kept = self.run_cli(*self.register_args(state), state=state)
+        self.assertEqual(kept.returncode, 0, kept.stderr)
+        rows = self.registry(state)["resource"]
+        self.assertEqual([(r["prototype"], r["prototype_root"]) for r in rows], [("http://127.0.0.1:5173", str(second.resolve()))])
+        refused = self.run_cli(*self.register_args(state, prototype_root=str(self.work / "absent")), state=state)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("prototype root must be", refused.stderr)
+        cleared = self.run_cli(*self.register_args(state, prototype_root=""), state=state)
+        self.assertEqual(cleared.returncode, 0, cleared.stderr)
+        self.assertNotIn("prototype_root", self.registry(state)["resource"][0])
+        self.assertEqual(self.registry(state)["resource"][0]["prototype"], "http://127.0.0.1:5173")
+
     def test_proof_rejects_wrong_bytes(self):
         resource = review_host.parse_resource_spec(
             self.resource(), "owner", "checker", ".cursor-test", "ann45", None

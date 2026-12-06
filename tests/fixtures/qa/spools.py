@@ -116,8 +116,16 @@ DIRECTIONS_LIST = ('<ul data-mockup-directions data-anchor="directions">\n'
                    '<li data-direction="table"%s data-gives-up="on a phone the three weeks squeeze into narrow columns.">Team table</li>\n'
                    '</ul>')
 WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtures", "weekly-totals.json")
+# The commit a prototype runs from (mockups #prototype-commit): prototype-commit-working's checkout holds an uncommitted
+# change to the prototype's code (PROTOTYPE_WORKING); prototype-commit-root's row names, as the lane command's
+# --prototype-root does, a checkout of its own, a clone of the lane's worktree one commit ahead of it, outside the site
+# (PROTOTYPE_ROOTS, prototype_checkout, reset.sh).
+PROTOTYPE_WORKING = ("prototype-commit-working",)
+PROTOTYPE_ROOTS = ("prototype-commit-root",)
+PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
-              "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS
+              "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
+    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
 OWN_CHROME_PAGE = """<!doctype html>
@@ -805,6 +813,21 @@ def write_prototype(root, collection):
                 os.utime(os.path.join(videos, name), (STAMP / 10**9 + at, STAMP / 10**9 + at))
 
 
+def prototype_checkout(site, collection):
+    """The checkout the prototype of `collection` runs from (PROTOTYPE_ROOTS), beside the site, which holds collections
+    alone."""
+    return os.path.join(os.path.dirname(site), "prototype-checkouts", collection)
+
+
+def write_prototype_root(root, checkout):
+    """The checkout the prototype of the collection at `root` runs from (PROTOTYPE_ROOTS): a clone of it, one commit
+    ahead."""
+    subprocess.run(["git", "clone", "-q", root, checkout], check=True)
+    with open(os.path.join(checkout, PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+        stream.write("round 3: the prototype's own checkout\n")
+    subprocess.run(["git", "-C", checkout, "commit", "-qam", "round 3: the prototype's own checkout"], check=True)
+
+
 def kept_table(text):
     """The round after the reviewer's Pick of Team table (mockups #directions-next): the mockup's route is Team table's,
     its one region the table, and its walkthrough of the cards, its regions, and its directions list are gone."""
@@ -879,6 +902,11 @@ def build(site, reset):
         write_prototype(os.path.join(site, collection), collection)
     for collection in OWN_CHROME:
         _write(os.path.join(site, collection, OWN_CHROME_MOCKUP), OWN_CHROME_PAGE % collection)
+    for collection in PROTOTYPE_WORKING:
+        with open(os.path.join(site, collection, PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+            stream.write("the agent's change, not yet committed\n")
+    for collection in PROTOTYPE_ROOTS:
+        write_prototype_root(os.path.join(site, collection), prototype_checkout(site, collection))
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
     _write(os.path.join(site, "prototype-updated", PROTOTYPE_MOCKUP + WATCHED_COMMIT), "")

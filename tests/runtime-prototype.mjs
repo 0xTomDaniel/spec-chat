@@ -133,6 +133,16 @@ const threads = page => page.evaluate(() => [...document.querySelectorAll('#hx-t
 const framePins = (page, viewport) => inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot
   .querySelectorAll('.hx-pin') || [])].map(pin => { const r = pin.getBoundingClientRect(); return { status: pin.dataset.s, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
 
+// mockups #prototype-commit: the top line's Prototype at, its words, the full id its id's title, and whether it sits
+// right after the compared range on its row.
+const protoCommit = page => page.evaluate(() => {
+  const line = document.getElementById('hx-proto-commit'), copy = document.getElementById('hx-range-copy');
+  if (!line) return null;
+  const [a, b] = [line.getBoundingClientRect(), copy.getBoundingClientRect()];
+  return { text: line.textContent, title: line.querySelector('.hx-range-id').title,
+    beside: copy.nextElementSibling === line && a.left >= b.right - 0.5 && Math.abs(a.top - b.top) < 2 };
+});
+
 // #acceptance-prototype-frames: the route running in a desktop frame and a phone frame side by side, each labeled with
 // its viewport, under the top line and the step bar; each frame at its viewport's width, held by the page, as served
 // through the review service's prototype proxy at the lane's prototype origin with the comment layer's script added,
@@ -197,6 +207,9 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
   // #before-new: the row's base holds no Weekly report: New since the base, no Before.
   assert.equal(await page.locator('#hx-range-copy').textContent(), 'New since the base');
   assert.equal(await page.locator('#hx-mockup-before').count(), 0);
+  // #acceptance-prototype-commit, #acceptance-prototype-commit-new: beside New since the base, Prototype at the commit
+  // the prototype runs from, the lane worktree's clean head, its second round, by its short id, the full id its title.
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + round2.slice(0, 7), title: round2, beside: true });
   // #step-press is the page's: a step pressed in the bar moves both frames, by the step's actions.
   await page.click('#hx-steps .hx-step[data-step="export"]');
   await until(async () => await inFrame(page, 'desktop', () => !document.getElementById('export-dialog').hidden)
@@ -217,8 +230,30 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
     comment: getComputedStyle(document.getElementById('hx-mode')).display,
   }));
   assert.deepEqual(before, { commit: round1, frames: true, pressed: 'true', comment: 'none' });
+  // #prototype-commit: beside a compared range that offers Before too.
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + round2.slice(0, 7), title: round2, beside: true });
   await page.click('#hx-mockup-after');
   assert.deepEqual(await page.evaluate(() => [document.getElementById('hx-round-before'), document.querySelector('.hx-mockup').hidden]), [null, false]);
+  await page.close();
+}
+
+// #acceptance-prototype-commit-working: the checkout the prototype runs from holds an uncommitted change to its code: the
+// top line reads Prototype at working copy of its head.
+{
+  const page = await open('prototype-commit-working');
+  const head = git('prototype-commit-working', 'rev-parse', 'HEAD');
+  assert.notEqual(git('prototype-commit-working', 'status', '--porcelain'), '', 'the fixture checkout holds a change');
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at working copy of ' + head.slice(0, 7), title: head, beside: true });
+  await page.close();
+}
+
+// #acceptance-prototype-commit-root: the lane names, as --prototype-root does, a checkout of its own a commit ahead of
+// the spec's worktree: the top line names that checkout's commit.
+{
+  const page = await open('prototype-commit-root');
+  const checkout = execFileSync('git', ['-C', join(qaRoot, 'prototype-checkouts', 'prototype-commit-root'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.notEqual(checkout, git('prototype-commit-root', 'rev-parse', 'HEAD'), 'the fixture checkout is at another commit');
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + checkout.slice(0, 7), title: checkout, beside: true });
   await page.close();
 }
 
@@ -516,6 +551,7 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   assert.deepEqual(await page.evaluate(() => [document.querySelector('.hx-proto-down strong').textContent,
     document.querySelector('.hx-proto-down code').textContent, document.querySelectorAll('.hx-proto-frame').length]),
   ['Prototype not running', '/reports/weekly', 0]);
+  assert.equal(await protoCommit(page), null, 'a prototype not running names no commit (#prototype-commit)');
   if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
   await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
   assert.equal((await threads(page)).find(t => t.text === 'Show the change from last week?').where, 'Team panel · Step 2 Team open');

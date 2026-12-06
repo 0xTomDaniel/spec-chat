@@ -861,6 +861,8 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 # - prototype-down: open the review panel.
 # - prototype-updated: nothing to click. The fixture agent commits to the lane branch once the open page has first checked
 #   its file (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
+# - prototype-commit, prototype-commit-new, prototype-commit-working, prototype-commit-root: nothing to click; wait for
+#   both frames to show the report, then read the top line beside the compared range.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
 #   seconds, pause it, turn on Comment, click the video, type the value, save.
 [nav.acceptance-fidelity-rule]
@@ -879,6 +881,14 @@ path = "{review-prototype}/prototype-press/docs/specs/mockups/report-page/06-wee
 path = "{review-prototype}/prototype-down/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-updated]
 path = "{review-prototype}/prototype-updated/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-commit]
+path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-commit-new]
+path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-commit-working]
+path = "{review-prototype}/prototype-commit-working/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-prototype-commit-root]
+path = "{review-prototype}/prototype-commit-root/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-round-video]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-round-video-phone]
@@ -1483,6 +1493,16 @@ fixture = "spec_review_site"
 [entry.criteria.acceptance-prototype-down]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-prototype-updated]
+fixture = "spec_review_site"
+# prototype-frames' checkout is clean at its second round, which its base does not hold; prototype-commit-working's
+# holds an uncommitted change to the prototype's code; prototype-commit-root's row names a checkout a commit ahead.
+[entry.criteria.acceptance-prototype-commit]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-prototype-commit-new]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-prototype-commit-working]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-prototype-commit-root]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-round-video]
 fixture = "spec_review_site"
