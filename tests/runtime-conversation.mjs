@@ -18,11 +18,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
-// The set's light tokens as the runtime holds them, read as the review service reads them (tests/fixtures/design-set.py),
-// each color as a computed style reads it.
+// The set's tokens as the runtime holds them, read as the review service reads them (tests/fixtures/design-set.py).
 const { tokens: TOKENS } = JSON.parse(execFileSync('python3', [resolve(root, 'tests/fixtures/design-set.py')], { encoding: 'utf8' }));
-const LIGHT = Object.fromEntries([...TOKENS.match(/:root\s*\{([^}]*)\}/)[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
-const rgb = hex => 'rgb(' + hex.match(/^#(..)(..)(..)$/).slice(1).map(h => parseInt(h, 16)).join(', ') + ')';
 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const qaRoot = mkdtempSync(join(tmpdir(), 'conversation-'));
@@ -358,10 +355,17 @@ try {
   // agent_done): its receipt reads Done in 9 s, in the answered color, its bubble shows the waiting dot, and Resolve
   // shows on that bubble's row.
   page = await open('threads-done', { own: true });
+  // The set's action color and soft action color as the browser computes them from the set's tokens alone, on a blank
+  // page of the same device.
+  const blank = await browser.newContext(DESKTOP);
+  const set = await blank.newPage();
+  await set.setContent(`<style>${TOKENS}</style><p style="color: var(--ui-action); background-color: var(--ui-action-soft)">`);
+  const ACTION = await set.evaluate(() => { const p = getComputedStyle(document.querySelector('p')); return { color: p.color, soft: p.backgroundColor }; });
+  await blank.close();
   // In the answered color, the set's action color: its pin, and its thread in the closed panel's dock.
   assert.deepEqual(await page.evaluate(() => { const dock = getComputedStyle(document.querySelector('.hx-dock-thread'));
     return { pin: getComputedStyle(document.querySelector('.hx-pin')).backgroundColor, dock: [dock.borderTopColor, dock.color, dock.backgroundColor] }; }),
-  { pin: rgb(LIGHT['--ui-action']), dock: [rgb(LIGHT['--ui-action']), rgb(LIGHT['--ui-action']), rgb(LIGHT['--ui-action-soft'])] }, 'Done in the answered color');
+  { pin: ACTION.color, dock: [ACTION.color, ACTION.color, ACTION.soft] }, 'Done in the answered color');
   await openPanel(page);
   entries = await conversation(page);
   assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts, e.dot]), [['me', ['Filter by region too?'], ['Done in 9 s'], true]]);
