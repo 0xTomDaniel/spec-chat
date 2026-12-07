@@ -133,8 +133,11 @@ try {
   }
   assert.equal(await a.page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open')), true, 'the panel is open');
   assert.equal(await a.page.evaluate(() => [...document.querySelectorAll('.hx-panel button')].some(b => b.checkVisibility() && /hand off/i.test(b.textContent))), false, 'no Hand off button');
-  const sentIds = spoolEvents().filter(e => ['comment', 'reply'].includes(e.body.event)).map(e => e.body.id);
-  assert.deepEqual(spoolEvents().filter(e => e.body.event === 'handoff').map(e => e.body.events), sentIds.map(id => [id]), 'one hand-off per comment, listing it');
+  // The page shows Sent from its outbox, which posts each message's hand-off after it: read once each one is stored.
+  const handed = await listed(spoolEvents, events => events.filter(e => ['comment', 'reply'].includes(e.body.event))
+    .every(m => events.some(e => e.body.event === 'handoff' && e.body.events.includes(m.body.id))), 'each message\'s hand-off');
+  const sentIds = handed.filter(e => ['comment', 'reply'].includes(e.body.event)).map(e => e.body.id);
+  assert.deepEqual(handed.filter(e => e.body.event === 'handoff').map(e => e.body.events), sentIds.map(id => [id]), 'one hand-off per comment, listing it');
 
   // #acceptance-handoff-own-other: B types a comment on another block without sending it; A's page shows no thread of B's.
   await b.page.click('#hx-mode');
@@ -187,7 +190,9 @@ try {
   // page shows both threads on that block, each once, each with its author's name.
   await new Promise(r => setTimeout(r, 1000 - Date.now() % 1000)); // at the start of a second
   await Promise.all([comment(a.page, EXPORT, 'same second from A'), comment(b.page, EXPORT, 'same second from B')]);
-  const sameSecond = spoolEvents().filter(e => /^same second/.test(e.body.text || ''));
+  // Each page shows its comment from its outbox before the service stores it: read the spool once it holds both.
+  const sameSecond = (await listed(spoolEvents, events => events.filter(e => /^same second/.test(e.body.text || '')).length >= 2, 'both same-second comments'))
+    .filter(e => /^same second/.test(e.body.text || ''));
   assert.equal(new Set(sameSecond.map(e => e.name.slice(0, 10))).size, 1, 'sent in the same second');
   assert.deepEqual(sameSecond.map(e => e.body.anchorId), ['report-export', 'report-export'], 'on the same block');
   const nameB = spoolEvents().find(e => e.body.text === 'edit by B').body.author;
@@ -309,7 +314,8 @@ try {
   await comment(localPage, TOTALS, 'sent from a plain folder');
   await waitThread(localPage, 'sent from a plain folder', "t.querySelector('.hx-receipt').textContent === 'Sent' && t.querySelector('.hx-receipt').dataset.s === 'pending'");
   const plainHuman = join(plain, 'report.spec.html.review/human');
-  const plainEvents = readdirSync(plainHuman).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8')));
+  const plainSpool = () => { try { return readdirSync(plainHuman).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8'))); } catch { return []; } };
+  const plainEvents = await listed(plainSpool, events => events.some(e => e.event === 'handoff'), 'the plain folder\'s comment and its hand-off');
   assert.deepEqual(plainEvents.map(e => e.event), ['comment', 'handoff'], 'the comment and its own hand-off');
   assert.deepEqual(plainEvents[1].events, [plainEvents[0].id]);
   await local.close();
@@ -347,7 +353,8 @@ try {
   await filePage.waitForFunction(() => /connected · local folder/.test(document.getElementById('hx-status')?.textContent || ''));
   await comment(filePage, EXPORT, 'sent from a plain file');
   await waitThread(filePage, 'sent from a plain file', "t.querySelector('.hx-receipt').textContent === 'Sent'");
-  const fileEvents = readdirSync(plainHuman).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8'))).filter(e => !plainEvents.some(p => p.id === e.id));
+  const fileEvents = (await listed(plainSpool, events => events.filter(e => e.event === 'handoff').length >= 2, 'the plain file\'s comment and its hand-off'))
+    .filter(e => !plainEvents.some(p => p.id === e.id));
   assert.deepEqual(fileEvents.map(e => [e.event, e.event === 'handoff' ? e.events : e.text]), [['comment', 'sent from a plain file'], ['handoff', [fileEvents[0].id]]], 'the comment and its own hand-off, in the folder');
   await file.close();
 
