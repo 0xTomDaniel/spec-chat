@@ -362,6 +362,15 @@ class CommentUIPageTest(HostedServiceCase):
         self.assertEqual(serve.MountState(self.records(), self.registry).shells(), ())
         self.assertEqual(self.mount_state.shells(), ("https://ok.example",))
 
+    def test_a_registry_rewritten_in_place_at_once_is_read_again(self):
+        """Box setup's change written just after a load, inside one coarse file-time tick and at the same size, so its
+        file's every stat field but the content may match the load's: the service reads it all the same."""
+        for _ in range(20):  # each round a load and a rewrite as close as they come
+            self.write_registry('[process]\nshells = ["https://aa.example"]\n\n' + self.spec_row)
+            state = serve.MountState(self.records(), self.registry, shells=("https://aa.example",))
+            self.write_registry('[process]\nshells = ["https://bb.example"]\n\n' + self.spec_row)
+            self.assertEqual(state.shells(), ("https://bb.example",))
+
 
 class PictureTest(HostedServiceCase):
     """threads #box-picture, review-service #store-pictures: a comment's picture travels with the comment, is kept once

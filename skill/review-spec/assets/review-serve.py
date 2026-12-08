@@ -455,7 +455,7 @@ class MountState:
         self.shell_origins = tuple(shells)
         self.ports = ports
         self.reloaded = None  # called after each reload of the registry, as the service's prototype listeners follow it
-        self.signature = self._signature() if self.path else None
+        self.signature = self._held(self._signature()) if self.path else None
 
     def _split(self, records):
         records = tuple(records)
@@ -468,6 +468,12 @@ class MountState:
         except OSError:
             return None
         return info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+    @staticmethod
+    def _held(signature):
+        """The signature a load is held under: none while its file time is racy (_settled), since a rewrite inside the
+        same coarse timestamp tick, as box setup's next change may be, can leave every field but the content alike."""
+        return signature if signature and _settled(signature[2]) else None
 
     def snapshot(self):
         if not self.path:
@@ -484,7 +490,7 @@ class MountState:
         self.base = _public_base(document)
         self.shell_origins = _shells(document)
         self.ports = _prototype_range(document)
-        self.signature = signature
+        self.signature = self._held(signature)
         if self.reloaded:
             self.reloaded()
         return self.records
