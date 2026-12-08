@@ -132,13 +132,19 @@ class ReviewStateCollections(unittest.TestCase):
 
     def test_every_collection_is_a_criterion_start(self):
         """reset.sh: each collection is a criterion's start, named by its qa.toml nav hint. A lane starts at its
-        service's review index, and a comment-layer collection may be proven by its browser test instead (below)."""
+        service's review index, and a comment-layer collection may be proven by its browser test instead (below). So is
+        the live loop's (spools.py LIVE_LOOP), driven only by tests/runtime-prototype.mjs: its front forwards the review
+        service's port and a prototype port the registry names from a second loopback address with a certificate of its
+        own, which no qa.toml service can be (one port each, and the front and the service each need the other's)."""
         hinted = started()
+        browser_test = (ROOT / "tests" / "runtime-prototype.mjs").read_text()
+        for collection in spools.LIVE_LOOP:
+            self.assertIn("/%s/" % collection, browser_test)
         lanes = set(spools.LANES)
         for folder in ("serve-plugged", "serve-sections"):
             lanes |= {row["slug"] for row in tomllib.loads((self.site.root / folder / "registry.toml").read_text())["resource"]}
         for collection in os.listdir(self.site.root / "site"):
-            if collection not in lanes and collection not in panes.COLLECTIONS:
+            if collection not in lanes and collection not in panes.COLLECTIONS and collection not in spools.LIVE_LOOP:
                 self.assertIn(collection, hinted)
 
     def test_a_resets_wake_log_holds_only_its_own_wakes(self):
@@ -990,19 +996,21 @@ class MockupCollections(unittest.TestCase):
         prototype collections are review-prototype's registry alone, which records no public base address, so each lane's
         prototype origin is <slug>-prototype.localhost; each row names where its lane's prototype answers, the
         fixture's product, but prototype-down's a closed port, the live ones' the product run live (spools.py
-        PROTOTYPE_LIVE), and prototype-own-chrome's that service itself, which also registers Report spec, the page its
+        PROTOTYPE_LIVE), live-no-channel's the product run with no connection kept open (NO_CHANNEL), and
+        prototype-own-chrome's that service itself, which also registers Report spec, the page its
         Report spec mockup frames."""
         site = Site()  # its own site: the service addresses are a reset's
         self.addCleanup(site.tmp.cleanup)
         site.reset(QA_URL_PROTOTYPE="http://127.0.0.1:7001", QA_URL_REVIEW_PROTOTYPE="http://127.0.0.1:7002",
-                   QA_URL_PROTOTYPE_LIVE="http://127.0.0.1:7003")
+                   QA_URL_PROTOTYPE_LIVE="http://127.0.0.1:7003", QA_URL_PROTOTYPE_QUIET="http://127.0.0.1:7004")
         registry = tomllib.loads((site.root / "serve-prototype" / "registry.toml").read_text())
         self.assertNotIn("process", registry)
         rows = {(row["slug"], row["spec"]): row.get("prototype") for row in registry["resource"]}
         self.assertEqual({slug for slug, _ in rows}, set(spools.PROTOTYPES))
         for (slug, spec), prototype in rows.items():
             self.assertEqual(prototype, {"prototype-down": "http://127.0.0.1:9", "prototype-own-chrome": "http://127.0.0.1:7002",
-                                         "prototype-updated": "http://127.0.0.1:7003", "prototype-write": "http://127.0.0.1:7003"}
+                                         "prototype-updated": "http://127.0.0.1:7003", "prototype-write": "http://127.0.0.1:7003",
+                                         "live-no-channel": "http://127.0.0.1:7004"}
                              .get(slug, "http://127.0.0.1:7001"), slug)
         self.assertEqual(sorted(spec for slug, spec in rows if slug == "prototype-own-chrome"),
                          ["docs/specs/report-page.spec.html", "docs/specs/report.spec.html"])

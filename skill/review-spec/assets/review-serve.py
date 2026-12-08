@@ -236,10 +236,71 @@ def _set_page(mount, relative):
     return os.path.isfile(os.path.join(mount["narrow_root"], *spec.split("/")))
 
 
-def stale_reason(root, narrow_root, spec):
-    """Why a row's spec cannot be reached (review-service #service-stale), else None. review-host uses this rule too."""
+class _RootChecks:
+    """Git's answers on a registry's repository roots, asked once per distinct root: its toplevel and, with
+    `bases`, whether each base its rows name resolves to a commit, in one rev-parse. A row whose collection or spec
+    file is missing is stale whatever Git says, so its base is never asked. When that call fails or answers
+    in any other form than one commit per base, the root falls back to one git call per question, so every answer
+    stays the one `rev-parse --show-toplevel` and `rev-parse --verify <base>^{commit}` give."""
+
+    def __init__(self, records, bases=False):
+        self._bases = {}
+        for raw in records if bases and isinstance(records, list) else ():
+            if not isinstance(raw, dict) or not all(isinstance(raw.get(key), str) for key in (
+                    "root", "narrow_root", "spec", "base")):
+                continue
+            root = os.path.realpath(raw["root"])
+            try:
+                spec = _normalise_spec(raw["spec"])
+            except ValueError:
+                continue
+            if os.path.isdir(os.path.realpath(raw["narrow_root"])) and os.path.isfile(
+                    os.path.join(root, *spec.split("/"))):
+                self._bases.setdefault(root, {})[raw["base"]] = None
+        self._answers = {}
+
+    def _ask(self, root):
+        if root not in self._answers:
+            bases = list(self._bases.get(root, ()))
+            if any(base.startswith("-") for base in bases):  # an option to rev-parse: asked on its own
+                bases = []
+            try:
+                asked = subprocess.run(("git", "-C", root, "rev-parse", "--show-toplevel",
+                                        *(base + "^{commit}" for base in bases)),
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            except OSError:  # no git binary: as _git(optional=True)
+                asked = subprocess.CompletedProcess((), 1, b"")
+            lines = asked.stdout.decode().split("\n")[:-1]
+            if not bases:  # the toplevel call alone, as stale_reason asked it
+                self._answers[root] = (None if asked.returncode else asked.stdout.decode().strip(), {})
+            elif not asked.returncode and len(lines) == 1 + len(bases) and all(
+                    re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", line) for line in lines[1:]):
+                self._answers[root] = (lines[0].strip(), dict.fromkeys(bases, True))
+            elif not lines:
+                # Git prints the toplevel before any base: printing nothing, it failed on the toplevel.
+                self._answers[root] = (None, {})
+            else:
+                top = _git(root, "rev-parse", "--show-toplevel", optional=True)
+                self._answers[root] = (None if top is None else top.decode().strip(), {})
+        return self._answers[root]
+
+    def toplevel(self, root):
+        """The worktree toplevel holding `root`, as Git prints it; None when Git cannot resolve one."""
+        return self._ask(os.path.realpath(root))[0]
+
+    def resolves(self, root, base):
+        """True when `base` names a commit in `root`'s repository."""
+        known = self._ask(os.path.realpath(root))[1]
+        if base not in known:
+            known[base] = _git(root, "rev-parse", "--verify", base + "^{commit}", optional=True) is not None
+        return known[base]
+
+
+def stale_reason(root, narrow_root, spec, roots=None):
+    """Why a row's spec cannot be reached (review-service #service-stale), else None. review-host uses this rule too.
+    `roots`, a _RootChecks, answers the Git question for a whole registry."""
     root = os.path.realpath(root)
-    if not os.path.isdir(root) or _git(root, "rev-parse", "--show-toplevel", optional=True) is None:
+    if not os.path.isdir(root) or (roots or _RootChecks(())).toplevel(root) is None:
         return "worktree is unreachable"
     if not os.path.isdir(os.path.realpath(narrow_root)):
         return "collection is missing"
@@ -260,6 +321,7 @@ def _resource_records(document, *, check_refs=False, trust=False):
     result = []
     ids = set()
     stable = set()
+    roots = _RootChecks(records, bases=check_refs)
     for raw in records:
         if not isinstance(raw, dict):
             raise ValueError("registry resource entry must be a table")
@@ -295,17 +357,13 @@ def _resource_records(document, *, check_refs=False, trust=False):
         spec_file = os.path.realpath(os.path.join(root, *spec.split("/")))
         # A stale row affects only itself: it stays listed, serves no page, and skips its filesystem checks.
         # Decided on every load, trusted reloads too, so routing and the index read one answer.
-        stale = stale_reason(root, narrow, spec)
+        stale = stale_reason(root, narrow, spec, roots)
         if stale and not trust:
             print("review-serve: warning: stale row %s: %s" % (rid, stale), file=sys.stderr, flush=True)
         if not trust and not stale:
             if not _inside(narrow, root, strict=True):
                 raise ValueError("resource roots are invalid: " + rid)
-            try:
-                top = os.path.realpath(_repo_root(root))
-            except (OSError, RuntimeError) as exc:
-                raise ValueError("resource root is not a Git worktree: " + rid) from exc
-            if root != top:
+            if root != os.path.realpath(Path(roots.toplevel(root)).resolve()):
                 raise ValueError("resource root must be the Git worktree toplevel: " + rid)
             if not _inside(spec_file, narrow, strict=True):
                 raise ValueError("resource spec is outside its collection: " + rid)
@@ -316,12 +374,7 @@ def _resource_records(document, *, check_refs=False, trust=False):
         if not SAFE_CURSOR_RE.fullmatch(raw["cursor_name"]):
             raise ValueError("invalid cursor name: " + raw["cursor_name"])
         if check_refs and not stale:
-            checked = subprocess.run(
-                ("git", "-C", root, "rev-parse", "--verify", raw["base"] + "^{commit}"),
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            if checked.returncode:
+            if not roots.resolves(root, raw["base"]):
                 raise ValueError("resource base is unresolved: " + raw["base"])
         resource = dict(raw)
         resource.update({
@@ -402,7 +455,7 @@ class MountState:
         self.shell_origins = tuple(shells)
         self.ports = ports
         self.reloaded = None  # called after each reload of the registry, as the service's prototype listeners follow it
-        self.signature = self._signature() if self.path else None
+        self.signature = self._held(self._signature()) if self.path else None
 
     def _split(self, records):
         records = tuple(records)
@@ -415,6 +468,12 @@ class MountState:
         except OSError:
             return None
         return info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+    @staticmethod
+    def _held(signature):
+        """The signature a load is held under: none while its file time is racy (_settled), since a rewrite inside the
+        same coarse timestamp tick, as box setup's next change may be, can leave every field but the content alike."""
+        return signature if signature and _settled(signature[2]) else None
 
     def snapshot(self):
         if not self.path:
@@ -431,7 +490,7 @@ class MountState:
         self.base = _public_base(document)
         self.shell_origins = _shells(document)
         self.ports = _prototype_range(document)
-        self.signature = signature
+        self.signature = self._held(signature)
         if self.reloaded:
             self.reloaded()
         return self.records
@@ -2180,7 +2239,7 @@ class MountHandler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", self.cross_origin)
             self.send_header("Access-Control-Expose-Headers",
                              "ETag, X-Spec-Chat-Wake, X-Spec-Chat-Shells, X-Spec-Chat-Commit, X-Spec-Chat-Prototype, "
-                             + STAGES_HEADER)
+                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER)
             self.send_header("Vary", "Origin")
         super().end_headers()
 
@@ -2642,7 +2701,8 @@ listenHost();
         the spool fold, None when its spool is unreadable; questions, its open questions, None when its file is
         unreadable. A spec with no set has none. The route reads each mockup again only after an edit and each spool
         after a change. Beside the set, uncommitted: whether local Git reports an uncommitted change in the checkout
-        the spec's row names, read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
+        the spec's row names, or in the checkout its prototype runs from when the lane names one of its own
+        (prototype_root), read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
         mount, _, relative = self._resolve_path(query.get("path", [""])[0], spec_only=True)
         if not mount:
             return self._json({"error": "bad path"}, 400)
@@ -2659,7 +2719,10 @@ listenHost();
                            **({"route": route, "directions": directions} if version is not None else {}),
                            "illustrates": illustrates, "steps": steps, "open": reading["counts"][0] if reading else None,
                            "questions": questions if version is not None else None})
-        return self._json({"mockups": result, "uncommitted": _uncommitted(mount)})
+        row = mount.get("slug") and _prototype_row(self.server.mount_state.rows(), mount["slug"])
+        checkout = row and row.get("prototype_root")
+        return self._json({"mockups": result, "uncommitted": _uncommitted(mount) or bool(
+            checkout and _uncommitted({"root": checkout}))})
 
     def _jev(self, query):
         started = time.monotonic()
@@ -2925,7 +2988,9 @@ listenHost();
         there, the page reads from its frames, whose routes say hello back only once they run (#prototype-unreachable,
         review-service #prototype-front). A prototype mockup's GET names, X-Spec-Chat-Prototype-Commit, the commit its
         prototype runs from, then working while its checkout holds an uncommitted change (#prototype-commit); a poll's
-        HEAD does not, so it asks Git nothing more."""
+        HEAD does not, so it asks Git nothing more. While a row names where the prototype answers, every answer names,
+        X-Spec-Chat-Prototype-Open, how many connections the prototype keeps open through the proxy now (OpenChannels),
+        so the page loads its frames again when a thread turns done only for a route with none (#prototype-reload-done)."""
         headers = {}
         commit = _head_commit(mount) if mount.get("git", True) else None
         if commit:
@@ -2936,6 +3001,8 @@ listenHost();
             route = self.command == "GET" and named and _mockup_page(_served_file(mount, relative))[5]
             down = origin and route and not prototype_answers(named)
             headers["X-Spec-Chat-Prototype"] = "down" if down else origin if origin and named else "none"
+            if named:
+                headers["X-Spec-Chat-Prototype-Open"] = str(self.server.channels.count(mount["slug"]))
             at = route and prototype_commit(self.server.mount_state.rows(), mount)
             if at:
                 headers["X-Spec-Chat-Prototype-Commit"] = at[0] + (" working" if at[1] else "")
@@ -3110,7 +3177,8 @@ listenHost();
         path = root + self.path
         upgrade = {word.strip().lower() for word in (self.headers.get("Connection") or "").split(",")}
         if "upgrade" in upgrade and self.headers.get("Upgrade"):
-            return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
+            with self.server.channels.held(slug):
+                return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
         try:
             sent = _request_body(self.headers, self.rfile)
         except ValueError:
@@ -3192,7 +3260,8 @@ listenHost();
             return
         if body is not None:
             return self.wfile.write(body)
-        self._relay(answer, upstream, chunked)
+        with self.server.channels.held(slug) if answer.length is None else contextlib.nullcontext():
+            self._relay(answer, upstream, chunked)
 
     def _relay(self, answer, upstream, chunked):
         """review-service #prototype-proxy: an answer passed on as it arrives, each part as the prototype sends it, for as
@@ -3347,6 +3416,28 @@ listenHost();
         return self._post_event(parse_qs(parsed.query), body)
 
 
+class OpenChannels:
+    """mockups #prototype-reload-done: the connections each lane's prototype keeps open through the proxy, by slug, each
+    counted while it lasts: its WebSockets and its answers streamed with no length."""
+
+    def __init__(self):
+        self.counts, self.lock = collections.Counter(), threading.Lock()
+
+    @contextlib.contextmanager
+    def held(self, slug):
+        with self.lock:
+            self.counts[slug] += 1
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.counts[slug] -= 1
+
+    def count(self, slug):
+        with self.lock:
+            return self.counts[slug]
+
+
 class ReviewThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -3357,6 +3448,7 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
         self.started = time.monotonic()  # /api/status uptime_seconds counts from here (review-service #steady-status)
         self.connections = 0  # open connections, each one request thread (review-service #steady-connections)
         self._connections_lock = threading.Lock()
+        self.channels = OpenChannels()  # each lane's prototype connections open through the proxy
         super().__init__(*args, **kwargs)
 
     def process_request_thread(self, request, client_address):
@@ -3379,6 +3471,7 @@ class PrototypeListener(ReviewThreadingHTTPServer):
     def __init__(self, main, port):
         self.main = main
         super().__init__((main.server_address[0], port), MountHandler)
+        self.channels = main.channels
 
     def __getattr__(self, name):
         return getattr(self.main, name)

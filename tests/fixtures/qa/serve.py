@@ -21,7 +21,9 @@ moved to (spools.py MOVED). A fixture agent edit pending beside a spec
 saving it was loaded before the edit. A fixture agent edit waiting beside a mockup (spools.py WATCHED) lands once
 the open page first checks its file for edits (a HEAD of its address), so the page loaded the mockup before the
 agent edited it; a fixture agent commit waiting beside a prototype mockup (spools.py WATCHED_COMMIT) lands the same way. In an answering collection (spools.py, name-reply) the
-agent answers each comment the page saves, so the page offers a reply. A service with no evidence provider tells
+agent answers each comment the page saves, so the page offers a reply; in the live loop (spools.py LIVE_LOOP) it makes
+the change each comment on the prototype mockup asks for, then answers it as done; in live-no-channel its commit
+answers the mockup's comment as done (spools.py NO_CHANNEL). A service with no evidence provider tells
 each page the stage of each lane spools.py STAGES names, as a provider's review facts would (threads #stage-tag-source),
 and asks no provider for it; a service with one, review-plugged, asks it. Everything else runs unchanged.
 """
@@ -138,6 +140,7 @@ def main(argv):
         stored = write(review, root, actor, name, event)
         if stored and fresh and actor == "human":
             spools.answer_comment(review[:-len(".review")], event)  # before the page hears the save
+            spools.change_on_comment(review[:-len(".review")], event)  # a second later
         return stored
 
     head = serve.MountHandler.do_HEAD
