@@ -10,8 +10,7 @@
 # - PORT, the review service's port on 127.0.0.1; default 8765. The service answers at http://127.0.0.1:$PORT.
 format = 2
 
-# The tagged tests, each with the criteria its header names (AGENTS.md Commands), running none; and the names
-# scripts/run-tests gives its two hooks: the prefix before each file's command, then the file; the results file.
+# The tagged tests (tag form: AGENTS.md Commands) and scripts/run-tests' two hooks: its header says what each does.
 tags = 'sh scripts/run-tests --criteria > "$OCTO_FEATHER_QC_TAGS"'
 
 [capture]

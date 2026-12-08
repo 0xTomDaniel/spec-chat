@@ -53,12 +53,11 @@ lines), one line each, `Criterion: <spec>#<anchor>`, in its comment syntax: `# C
 `data-acceptance-criterion` element of `docs/specs/<spec>.spec.html`; `tests/run-tests-criteria.py` fails any other.
 
 ```sh
-scripts/run-tests --criteria [FILE...]   # the run's tagged files and their criteria, as JSON; runs none
+scripts/run-tests --criteria [FILE...]
 ```
 
-`scripts/run-tests` has two hooks, `SPEC_CHAT_TEST_PREFIX` (words before each file's command, then the file) and
-`SPEC_CHAT_TEST_RESULTS` (a file of one JSON line per file run); its header says what each does, and the run is as
-it is without them.
+Its two hooks are `SPEC_CHAT_TEST_PREFIX` and `SPEC_CHAT_TEST_RESULTS`. What `--criteria` prints and what each hook
+does: the header of `scripts/run-tests`.
 
 ### Run a single test
 
