@@ -1,11 +1,33 @@
 #!/bin/sh
-# Usage: scripts/run-tests [FILE...]   (from the repo root)
+# Usage: scripts/run-tests [--criteria] [FILE...]   (from the repo root)
 # The one definition of the serial test run (`just check`, `just test FILE...`, CI, AGENTS.md Commands): every
 # tests/*.py, tests/*.sh, tests/*.mjs in that order (bytewise within each glob), or the files named in their order,
 # one process at a time. Every temp file of the run lives in one run directory (SPEC_CHAT_TEST_TMP, TMPDIR), so a
 # file that leaves a process naming it fails (tests/leftover-processes). Exits 1 when any file fails or leaves a process running. Under GitHub Actions each
 # file is a ::group:: and each failure an ::error:: annotation.
+# --criteria runs no test: it prints one JSON object, {"<file>": ["<spec>#<anchor>", ...]}, of each file of the run whose
+# header carries criteria (AGENTS.md Commands, Tag a test). Two hooks, each off when unset or empty:
+# SPEC_CHAT_TEST_PREFIX, whose words go before each file's command, then the file as one argument;
+# SPEC_CHAT_TEST_RESULTS, a file that gets one JSON line appended per file run,
+# {"case": <file>, "outcome": "passed"|"failed"|"error", "seconds": N}, with "why" unless passed; a file that leaves a
+# process running is an error.
 set -u
+criteria=""; [ "${1:-}" != --criteria ] || { criteria=1; shift; }
+[ $# -gt 0 ] || set -- tests/*.py tests/*.sh tests/*.mjs
+[ -z "$criteria" ] || exec python3 -c '
+import json, os, sys
+found = {}
+for f in sys.argv[1:]:
+    mark = {".py": "#", ".sh": "#", ".mjs": "//"}.get(os.path.splitext(f)[1])
+    if mark is None:
+        continue
+    with open(f, encoding="utf-8") as lines:
+        for line in lines:
+            if line.strip() and not line.startswith((mark, "#!")):
+                break
+            if line.startswith(mark + " Criterion: "):
+                found.setdefault(f, []).append(line[len(mark) + 12:].strip())
+print(json.dumps(found))' "$@"
 export SPEC_CHAT_TEST_TMP="$(cd "$(mktemp -d /tmp/spec-chat-tests.XXXXXX)" && pwd -P)"
 export TMPDIR="$SPEC_CHAT_TEST_TMP"
 cleanup() {
@@ -19,7 +41,6 @@ fail() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$1 ${2:-failed}"; else echo "FAIL $1${2:+ $2}"; fi
   status=1
 }
-[ $# -gt 0 ] || set -- tests/*.py tests/*.sh tests/*.mjs
 status=0
 for f in "$@"; do
   case "$f" in
@@ -29,8 +50,18 @@ for f in "$@"; do
     *) fail "$f" "is not a .py, .sh or .mjs test"; continue ;;
   esac
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::group::$f"
-  if $run; then echo "ok $f"; else fail "$f"; fi
-  sh tests/leftover-processes || fail "$f" "left processes running"
+  t0=$(date +%s); outcome=passed; why=""
+  # shellcheck disable=SC2086  # the prefix's words, split as the hook says
+  if ${SPEC_CHAT_TEST_PREFIX:+$SPEC_CHAT_TEST_PREFIX "$f"} $run; then echo "ok $f"; else
+    why="exit $?"; outcome=failed; fail "$f"; fi
+  if ! left=$(sh tests/leftover-processes 2>&1); then
+    printf '%s\n' "$left" >&2; why="$left"; outcome=error; fail "$f" "left processes running"
+  fi
+  [ -z "${SPEC_CHAT_TEST_RESULTS:-}" ] || python3 -c '
+import json, sys
+f, outcome, seconds, why = sys.argv[1:]
+print(json.dumps({"case": f, "outcome": outcome, "seconds": int(seconds), **({"why": why} if why else {})}))' \
+    "$f" "$outcome" "$(($(date +%s) - t0))" "$why" >>"$SPEC_CHAT_TEST_RESULTS"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::endgroup::"
 done
 exit $status
