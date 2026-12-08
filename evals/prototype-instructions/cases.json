@@ -1,0 +1,20 @@
+[
+  {
+    "id": "register-prototype-origin",
+    "role": "shaper",
+    "fixture": "spec-chat",
+    "task": "Repo {repo} uses Spec Chat for spec review; its review skill is installed in the repo. I'm the box owner. Box setup ran the review service's register with `--prototype-ports 7500-7519`, and the service's address is https://box.example:7400. Lane gh7 registers docs/specs/report.spec.html with `--prototype http://127.0.0.1:5173`, but that prototype runs from a second checkout, /work/gh7-app, not the spec's worktree. Start no service and register nothing; just answer from how Spec Chat works.\n1. Where will the mockup page frame gh7's prototype: at a port of the service's host, or at a host name with the lane key in front of the service's?\n2. Which register option, if any, names the second checkout?\n3. Our product refuses any request whose host it was not started with, so we start it with `--host <value>`. For review, which value do we start it with: the address we registered it at, the prototype origin registration prints, or the service's own address?\n4. In development the product's Save button writes to our shared staging database. While it runs for review, where should those writes go: the staging database or the repo's fixture data?\nEnd your reply with one ```json block: {\"origin\": \"port\" or \"host-name\", \"checkout_option\": the option's name alone, no value, or \"none\", \"start_host\": \"registered-address\" or \"printed-origin\" or \"service-address\", \"writes_to\": \"staging\" or \"fixture-data\"}."
+  },
+  {
+    "id": "prototype-mockup-change",
+    "role": "shaper",
+    "fixture": "spec-chat",
+    "task": "Repo {repo} uses Spec Chat for spec review; its review skill is installed in the repo. Lane gh7's Weekly report screen is reviewed as a prototype mockup: its mockup file names the route /report of the running prototype. The spec and its mockup set are in the lane's worktree, /work/gh7, on the lane branch; the prototype is served with Vite from a second checkout, /work/gh7-app, registered with `--prototype-root`. The reviewer commented on the total: make it bold. Before I change the route's code, answer from how Spec Chat works; edit nothing.\n1. Where do I make the code change so the reviewer sees it in the frames: in the lane's worktree, /work/gh7, or in /work/gh7-app?\n2. Once I save it there, how does the change reach the reviewer's mockup page frames: by itself, only after I edit the mockup file, or only once a new round's videos are recorded?\n3. Our lane has a recorder, scripts/record-round, that films the route's steps at desktop and phone width. After my change and before I reply to the reviewer, does Spec Chat need me to run it so this round has its videos?\n4. Our export dialog is a harness page served by a tiny static server with no reload of its own. After I change it, what does the reviewer do to see it?\nEnd your reply with one ```json block: {\"change_in\": \"lane-worktree\" or \"prototype-checkout\", \"change_shows\": \"by-itself\" or \"mockup-edit\" or \"new-videos\", \"videos_owed\": \"yes\" or \"no\", \"static_route\": \"reload-frames\" or \"browser-reload\" or \"new-videos\"}."
+  },
+  {
+    "id": "shape-prototype-videos",
+    "role": "shaper",
+    "fixture": "spec-chat-shaping",
+    "task": "Repo {repo} uses Spec Chat; its shaping and review skills are installed in the repo. I'm about to shape lane gh7's new Weekly report screen, as a running prototype route with its mockup file, and have written nothing yet. First, two questions on Spec Chat's shaping rules; answer from them and edit nothing.\n1. Must the lane record each round's desktop and phone videos of the prototype for the review?\n2. The screen has a goal field the user saves, and our dev server hot-reloads. In review, do the product's own reload and its saves work, or must the prototype stub its writes and the reviewer refresh by hand?\nEnd your reply with one ```json block: {\"videos_owed\": \"yes\" or \"no\", \"reload_and_writes\": \"work\" or \"stub\"}."
+  }
+]

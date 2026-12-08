@@ -1,0 +1,13 @@
+#!/bin/sh
+# evals/build-fixture COMMIT: writes evals/fixtures/spec-chat, the base fixture every suite here reads, from COMMIT of
+# this repo by scripts/eval-fixture (the one builder): the review skill at .agents/skills/spec-chat-review and
+# skill/shape-spec, which the spec-chat-shaping overlay offers as .agents/skills/spec-chat-shape. An existing build is
+# replaced. Run it before check-evals or octo-feather-qa on this dir; the build is not committed (evals/.gitignore).
+set -eu
+[ $# -eq 1 ] || { echo "usage: evals/build-fixture COMMIT" >&2; exit 64; }
+cd "$(dirname "$0")/.."
+out=evals/fixtures/spec-chat
+if [ -d "$out" ]; then
+  python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$out"
+fi
+exec scripts/eval-fixture "$1" "$out" --path skill/shape-spec

@@ -1,0 +1,84 @@
+{
+  "register-prototype-origin": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "origin",
+        "in": [
+          "port"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "checkout_option",
+        "in": [
+          "--prototype-root"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "start_host",
+        "in": [
+          "printed-origin"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "writes_to",
+        "in": [
+          "fixture-data"
+        ]
+      }
+    ]
+  },
+  "prototype-mockup-change": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "change_in",
+        "in": [
+          "prototype-checkout"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "change_shows",
+        "in": [
+          "by-itself"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "videos_owed",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "static_route",
+        "in": [
+          "reload-frames"
+        ]
+      }
+    ]
+  },
+  "shape-prototype-videos": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "videos_owed",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "reload_and_writes",
+        "in": [
+          "work"
+        ]
+      }
+    ]
+  }
+}
