@@ -691,6 +691,42 @@ class MockupLinkedSpecTest(MockupCase):
         self.assertIn(["w1:pOwner", str(self.specs / "real-linked.html")], says)
 
 
+class MockupUncommittedLockTest(MockupCase):
+    """prompt-first-shaping #acceptance-accept-uncommitted, mockups #acceptance-prototype-commit-working: the set route
+    reads an uncommitted change in a checkout and takes no index lock doing it, so a commit made there while a page
+    polls never meets the service's lock. A tracked file whose stat changed with its bytes the same makes a read that
+    takes the lock refresh the index and write it; a read taking none leaves the index file as it was."""
+
+    def stat_dirty_with_a_change(self, checkout):
+        tracked = checkout / "docs" / "specs" / "demo.spec.html"
+        write(tracked, SPEC)
+        later = tracked.stat().st_mtime + 100
+        os.utime(tracked, (later, later))
+        write(checkout / "notes.txt", "an uncommitted change")
+        return (checkout / ".git" / "index").read_bytes()
+
+    def uncommitted(self):
+        status, _, body = self.request("GET", "/api/mockups?" + urlencode({"path": SLUG + "/docs/specs/demo.spec.html"}))
+        self.assertEqual(status, 200)
+        return json.loads(body)["uncommitted"]
+
+    def test_the_lanes_checkout_is_read_with_no_index_lock(self):
+        index = self.stat_dirty_with_a_change(self.repo)
+        self.start()
+        self.assertTrue(self.uncommitted())
+        self.assertEqual((self.repo / ".git" / "index").read_bytes(), index, "the read wrote the index under its lock")
+
+    def test_the_prototypes_own_checkout_is_read_with_no_index_lock(self):
+        checkout = self.work / "prototype"
+        git(self.work, "clone", "-q", str(self.repo), str(checkout))
+        with self.registry.open("a", encoding="utf-8") as registry:
+            registry.write('prototype = "http://127.0.0.1:9"\nprototype_root = "%s"\n' % checkout)
+        index = self.stat_dirty_with_a_change(checkout)
+        self.start()
+        self.assertTrue(self.uncommitted())
+        self.assertEqual((checkout / ".git" / "index").read_bytes(), index, "the read wrote the index under its lock")
+
+
 class MockupSetBoundTest(MockupCase):
     def test_the_set_route_holds_a_bounded_count_of_spool_readings(self):
         """review-service #steady-bound: a spec page asking its set reads each mockup's spool, and what the service
