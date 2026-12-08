@@ -156,11 +156,13 @@ def _inside(path, parent, strict=False):
 
 
 def _git(root, *args, optional=False):
+    """A Git read; it takes no optional lock, so a status read never holds the checkout's index lock against a commit."""
     try:
         result = subprocess.run(
             ("git", "-C", str(root), *args),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"),
         )
     except OSError as exc:  # no git binary: Git features are unavailable, never fatal
         if optional:
