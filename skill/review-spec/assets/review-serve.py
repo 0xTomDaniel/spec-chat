@@ -236,10 +236,71 @@ def _set_page(mount, relative):
     return os.path.isfile(os.path.join(mount["narrow_root"], *spec.split("/")))
 
 
-def stale_reason(root, narrow_root, spec):
-    """Why a row's spec cannot be reached (review-service #service-stale), else None. review-host uses this rule too."""
+class _RootChecks:
+    """Git's answers on a registry's repository roots, asked once per distinct root: its toplevel and, with
+    `bases`, whether each base its rows name resolves to a commit, in one rev-parse. A row whose collection or spec
+    file is missing is stale whatever Git says, so its base is never asked. When that call fails or answers
+    in any other form than one commit per base, the root falls back to one git call per question, so every answer
+    stays the one `rev-parse --show-toplevel` and `rev-parse --verify <base>^{commit}` give."""
+
+    def __init__(self, records, bases=False):
+        self._bases = {}
+        for raw in records if bases and isinstance(records, list) else ():
+            if not isinstance(raw, dict) or not all(isinstance(raw.get(key), str) for key in (
+                    "root", "narrow_root", "spec", "base")):
+                continue
+            root = os.path.realpath(raw["root"])
+            try:
+                spec = _normalise_spec(raw["spec"])
+            except ValueError:
+                continue
+            if os.path.isdir(os.path.realpath(raw["narrow_root"])) and os.path.isfile(
+                    os.path.join(root, *spec.split("/"))):
+                self._bases.setdefault(root, {})[raw["base"]] = None
+        self._answers = {}
+
+    def _ask(self, root):
+        if root not in self._answers:
+            bases = list(self._bases.get(root, ()))
+            if any(base.startswith("-") for base in bases):  # an option to rev-parse: asked on its own
+                bases = []
+            try:
+                asked = subprocess.run(("git", "-C", root, "rev-parse", "--show-toplevel",
+                                        *(base + "^{commit}" for base in bases)),
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            except OSError:  # no git binary: as _git(optional=True)
+                asked = subprocess.CompletedProcess((), 1, b"")
+            lines = asked.stdout.decode().split("\n")[:-1]
+            if not bases:  # the toplevel call alone, as stale_reason asked it
+                self._answers[root] = (None if asked.returncode else asked.stdout.decode().strip(), {})
+            elif not asked.returncode and len(lines) == 1 + len(bases) and all(
+                    re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", line) for line in lines[1:]):
+                self._answers[root] = (lines[0].strip(), dict.fromkeys(bases, True))
+            elif not lines:
+                # Git prints the toplevel before any base: printing nothing, it failed on the toplevel.
+                self._answers[root] = (None, {})
+            else:
+                top = _git(root, "rev-parse", "--show-toplevel", optional=True)
+                self._answers[root] = (None if top is None else top.decode().strip(), {})
+        return self._answers[root]
+
+    def toplevel(self, root):
+        """The worktree toplevel holding `root`, as Git prints it; None when Git cannot resolve one."""
+        return self._ask(os.path.realpath(root))[0]
+
+    def resolves(self, root, base):
+        """True when `base` names a commit in `root`'s repository."""
+        known = self._ask(os.path.realpath(root))[1]
+        if base not in known:
+            known[base] = _git(root, "rev-parse", "--verify", base + "^{commit}", optional=True) is not None
+        return known[base]
+
+
+def stale_reason(root, narrow_root, spec, roots=None):
+    """Why a row's spec cannot be reached (review-service #service-stale), else None. review-host uses this rule too.
+    `roots`, a _RootChecks, answers the Git question for a whole registry."""
     root = os.path.realpath(root)
-    if not os.path.isdir(root) or _git(root, "rev-parse", "--show-toplevel", optional=True) is None:
+    if not os.path.isdir(root) or (roots or _RootChecks(())).toplevel(root) is None:
         return "worktree is unreachable"
     if not os.path.isdir(os.path.realpath(narrow_root)):
         return "collection is missing"
@@ -260,6 +321,7 @@ def _resource_records(document, *, check_refs=False, trust=False):
     result = []
     ids = set()
     stable = set()
+    roots = _RootChecks(records, bases=check_refs)
     for raw in records:
         if not isinstance(raw, dict):
             raise ValueError("registry resource entry must be a table")
@@ -295,17 +357,13 @@ def _resource_records(document, *, check_refs=False, trust=False):
         spec_file = os.path.realpath(os.path.join(root, *spec.split("/")))
         # A stale row affects only itself: it stays listed, serves no page, and skips its filesystem checks.
         # Decided on every load, trusted reloads too, so routing and the index read one answer.
-        stale = stale_reason(root, narrow, spec)
+        stale = stale_reason(root, narrow, spec, roots)
         if stale and not trust:
             print("review-serve: warning: stale row %s: %s" % (rid, stale), file=sys.stderr, flush=True)
         if not trust and not stale:
             if not _inside(narrow, root, strict=True):
                 raise ValueError("resource roots are invalid: " + rid)
-            try:
-                top = os.path.realpath(_repo_root(root))
-            except (OSError, RuntimeError) as exc:
-                raise ValueError("resource root is not a Git worktree: " + rid) from exc
-            if root != top:
+            if root != os.path.realpath(Path(roots.toplevel(root)).resolve()):
                 raise ValueError("resource root must be the Git worktree toplevel: " + rid)
             if not _inside(spec_file, narrow, strict=True):
                 raise ValueError("resource spec is outside its collection: " + rid)
@@ -316,12 +374,7 @@ def _resource_records(document, *, check_refs=False, trust=False):
         if not SAFE_CURSOR_RE.fullmatch(raw["cursor_name"]):
             raise ValueError("invalid cursor name: " + raw["cursor_name"])
         if check_refs and not stale:
-            checked = subprocess.run(
-                ("git", "-C", root, "rev-parse", "--verify", raw["base"] + "^{commit}"),
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            if checked.returncode:
+            if not roots.resolves(root, raw["base"]):
                 raise ValueError("resource base is unresolved: " + raw["base"])
         resource = dict(raw)
         resource.update({

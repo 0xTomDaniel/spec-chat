@@ -140,6 +140,11 @@ class RegistryStartTest(unittest.TestCase):
         self.assertEqual(self.run_refused([sa, below]),
                          (2, ["review-serve: resource root must be the Git worktree toplevel: " + below["id"]]))
 
+    def test_start_runs_git_once_per_distinct_root(self):
+        """Three roots git can be asked about (shared, own, plain); the removed one is no directory to ask in."""
+        _, runs, _ = self.start(self.rows())
+        self.assertEqual(len(runs), 3, "\n".join(runs))
+
 
 if __name__ == "__main__":
     unittest.main()
