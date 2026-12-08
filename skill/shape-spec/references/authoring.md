@@ -232,6 +232,7 @@ Keep no rendered picture beside a mockup: a reader that needs one renders the fr
 A screen the project owns has its [running prototype](../../../docs/specs/mockups.spec.html#prototype-what) as its mockup: the project's own frontend code on the lane branch, never redrawn and never a picture, showing real data where reading it is safe, else the repo's fixture data.
 It is either the screen's real route of the app, built from its shipped components and chrome, imported or copied, each new part in the same design system, or a [harness page](../../../docs/specs/mockups.spec.html#prototype-harness): a route rendering the project's shipped components on the repo's fixture data inside the chrome they ship in, for a part the app shows on no route of its own, such as one inside another product's page, or a state no route reaches safely.
 The prototype is written on the lane branch outside this skill. The project's [prototype command](../../../docs/specs/mockups.spec.html#prototype-seam), named in its `AGENTS.md`, serves the app's routes and harness pages at the root of a loopback address, as the product ships; the caller runs it from the lane worktree and names that address with the lane command's `--prototype` (`spec-chat-review`), and review frames the route at the lane's own [prototype origin](../../../docs/specs/review-service.spec.html#prototype-proxy), never under a base path.
+Review carries the product's own reload and its writes, so the prototype changes in its frames as its code changes; keep those writes on the repo's fixture data.
 The build keeps its components, so the screen accepted is the code that ships.
 Shaping writes the screen's mockup file, which names the route and holds all review needs, so the product's code carries nothing of Spec Chat's; it draws no frame and carries no style and no script but the page runtime, the `runtime.js` its spec page loads, by its path from the set's folder (as a drawn mockup loads it, below):
 
@@ -266,7 +267,7 @@ Shaping writes the screen's mockup file, which names the route and holds all rev
 
 Each region is a `<li>` with its `data-anchor`, unique in the mockup and stable across rounds, the selector finding it on the route in `data-select`, the spec anchors it illustrates, and its name in words as its text.
 Each step lists the actions that reach it from the step before: `data-press` presses what its selector finds, `data-type` with `data-text` types that text into it; review and the lane's recorder do every action up to a step, each after the motion before it ends, so no step needs code of its own.
-Each round's videos are the lane's recorder's, in the mockup's spool; the file names none.
+A round's videos, when a lane records any, are its recorder's, in the mockup's spool; the file names none and Spec Chat asks for none.
 
 ### A drawn mockup, only for chrome the project does not own
 

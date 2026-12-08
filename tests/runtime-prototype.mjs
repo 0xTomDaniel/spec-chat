@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -19,8 +19,11 @@ import { rewritingProduct } from './fixtures/rewriting-product.mjs';
 // OWN_CHROME). The mockup page frames the route at the lane's prototype origin, <slug>-prototype.localhost at the
 // service's port, which Chromium reaches on loopback, held across the two origins by the shell messages, at desktop and
 // phone width; on a desktop and a phone. The prototype serves its route with helmet's default Content-Security-Policy and
-// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). Headless Chromium. Needs
-// PLAYWRIGHT_CORE=<path to playwright-core>.
+// X-Frame-Options, and the lane runs it rewritten where a case says (rewriting-product.mjs). prototype-updated's and
+// prototype-write's rows name the same prototype run live (spools.py PROTOTYPE_LIVE): its code prototype-updated's
+// prototype-round.txt, its report showing that code's line and a field saving a weekly goal, reloading itself over its
+// own WebSocket as the code changes. The fixture's login front (front.py) stands before the service for the cases a
+// front asking each browser to log in reaches. Headless Chromium. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
@@ -29,11 +32,16 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const MOCKUP = 'docs/specs/mockups/report-page/06-weekly-report.mockup.html';
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const [port, prototypePort, productPort] = [await freePort(), await freePort(), await freePort()];
+const [port, prototypePort, productPort, livePort, frontPort] = [await freePort(), await freePort(), await freePort(), await freePort(),
+  await freePort()];
 const service = `http://127.0.0.1:${port}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended; SIGINT and SIGTERM exit
+// too, so the exit handlers run then as well (Playwright closes its browser on its own exit handler).
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
-  QA_URL_REVIEW_PROTOTYPE: service };
+  QA_URL_REVIEW_PROTOTYPE: service, QA_URL_PROTOTYPE_LIVE: `http://127.0.0.1:${livePort}` };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
 const start = argv => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
@@ -47,11 +55,14 @@ const ready = async url => {
   }
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(port)]),
-  start([join(fixture, 'prototype.py'), String(productPort)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+  start([join(fixture, 'prototype.py'), String(productPort)]),
+  start([join(fixture, 'prototype.py'), String(livePort), join(qaRoot, 'site/prototype-updated/prototype-round.txt')]),
+  start([join(fixture, 'front.py'), service, String(frontPort)])]; // a login front before the service (front.py)
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 const product = await rewritingProduct(prototypePort, productPort);
 await ready(`${service}/prototype-frames/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
+await ready(`http://127.0.0.1:${livePort}/`);
 
 const site = join(qaRoot, 'site');
 const git = (collection, ...args) => execFileSync('git', ['-C', join(site, collection), ...args], { encoding: 'utf8' }).trim();
@@ -138,6 +149,16 @@ const newestSent = async page => {
 const framePins = (page, viewport) => inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot
   .querySelectorAll('.hx-pin') || [])].map(pin => { const r = pin.getBoundingClientRect(); return { status: pin.dataset.s, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
 
+// mockups #prototype-commit: the top line's Prototype at, its words, the full id its id's title, and whether it sits
+// right after the compared range on its row.
+const protoCommit = page => page.evaluate(() => {
+  const line = document.getElementById('hx-proto-commit'), copy = document.getElementById('hx-range-copy');
+  if (!line) return null;
+  const [a, b] = [line.getBoundingClientRect(), copy.getBoundingClientRect()];
+  return { text: line.textContent, title: line.querySelector('.hx-range-id').title,
+    beside: copy.nextElementSibling === line && a.left >= b.right - 0.5 && Math.abs(a.top - b.top) < 2 };
+});
+
 // #acceptance-prototype-frames: the route running in a desktop frame and a phone frame side by side, each labeled with
 // its viewport, under the top line and the step bar; each frame at its viewport's width, held by the page, as served
 // through the review service's prototype proxy at the lane's prototype origin with the comment layer's script added,
@@ -202,6 +223,9 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
   // #before-new: the row's base holds no Weekly report: New since the base, no Before.
   assert.equal(await page.locator('#hx-range-copy').textContent(), 'New since the base');
   assert.equal(await page.locator('#hx-mockup-before').count(), 0);
+  // #acceptance-prototype-commit, #acceptance-prototype-commit-new: beside New since the base, Prototype at the commit
+  // the prototype runs from, the lane worktree's clean head, its second round, by its short id, the full id its title.
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + round2.slice(0, 7), title: round2, beside: true });
   // #step-press is the page's: a step pressed in the bar moves both frames, by the step's actions.
   await page.click('#hx-steps .hx-step[data-step="export"]');
   await until(async () => await inFrame(page, 'desktop', () => !document.getElementById('export-dialog').hidden)
@@ -222,8 +246,34 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
     comment: getComputedStyle(document.getElementById('hx-mode')).display,
   }));
   assert.deepEqual(before, { commit: round1, frames: true, pressed: 'true', comment: 'none' });
+  // #prototype-commit: beside a compared range that offers Before too.
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + round2.slice(0, 7), title: round2, beside: true });
   await page.click('#hx-mockup-after');
   assert.deepEqual(await page.evaluate(() => [document.getElementById('hx-round-before'), document.querySelector('.hx-mockup').hidden]), [null, false]);
+  await page.close();
+}
+
+// #acceptance-prototype-commit-working: the checkout the prototype runs from holds an uncommitted change to its code: the
+// top line reads Prototype at working copy of its head.
+{
+  const page = await open('prototype-commit-working');
+  const head = git('prototype-commit-working', 'rev-parse', 'HEAD');
+  assert.notEqual(git('prototype-commit-working', 'status', '--porcelain'), '', 'the fixture checkout holds a change');
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at working copy of ' + head.slice(0, 7), title: head, beside: true });
+  await page.close();
+}
+
+// #acceptance-prototype-commit-root: the lane names, as --prototype-root does, a checkout of its own a commit ahead of
+// the spec's worktree: the top line names that checkout's commit.
+{
+  const page = await open('prototype-commit-root');
+  // the checkout its row names, read by Python's TOML reader as the service reads the registry
+  const named = execFileSync('python3', ['-c', 'import sys, tomllib; print(next(row["prototype_root"] for row in '
+    + 'tomllib.load(open(sys.argv[1], "rb"))["resource"] if row["slug"] == sys.argv[2]))',
+  join(qaRoot, 'serve-prototype/registry.toml'), 'prototype-commit-root'], { encoding: 'utf8' }).trim();
+  const checkout = execFileSync('git', ['-C', named, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.notEqual(checkout, git('prototype-commit-root', 'rev-parse', 'HEAD'), 'the fixture checkout is at another commit');
+  assert.deepEqual(await protoCommit(page), { text: 'Prototype at ' + checkout.slice(0, 7), title: checkout, beside: true });
   await page.close();
 }
 
@@ -522,6 +572,7 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   assert.deepEqual(await page.evaluate(() => [document.querySelector('.hx-proto-down strong').textContent,
     document.querySelector('.hx-proto-down code').textContent, document.querySelectorAll('.hx-proto-frame').length]),
   ['Prototype not running', '/reports/weekly', 0]);
+  assert.equal(await protoCommit(page), null, 'a prototype not running names no commit (#prototype-commit)');
   if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
   await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
   assert.equal((await threads(page)).find(t => t.text === 'Show the change from last week?').where, 'Team panel · Step 2 Team open');
@@ -529,16 +580,131 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.close();
 }
 
-// #acceptance-prototype-updated: the agent commits to the lane branch while the page is open: within 5 seconds (plus a
-// poll's slack) Prototype updated by agent with Reload, and the frames keep what they loaded until Reload.
+// #acceptance-live-reload, #prototype-reload-control: the second step pressed, then the top line's Reload frames: both
+// frames load the route again, each a new document, and reach the second step again, the step bar showing it pressed.
+{
+  const page = await open('prototype-frames');
+  assert.equal(await page.locator('#hx-top-line button', { hasText: 'Reload frames' }).count(), 1, 'Reload frames in the top line');
+  await page.click('#hx-steps .hx-step[data-step="team-open"]');
+  await until(async () => await panelOpen(page, 'desktop') && await panelOpen(page, 'phone'), 'both frames show the team panel');
+  for (const viewport of VIEWPORTS) await inFrame(page, viewport, () => { window.before = true; });
+  await page.click('#hx-top-line button:has-text("Reload frames")');
+  const again = viewport => inFrame(page, viewport, () => !window.before && document.querySelector('[data-spec-chat]')
+    && !document.getElementById('team-panel').hidden && getComputedStyle(document.getElementById('team-panel')).opacity === '1').catch(() => false);
+  await until(async () => await again('desktop') && await again('phone'), 'both frames loaded again at the second step', 15000);
+  assert.deepEqual(await pressed(page), ['team-open']);
+  await page.close();
+}
+
+// #acceptance-prototype-unreachable, #prototype-unreachable: behind the fixture's login front (front.py), a browser that
+// has logged in at the service's address but never opened the lane's prototype origin: its frames get the front's login,
+// so the page reads Prototype not reachable with the route and offers Open prototype, the route at that origin in a tab
+// of its own; its conversation still shows the mockup's threads and questions.
+// #acceptance-prototype-unreachable-open: Open prototype pressed, logged in on the tab it opens, back on the page: both
+// frames run the route.
+{
+  const behind = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await behind.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${frontPort}/prototype-unreachable/${MOCKUP}`);
+  await page.click('button:has-text("Log in")');
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await page.waitForSelector('.hx-proto-down', { timeout: 15000 });
+  const origin = `http://prototype-unreachable-prototype.localhost:${frontPort}`;
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.hx-proto-down strong').textContent,
+    document.querySelector('.hx-proto-down code').textContent, document.querySelector('.hx-proto-down a')?.textContent,
+    document.querySelector('.hx-proto-down a')?.href, document.querySelector('.hx-proto-down a')?.target]),
+  ['Prototype not reachable', '/reports/weekly', 'Open prototype', origin + '/reports/weekly', '_blank']);
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
+  assert.match(await page.locator('#hx-threads').innerText(), /Should the team panel show a trend line\?/);
+
+  const [tab] = await Promise.all([behind.waitForEvent('page'), page.click('.hx-proto-down a')]);
+  await tab.waitForLoadState();
+  assert.equal(new URL(tab.url()).origin, origin);
+  await tab.click('button:has-text("Log in")');
+  await tab.waitForSelector('.team-card');
+  await page.bringToFront();
+  await until(async () => {
+    for (const viewport of VIEWPORTS) {
+      const frame = await frameOf(page, viewport).catch(() => null);
+      if (!frame || !await frame.evaluate(() => Boolean(document.querySelector('[data-spec-chat]') && document.querySelector('.team-card'))).catch(() => false)) return false;
+    }
+    return true;
+  }, 'both frames run the route', 15000);
+  assert.equal(await page.locator('.hx-proto-down').count(), 0);
+  await behind.close();
+}
+
+// #acceptance-round-video-none, #round-video-none: a prototype mockup whose spool holds no video: the page ends with the
+// frames, with no video and no Earlier rounds; its step bar and conversation as on any prototype mockup page.
+{
+  const page = await open('prototype-no-video');
+  assert.deepEqual(await page.evaluate(() => {
+    const stage = document.querySelector('.hx-mockup');
+    return { videos: document.querySelectorAll('video').length, rounds: document.querySelectorAll('#hx-rounds, .hx-round').length,
+      earlier: [...document.querySelectorAll('button')].filter(b => /Earlier rounds/.test(b.textContent)).length,
+      below: document.documentElement.scrollHeight - (stage.getBoundingClientRect().bottom + scrollY) };
+  }).then(shown => ({ ...shown, below: shown.below < 64 })), { videos: 0, rounds: 0, earlier: 0, below: true });
+  assert.deepEqual(await pressed(page), ['totals']);
+  await page.click('#hx-steps .hx-step[data-step="team-open"]');
+  await until(async () => await panelOpen(page, 'desktop') && await panelOpen(page, 'phone'), 'both frames show the team panel');
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?'), 'the thread shows');
+  assert.match(await page.locator('#hx-threads').innerText(), /Should the team panel show a trend line\?/);
+  await page.close();
+}
+
+// #acceptance-prototype-updated, #prototype-updated: the agent commits a change to the prototype's code while the page is
+// open, a poll after it loaded, and the product, run live, reloads itself over its own connection through the proxy: both
+// frames show the change, reloaded by the product itself and held again, with no notice and nothing pressed.
 {
   const before = git('prototype-updated', 'rev-parse', 'HEAD');
-  const page = await open('prototype-updated');
-  await inFrame(page, 'desktop', () => { window.kept = true; });
-  await page.waitForFunction(() => /Prototype updated by agent/.test(document.getElementById('hx-banner')?.textContent || ''), null, { timeout: 6500 });
+  const page = await open('prototype-updated', { shows: '#code' });
+  const code = viewport => inFrame(page, viewport, () => document.querySelector('[data-spec-chat]')
+    && performance.getEntriesByType('navigation')[0].type + ' ' + document.getElementById('code')?.textContent).catch(() => null);
+  await until(async () => (await code('desktop')) === 'reload round 3: the export dialog names the file'
+    && (await code('phone')) === 'reload round 3: the export dialog names the file', 'both frames show the change', 15000);
   assert.notEqual(git('prototype-updated', 'rev-parse', 'HEAD'), before, 'the fixture agent committed');
-  assert.equal(await page.locator('#hx-banner button', { hasText: 'Reload' }).count(), 1);
-  assert.equal(await inFrame(page, 'desktop', () => window.kept === true), true, 'the frames keep what they loaded');
+  assert.equal(await page.locator('#hx-banner').count(), 0, 'no notice');
+  await page.close();
+}
+
+// #acceptance-live-write: with comment mode off, a value typed into the product's goal field in the desktop frame and its
+// Save goal pressed: the write reaches the product through the proxy, and the frame shows the goal saved as the product
+// shows it.
+{
+  const page = await open('prototype-write', { shows: '#goal' });
+  await clickInFrame(page, 'desktop', '#goal-value');
+  await page.keyboard.type('42');
+  await clickInFrame(page, 'desktop', '#goal-save');
+  await until(() => inFrame(page, 'desktop', () => document.getElementById('goal-saved').textContent === 'Goal saved: 42'),
+    'the frame shows the goal saved');
+  assert.equal(await page.locator('.hx-composer textarea').count(), 0, 'no comment began');
+  await page.close();
+}
+
+// review-service #acceptance-prototype-socket, #acceptance-prototype-stream: a page at the lane's prototype origin opens a
+// WebSocket to its own server, sends a message, and gets the prototype's reply on the same connection; it reads an answer
+// the prototype sends in three parts over time, each part as it is sent, before the answer ends.
+{
+  const page = await desktop.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`http://prototype-write-prototype.localhost:${port}/reports/weekly`);
+  const reply = await page.evaluate(() => new Promise((done, failed) => {
+    const socket = new WebSocket(location.origin.replace(/^http/, 'ws') + '/live/echo');
+    socket.addEventListener('open', () => socket.send('hello'));
+    socket.addEventListener('message', event => { done(event.data); socket.close(); });
+    socket.addEventListener('error', () => failed(new Error('the socket failed')));
+  }));
+  assert.equal(reply, 'echo: hello');
+  const read = await page.evaluate(async () => {
+    const reader = (await fetch('/reports/parts')).body.pipeThrough(new TextDecoderStream()).getReader(), parts = [];
+    for (let part = await reader.read(); !part.done; part = await reader.read()) parts.push({ text: part.value, at: performance.now() });
+    return { parts, end: performance.now() };
+  });
+  assert.deepEqual(read.parts.map(part => part.text), ['Payments 1,284\n', 'Search 962\n', 'Mobile 731\n']);
+  assert.ok(read.end - read.parts[0].at > 1000 && read.parts[1].at - read.parts[0].at > 400, 'each part as it was sent');
   await page.close();
 }
 

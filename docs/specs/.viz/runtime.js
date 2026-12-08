@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-frame-id prototype-mockup prototype-origin reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -138,8 +138,10 @@ const DIRECTIONS_SHOWN = 2; // a mockup's directions list shows from two directi
 const PROTOTYPE_ROUTE = MOCKUP_SPEC ? ((document.querySelector('meta[name="mockup-prototype"]') || {}).content || '').trim() || null : null;
 const proto = {
   base: null,            // the lane's prototype origin, as the page's answer names it while its prototype answers
-  commit: null,          // the lane branch commit the page loaded at (#prototype-updated)
+  at: null,              // the commit the prototype runs from, {id, working}, as the page's answer names it (#prototype-commit)
   down: false,           // the prototype does not answer, or no address names it (#prototype-down)
+  lost: false,           // a route said no hello though its prototype answers (#prototype-unreachable)
+  retry: 0,              // the frames' retry while Prototype not reachable shows, once Open prototype is pressed
   rounds: [],            // the round videos, newest first (#round-video-show)
   roundsRead: null,      // the rounds' read, once asked
   reach: 0,              // the latest step asked of the frames; an older replay stops
@@ -2862,6 +2864,10 @@ html:has(.hx-mockup){scrollbar-gutter:stable}
 .hx-range-row{display:flex;flex:1 1 100%;align-items:center;gap:var(--ui-space-2);min-width:0}
 .hx-range-copy{flex:1 1 auto;min-width:0;max-width:none;margin:0;color:var(--ui-muted);overflow-wrap:anywhere}
 .hx-range-id{font-weight:var(--ui-weight-medium);font-family:var(--ui-mono);color:var(--ui-ink)}
+/* the commit a prototype runs from (mockups #prototype-commit), right after the compared range */
+.hx-range-row:has(>.hx-proto-commit) .hx-range-copy{flex-grow:0}
+.hx-proto-commit{flex:1 1 auto;min-width:0;margin:0;color:var(--ui-muted);overflow-wrap:anywhere}
+@media(min-width:641px){.hx-proto-commit::before{content:"·";margin-right:var(--ui-space-2)}}
 .hx-range-change{flex:0 0 auto;min-height:var(--ui-space-6);padding:var(--ui-space-2) var(--ui-space-3);border:none;border-radius:var(--ui-radius-sm);background:transparent;color:var(--ui-ink);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);cursor:pointer}
 .hx-range-change:hover,.hx-range-change[aria-expanded=true]{background:var(--ui-surface-soft)}
 /* Before and After (mockups #before-table): a mockup page's two views, the pressed one marked, before the base picker */
@@ -2906,6 +2912,7 @@ html:has(.hx-mockup){scrollbar-gutter:stable}
 .hx-pager{order:2;margin:0 0 0 auto}
 .hx-pager button{width:44px;min-height:44px;touch-action:manipulation}
 .hx-range-copy{font-size:var(--ui-text-xs)}
+.hx-proto-commit{font-size:var(--ui-text-xs)}
 .hx-range-commits{max-height:none}
 .hx-range-commit{grid-template-columns:5.5em 6.5em minmax(0,1fr);padding:var(--ui-space-2) var(--ui-space-1);min-height:44px}
 .hx-range-form input,.hx-range-form button{min-height:44px}
@@ -3120,6 +3127,13 @@ body.hx-mockup-before .hx-directions .hx-mockup-label{display:block}
 .hx-proto-down{display:flex;flex-direction:column;gap:var(--ui-space-2);padding:var(--ui-space-5);border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-ink);font:var(--ui-text-sm)/1.4 var(--ui-font)}
 .hx-proto-down strong{font-weight:var(--ui-weight-semibold)}
 .hx-proto-down code{font:var(--ui-weight-medium) var(--ui-text-xs) var(--ui-mono);color:var(--ui-muted)}
+/* Open prototype under Prototype not reachable (#prototype-unreachable), and Reload frames in the top line
+   (#prototype-reload-control) */
+.hx-proto-down a{align-self:flex-start;padding:var(--ui-space-2) var(--ui-space-3);border:1px solid var(--ui-ink);border-radius:var(--ui-radius-sm);background:var(--ui-ink);color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);text-decoration:none}
+.hx-proto-lost>:not(.hx-proto-down){display:none}
+.hx-proto-reload{flex:0 0 auto;min-height:var(--ui-space-6);padding:var(--ui-space-2) var(--ui-space-3);border:none;border-radius:var(--ui-radius-sm);background:transparent;color:var(--ui-ink);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);white-space:nowrap;cursor:pointer}
+.hx-proto-reload:hover{background:var(--ui-surface-soft)}
+@media(max-width:640px){.hx-proto-reload{order:1;min-height:44px}}
 /* a held prototype route's question marks, each at its region's corner (mockups #mockup-questions-show) */
 .hx-proto-box{position:fixed;pointer-events:none;z-index:701}
 /* each round's video under the frames (mockups #round-video-show): the player, then its title, commit, and captions */
@@ -5420,26 +5434,24 @@ async function refresh() {
 }
 
 async function watchSpec() {
-  let m, commit = null;
+  let m;
   try {
-    if (PROTOTYPE_ROUTE) { // its answer names the lane branch commit too (mockups #prototype-updated)
-      const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }); // a 304 names the commit too
+    if (PROTOTYPE_ROUTE) { // a prototype shows a change to its code by itself, so only the mockup file is watched
+      const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }); // (mockups #prototype-updated)
       m = new Date(answer.headers.get('Last-Modified') || 0).getTime();
-      commit = answer.headers.get('X-Spec-Chat-Commit');
     } else m = await state.transport.specModified();
   } catch (_) { return; } // offline: the next poll checks
-  const moved = Boolean(commit && proto.commit && commit !== proto.commit);
-  if ((moved || (m && state.specMtime && m > state.specMtime)) && !document.getElementById('hx-banner')) {
+  if (m && state.specMtime && m > state.specMtime && !document.getElementById('hx-banner')) {
     const b = document.createElement('div');
     b.className = 'hx-banner';
     b.id = 'hx-banner';
-    // mockups #review-banner, #prototype-updated: the page keeps what it loaded until Reload.
-    b.innerHTML = (moved ? 'Prototype' : MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
+    // mockups #review-banner: the page keeps what it loaded until Reload.
+    b.innerHTML = (MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(b);
     // prompt-first-shaping #finish-current: Accept spec waits until the page shows the newest version; a plain file
     // waits on threads and TBDs alone (#finish-plain-file).
-    if (!moved && state.transport.mode === 'http') {
+    if (state.transport.mode === 'http') {
       state.stale = true;
       renderPanel();
     }
@@ -6474,9 +6486,10 @@ function screenHeight(viewport) {
 }
 
 // #prototype-route, #prototype-down: the route at the lane's prototype origin, as the page's answer names it; with no
-// prototype origin or address, or a route that does not say hello back once loaded, the page reads Prototype not running
-// with the route: a prototype that does not answer, or a front that does not answer the origin (review-service
-// #prototype-front), loads a page that runs no layer.
+// prototype origin or address, a prototype the service finds not answering, or a route that does not say hello back once
+// loaded, the page reads Prototype not running with the route: a front that does not answer the origin (review-service
+// #prototype-front) loads a page that runs no layer; one answering it with its login, Prototype not reachable
+// (prototypeLost).
 const PROTOTYPE_HELLO_MS = 5000;
 async function mountPrototype() {
   // each frame's id, which its hello carries and the route sends back on each message (shell #shell-msg-prototype)
@@ -6490,9 +6503,11 @@ async function mountPrototype() {
   readRounds();
   const answer = await servedPage();
   const named = (answer && answer.headers.get('X-Spec-Chat-Prototype')) || '';
-  proto.commit = answer && answer.headers.get('X-Spec-Chat-Commit');
+  const at = ((answer && answer.headers.get('X-Spec-Chat-Prototype-Commit')) || '').split(' ');
+  proto.at = /^[0-9a-f]{7,64}$/.test(at[0]) ? { id: at[0], working: at[1] === 'working' } : null;
   try { proto.base = /^https?:\/\//.test(named) ? new URL(named) : null; } catch (_) { proto.base = null; }
-  if (!proto.base) return prototypeDown(); // none: no prototype origin, or no address names the prototype
+  renderReloadFrames();
+  if (!proto.base) return prototypeDown(); // none: no prototype origin, no address names it, or it does not answer
   const route = new URL(PROTOTYPE_ROUTE.replace(/^\/+/, ''), proto.base);
   for (const s of mockup.slots) {
     s.frame.addEventListener('load', () => frameLoaded(s));
@@ -6508,6 +6523,7 @@ async function mountPrototype() {
 function prototypeDown() {
   if (proto.down) return;
   proto.down = true;
+  document.getElementById('hx-proto-commit')?.remove(); // a prototype not running names no commit (#prototype-commit)
   for (const s of mockup.slots) {
     if (s.act) s.act.answer(-1);
     if (s.shown) s.shown(false);
@@ -6520,6 +6536,89 @@ function prototypeDown() {
   note.querySelector('code').textContent = PROTOTYPE_ROUTE;
   mockup.stage.replaceChildren(note);
   for (const s of mockup.slots) { s.frame = null; s.loaded(); }
+}
+
+// #prototype-unreachable: a route that says no hello while the review service found the prototype answering (the page's
+// answer naming its origin) is one the browser does not reach there. A front that answers the origin with something
+// else, as its login, reads Prototype not reachable; one that does not answer the origin at all, Prototype not running
+// (review-service #prototype-front). Which, the browser's own read of the origin tells, its answer unread.
+async function prototypeLost() {
+  if (proto.down || proto.lost) return;
+  proto.lost = true;
+  const reached = await fetch(proto.base.href, { mode: 'no-cors', credentials: 'include' }).then(() => true, () => false);
+  if (!proto.lost) return; // a late hello meanwhile
+  if (!reached) return prototypeDown();
+  const note = document.createElement('div');
+  note.className = 'hx-proto-down';
+  note.setAttribute('role', 'status');
+  note.innerHTML = '<strong>Prototype not reachable</strong><code></code><a target="_blank" rel="noopener">Open prototype</a>';
+  note.querySelector('code').textContent = PROTOTYPE_ROUTE;
+  note.querySelector('a').href = new URL(PROTOTYPE_ROUTE.replace(/^\/+/, ''), proto.base).href;
+  note.querySelector('a').addEventListener('click', () => { proto.retry = proto.retry || setInterval(retryFrames, PROTOTYPE_HELLO_MS); });
+  mockup.stage.prepend(note);
+  mockup.stage.classList.add('hx-proto-lost'); // the frames stay, hidden, so they can load again (CSS)
+  window.addEventListener('focus', retryFrames);
+  document.addEventListener('visibilitychange', retryFrames);
+}
+
+// Spec Chat holds no login: the hidden frames load the route again as the reviewer returns to the page, every few seconds
+// once Open prototype is pressed, and as Reload frames is, until one says hello (prototypeFound), as once the reviewer's
+// own tab has loaded the origin it does.
+function retryFrames() {
+  if (!proto.lost || document.visibilityState === 'hidden' && !proto.retry) return;
+  for (const s of mockup.slots) if (s.frame) { s.held = false; s.frame.src = s.frame.src; }
+}
+
+// A frame said hello behind Prototype not reachable: the frames show again, refitted, reaching the step showing.
+function prototypeFound() {
+  clearInterval(proto.retry);
+  proto.retry = 0;
+  proto.lost = false;
+  window.removeEventListener('focus', retryFrames);
+  document.removeEventListener('visibilitychange', retryFrames);
+  mockup.stage.querySelector(':scope > .hx-proto-down')?.remove();
+  mockup.stage.classList.remove('hx-proto-lost');
+  fitMockup();
+  for (const s of mockup.slots) s.at = -1;
+  if (mockup.step >= 0) mockup.reaching = reachStep(mockup.step);
+}
+
+// #prototype-reload-control, #prototype-reload-state: the top line's Reload frames, beside the compared range, loads both
+// frames again at the step showing, each by its own element, and does that step's actions again (#prototype-steps);
+// with the prototype not running, the page itself.
+function renderReloadFrames() {
+  const row = document.querySelector('#hx-range-bar .hx-range-row');
+  if (!row || document.getElementById('hx-proto-reload')) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hx-proto-reload';
+  button.id = 'hx-proto-reload';
+  button.textContent = 'Reload frames';
+  button.addEventListener('click', () => {
+    if (proto.down) return location.reload();
+    if (proto.lost) return retryFrames();
+    for (const s of mockup.slots) if (s.frame) s.at = null;
+    if (mockup.step >= 0) return void (mockup.reaching = reachStep(mockup.step));
+    for (const s of mockup.slots) if (s.frame) s.chain = s.chain.then(() => reloadFrame(s)).catch(() => {});
+  });
+  row.insertBefore(button, document.getElementById('hx-range-change'));
+}
+
+// #prototype-commit: once the prototype runs, the top line names the commit it runs from beside the compared range, as
+// Prototype at and its short id, the full id its title, or Prototype at working copy of it while its checkout holds an
+// uncommitted change.
+function renderPrototypeCommit() {
+  const copy = document.getElementById('hx-range-copy');
+  if (!proto.at || proto.down || !copy || document.getElementById('hx-proto-commit')) return;
+  const line = document.createElement('p');
+  line.className = 'hx-proto-commit';
+  line.id = 'hx-proto-commit';
+  const id = line.appendChild(document.createElement('span'));
+  id.className = 'hx-range-id';
+  id.title = proto.at.id;
+  id.textContent = shortCommit(proto.at.id);
+  line.prepend('Prototype at ' + (proto.at.working ? 'working copy of ' : ''));
+  copy.after(line);
 }
 
 // A message to a frame's route, only while it runs at the lane's prototype origin (shell #shell-msg-prototype).
@@ -6543,7 +6642,7 @@ function frameLoaded(s) {
   // frames after a load that says nothing
   requestAnimationFrame(() => requestAnimationFrame(() => { if (s.loads === load) releaseSlot(s); }));
   toFrame(s, { type: 'spec-chat-host', opens: ['comments'], id: s.id, frame: s.viewport, regions: s.other ? [] : regionsOf(document) });
-  if (load === 1 && !s.other) setTimeout(() => { if (!s.ever) prototypeDown(); }, PROTOTYPE_HELLO_MS); // #prototype-down
+  if (load === 1 && !s.other) setTimeout(() => { if (!s.ever) prototypeLost(); }, PROTOTYPE_HELLO_MS); // #prototype-down
   if (s.loaded) s.loaded();
 }
 
@@ -6692,6 +6791,8 @@ function frameMessage(e) {
 // followed (#prototype-steps); then pointing and the marks.
 function frameHeld(s) {
   s.held = s.ever = true;
+  if (proto.lost) prototypeFound();
+  renderPrototypeCommit();
   s.sent = '';
   for (const waiter of s.waiters.splice(0)) waiter(true);
   if (s.act) toFrame(s, s.act.message);
@@ -6917,6 +7018,11 @@ function ownPrototype(origin, data) {
   if (!Array.isArray(data.regions)) return false;
   let at, parent;
   try { at = new URL(prototypeOrigin()); parent = new URL(origin); } catch (_) { return false; }
+  // By port (review-service #prototype-proxy): the origin is the service's own host at a prototype port, and the page
+  // holding it the service the layer loads from.
+  if (PROTOTYPE_BASE && at.hostname === LAYER_SERVICE.hostname && at.port !== LAYER_SERVICE.port) {
+    return parent.origin === LAYER_SERVICE.origin;
+  }
   const [label, ...rest] = at.hostname.split('.');
   const host = rest.join('.');
   if (!label.endsWith('-prototype') || !host || parent.protocol !== at.protocol || parent.port !== at.port) return false;
