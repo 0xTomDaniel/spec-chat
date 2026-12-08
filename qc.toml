@@ -10,6 +10,17 @@
 # - PORT, the review service's port on 127.0.0.1; default 8765. The service answers at http://127.0.0.1:$PORT.
 format = 2
 
+# The tagged tests, each with the criteria its header names (AGENTS.md Commands), running none; and the names
+# scripts/run-tests gives its two hooks: the prefix before each file's command, then the file; the results file.
+tags = 'sh scripts/run-tests --criteria > "$OCTO_FEATHER_QC_TAGS"'
+
+[capture]
+prefix_env = "SPEC_CHAT_TEST_PREFIX"
+results_env = "SPEC_CHAT_TEST_RESULTS"
+# The captured tagged tests include browser tests (AGENTS.md, Browser tests): each case gets the [browser] pin's headless
+# Chromium shell in its qc sandbox.
+browser = true
+
 # No setup: Python stdlib only, the checkout runs as it is.
 
 # The review server a user runs on a folder of specs (skill/review-spec/SKILL.md); a drive appends its arguments,
@@ -156,3 +167,12 @@ browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+# Covers only: the tagged test (tests/review-serve-multi.py) proves it.
+[demo."review-index#acceptance-index-tokens"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml"]
+
+# Covers only: the tagged browser test (tests/runtime-review-index.mjs) proves it, Find by title on review-sections.
+[demo."review-index#acceptance-index-find-title"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml",
+  "tests/fixtures/qa", "tests/runtime-review-index.mjs"]
