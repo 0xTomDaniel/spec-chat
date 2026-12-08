@@ -24,6 +24,7 @@ import os
 import string
 import subprocess
 import sys
+import threading
 import time
 
 SPEC = os.path.join("docs", "specs", "report.spec.html")
@@ -121,13 +122,30 @@ WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtu
 # --prototype-root does, a checkout of its own, a clone of the lane's worktree one commit ahead of it, outside the site
 # (PROTOTYPE_ROOTS, prototype_checkout, reset.sh).
 PROTOTYPE_WORKING = ("prototype-commit-working",)
-PROTOTYPE_ROOTS = ("prototype-commit-root",)
+PROTOTYPE_ROOTS = ("prototype-commit-root", "accept-uncommitted-prototype")
+# A lane settled but for the checkout its prototype runs from (prompt-first-shaping #acceptance-accept-uncommitted-prototype):
+# accept-uncommitted-prototype's Weekly report asks no question, its spec's one thread is resolved, and the checkout its
+# row names, as PROTOTYPE_ROOTS', holds an uncommitted change to the prototype's code (ROOT_WORKING).
+ROOT_WORKING = ("accept-uncommitted-prototype",)
 PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
 # Live collections (mockups #prototype-updated, #acceptance-live-write): their rows name the fixture's prototype run live
 # (prototype.py <port> <code>, qa.toml prototype-live, reset.sh), its code prototype-updated's PROTOTYPE_CODE, so its
 # weekly report shows that code's first line and a field saving a weekly goal, and reloads itself as that code changes:
 # in prototype-updated the agent's commit (WATCHED_COMMIT) changes it; prototype-write's reviewer saves a goal.
 PROTOTYPE_LIVE = ("prototype-updated", "prototype-write")
+# The live loop (mockups #story-live). live-no-channel's row names the prototype run on its own code with no connection
+# kept open to its server (prototype.py <port> <code> --no-reload, qa.toml prototype-quiet), so it reloads itself never;
+# its mockup holds Mango's sent comment on the team panel, which the agent answers as done once the open page has checked
+# its file twice, after committing a change to that code (WATCHED_COMMIT, DONE_ON_COMMIT), so the frames load again
+# (#prototype-reload-done). live-loop is reviewed through a front forwarding a range of ports (port-front.py), on a
+# service of its own whose registry names that range and the front's address (reset.sh serve-ports), its row the
+# prototype run live on its own code (qa.toml prototype-loop); its agent makes the change each comment on Weekly report
+# asks for: the code's first line becomes the comment's words, committed, and the comment answered as done (CHANGES,
+# change_on_comment).
+NO_CHANNEL = ("live-no-channel",)
+LIVE_LOOP = ("live-loop",)
+DONE_ON_COMMIT = ".qa-agent-done-on-commit"  # beside a page: the comment the agent answers as done after its commit
+CHANGES = ".qa-agent-changes"  # beside a page: the agent makes the change each comment saved on it asks for
 # A prototype mockup whose spool holds no video (mockups #round-video-none), prototype-no-video's, and one reviewed behind
 # the fixture's login front (front.py, mockups #prototype-unreachable), prototype-unreachable's; each holds Mango's thread
 # on the team panel, as prototype-down's does.
@@ -135,7 +153,7 @@ NO_VIDEO = ("prototype-no-video",)
 UNREACHABLE = ("prototype-unreachable",)
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
               "prototype-write", "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
-    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE
+    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE + NO_CHANNEL
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
 OWN_CHROME_PAGE = """<!doctype html>
@@ -778,6 +796,8 @@ SET_COLLECTIONS = {
     **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_VIDEO + UNREACHABLE},
     "directions-drawn": {REPORT_PAGE: resolved_on_spec},
     "directions-kept": {PROTOTYPE_MOCKUP: picked_table},
+    **{collection: {REPORT_PAGE: resolved_on_spec} for collection in ROOT_WORKING},
+    **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_CHANNEL},
 }
 # collection -> agent edit that lands when the page next saves (land_pending_edit)
 PENDING = {"stale-page": insert_above}
@@ -832,6 +852,8 @@ def write_prototype(root, collection):
     with open(PROTOTYPE_TEMPLATE, encoding="utf-8") as stream:
         text = stream.read()
     directions = collection in PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS
+    if collection in ROOT_WORKING:
+        text = text.replace(_between(text, "<aside data-mockup-questions>", "</aside>\n"), "")
     if directions:
         text = text.replace(_between(text, "<aside data-mockup-questions>", "</aside>"),
                             DIRECTIONS_LIST % ' data-route="%s"' % TABLE_ROUTE)
@@ -952,6 +974,16 @@ def build(site, reset):
             stream.write("the agent's change, not yet committed\n")
     for collection in PROTOTYPE_ROOTS:
         write_prototype_root(os.path.join(site, collection), prototype_checkout(site, collection))
+    for collection in ROOT_WORKING:
+        with open(os.path.join(prototype_checkout(site, collection), PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+            stream.write("the agent's change in the prototype's checkout, not yet committed\n")
+    for collection in NO_CHANNEL:
+        mockup = os.path.join(site, collection, PROTOTYPE_MOCKUP)
+        _write(mockup + WATCHED_COMMIT, "")
+        _write(mockup + DONE_ON_COMMIT, json.dumps({"id": "qa-panel", "anchorId": "team-panel", "target": None}))
+    for collection in LIVE_LOOP:
+        write_prototype(os.path.join(site, collection), collection)
+        _write(os.path.join(site, collection, PROTOTYPE_MOCKUP + CHANGES), "")
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
         # Committed, as an agent commits its edits before a reviewer can accept them (prompt-first-shaping #finish-committed).
@@ -1019,6 +1051,36 @@ def land_watched_commit(page):
     identity = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "qa",
                 "GIT_AUTHOR_EMAIL": "qa@example.invalid", "GIT_COMMITTER_NAME": "qa", "GIT_COMMITTER_EMAIL": "qa@example.invalid"}
     subprocess.run(["git", "-C", root, "commit", "-qam", "round 3"], check=True, capture_output=True, env={**os.environ, **identity})
+    try:
+        with open(page + DONE_ON_COMMIT, encoding="utf-8") as stream:
+            done = json.load(stream)
+        os.remove(page + DONE_ON_COMMIT)
+    except FileNotFoundError:
+        return
+    subprocess.run(["sh", EMIT_REPLY, page + ".review", done["id"], done["anchorId"], json.dumps(done["target"]), "done",
+                    "the prototype's code: round 3", "Done: the export dialog names the file."], check=True)
+
+
+def change_on_comment(page, body):
+    """The live loop's lane owner (LIVE_LOOP): a comment the page just saved on a page with CHANGES beside it is the change
+    it asks for, made a second later: the prototype's code, its first line the comment's words, committed on the lane
+    branch, so the product run live on it reloads itself, then the comment answered as done (serve.py, after each stored
+    event post)."""
+    if not os.path.exists(page + CHANGES) or not isinstance(body, dict) or body.get("event") != "comment":
+        return
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(page)))))
+
+    def change():
+        time.sleep(1)
+        _write(os.path.join(root, PROTOTYPE_CODE), str(body.get("text") or "").splitlines()[0] + "\n")
+        identity = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "qa",
+                    "GIT_AUTHOR_EMAIL": "qa@example.invalid", "GIT_COMMITTER_NAME": "qa", "GIT_COMMITTER_EMAIL": "qa@example.invalid"}
+        subprocess.run(["git", "-C", root, "commit", "-qam", "the change a comment asks for"], check=True,
+                       capture_output=True, env={**os.environ, **identity})
+        subprocess.run(["sh", EMIT_REPLY, page + ".review", body["id"], body.get("anchorId") or "",
+                        json.dumps(body.get("target")), "done", "the prototype's code", "Done."], check=True)
+
+    threading.Thread(target=change, daemon=True).start()
 
 
 def answer_comment(spec, body):

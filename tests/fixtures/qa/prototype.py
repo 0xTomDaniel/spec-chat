@@ -8,12 +8,13 @@ in one table. It saves a weekly goal a form POSTs to reports/weekly/goal, value=
 answering with the goal it saved; answers a message on its WebSocket live/echo; and streams reports/parts, its answer in
 three parts over time. Run live, given its code, a file a lane's checkout holds, its weekly report shows that code's
 first line and a field saving the goal, and reloads itself as its code changes, over its own WebSocket live/reload
-(mockups #prototype-updated, #acceptance-live-write). Product code: it carries nothing of Spec Chat's, and serves each route only at its root, the cards page
+(mockups #prototype-updated, #acceptance-live-write); run live with --no-reload, it keeps no connection open to its
+server, so it shows a change to its code only when loaded again (mockups #prototype-reload-done). Product code: it carries nothing of Spec Chat's, and serves each route only at its root, the cards page
 loading its script and style there by absolute paths, with helmet's default Content-Security-Policy and
 X-Frame-Options, as an Express product ships; the review service serves it at the lane's prototype origin
 (review-service #prototype-proxy).
 
-usage: prototype.py <port> [<code>]
+usage: prototype.py <port> [<code> [--no-reload]]
 """
 
 import base64
@@ -34,6 +35,7 @@ TABLE_ROUTE = "/reports/weekly-table"
 GOAL_ROUTE = "/reports/weekly/goal"
 PARTS_ROUTE, PARTS, PART_SECONDS = "/reports/parts", ("Payments 1,284\n", "Search 962\n", "Mobile 731\n"), 0.6
 CODE = Path(sys.argv[2]) if len(sys.argv) > 2 else None  # run live: the product's code, as a lane's checkout holds it
+RELOADS = sys.argv[3:] != ["--no-reload"]  # run live, it reloads itself over its own WebSocket as its code changes
 SAVED = {}  # the fixture data it saves while it runs: the weekly goal
 WEBSOCKET_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # helmet's defaults, which each route's page is served with
@@ -118,8 +120,10 @@ if (goal) { // run live: the goal saves without leaving the page, and the page r
     document.getElementById('goal-saved').textContent = (await answer.text()).trim();
   });
   const version = document.getElementById('code').dataset.version;
-  const live = new WebSocket(location.origin.replace(/^http/, 'ws') + '/live/reload?v=' + version);
-  live.addEventListener('message', () => location.reload());
+  if (version) {
+    const live = new WebSocket(location.origin.replace(/^http/, 'ws') + '/live/reload?v=' + version);
+    live.addEventListener('message', () => location.reload());
+  }
 }
 """
 
@@ -143,8 +147,8 @@ def live_footer():
     saved = "Goal saved: %s" % SAVED["goal"] if "goal" in SAVED else ""
     return ('<footer class="live"><form id="goal" method="post" action="%s"><label for="goal-value">Weekly goal</label> '
             '<input id="goal-value" name="value" inputmode="numeric"> <button type="submit" id="goal-save">Save goal</button> '
-            '<output id="goal-saved">%s</output></form><span id="code" data-version="%s">%s</span></footer>'
-            % (GOAL_ROUTE, html.escape(saved), running[1], html.escape(running[0])))
+            '<output id="goal-saved">%s</output></form><span id="code"%s>%s</span></footer>'
+            % (GOAL_ROUTE, html.escape(saved), ' data-version="%s"' % running[1] if RELOADS else "", html.escape(running[0])))
 
 
 def page(route):

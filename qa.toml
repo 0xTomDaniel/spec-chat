@@ -74,6 +74,15 @@ command = 'cd "$QA_REPO_SPEC_CHAT" && exec python3 tests/fixtures/qa/prototype.p
 url = "http://127.0.0.1:{port}"
 ready = "/"
 
+[services.prototype-quiet]
+# The same prototype run on live-no-channel's own code with no connection kept open to its server
+# (tests/fixtures/qa/prototype.py <port> <code> --no-reload, mockups #prototype-reload-done): its weekly report shows that
+# code's first line and never reloads itself. reset.sh names its address (QA_URL_PROTOTYPE_QUIET) on live-no-channel's row
+# (spools.py NO_CHANNEL).
+command = 'cd "$QA_REPO_SPEC_CHAT" && exec python3 tests/fixtures/qa/prototype.py "$PORT" "$QA_ROOT/site/live-no-channel/prototype-round.txt" --no-reload'
+url = "http://127.0.0.1:{port}"
+ready = "/"
+
 [services.review-prototype]
 # The review service on reset.sh's prototype registry, which holds the prototype collections and records no public base
 # address, so it is private on loopback and each lane's prototype origin is http://<slug>-prototype.localhost:<port>,
@@ -911,6 +920,13 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 #   both frames to show the report, then read the top line beside the compared range.
 # - round-video-comment: scroll to the bottom of the page, play the round's video under the frames for about two
 #   seconds, pause it, turn on Comment, click the video, type the value, send.
+# - live-no-channel: nothing to click; open the review panel. Its prototype keeps no connection open
+#   (services.prototype-quiet): the report shows its code's line, round 2: the team panel fades in. The fixture agent
+#   commits a change to that code once the open page has checked its file twice, about 5 seconds after it loads, then
+#   answers Mango's comment on the team panel as done, and both frames load again, the line reading round 3: the export
+#   dialog names the file; wait 15 seconds on the page.
+# - accept-uncommitted-prototype: open Report page's spec page, then its review panel. Its one thread is resolved and its
+#   Weekly report asks no question; its row names a checkout of its own for the prototype, holding an uncommitted change.
 # - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then press Reload
 #   frames in the top line.
 # - prototype-unreachable: the page is behind the login front ({front}); press Log in on the front's page, which returns
@@ -956,6 +972,10 @@ path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-we
 path = "{review-prototype}/prototype-video-comment/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-live-reload]
 path = "{review-prototype}/prototype-frames/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-live-no-channel]
+path = "{review-prototype}/live-no-channel/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
+[nav.acceptance-accept-uncommitted-prototype]
+path = "{review-prototype}/accept-uncommitted-prototype/docs/specs/report-page.spec.html"
 [nav.acceptance-prototype-unreachable]
 path = "{front}/prototype-unreachable/docs/specs/mockups/report-page/06-weekly-report.mockup.html"
 [nav.acceptance-prototype-unreachable-open]
@@ -1601,6 +1621,10 @@ fixture = "spec_review_site"
 fixture = "spec_review_site"
 values = ["The panel should fade in faster here."]
 [entry.criteria.acceptance-live-reload]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-live-no-channel]
+fixture = "spec_review_site"
+[entry.criteria.acceptance-accept-uncommitted-prototype]
 fixture = "spec_review_site"
 [entry.criteria.acceptance-prototype-unreachable]
 fixture = "spec_review_site"
