@@ -59,10 +59,13 @@ const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-
 });
 // Stop the server on any exit, also when a step throws before the finally below.
 process.on('exit', () => server.kill());
+// The server's window, from its start: the QA fixture tests' 60 s (runtime-review-index.mjs, measured there), which a
+// start on this one folder reaches under any load the box sees; a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const url = name => `http://127.0.0.1:${port}/specs/${name}.spec.html`;
-for (let i = 0; ; i++) {
+for (;;) {
   try { if ((await fetch(url('press'))).ok) break; } catch {}
-  if (i > 100) throw new Error('review-serve did not start');
+  if (Date.now() > deadline) throw new Error('review-serve did not start');
   await sleep(100);
 }
 
