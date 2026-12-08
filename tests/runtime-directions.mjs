@@ -49,7 +49,15 @@ const ready = async url => {
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)]),
   start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(prototypesPort)]),
   start([join(fixture, 'prototype.py'), String(prototypePort)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+// Stop the servers on any exit, a failure's too, and wait until each has exited (a zombie, stat Z, has), so the run's
+// leftover check finds none still stopping: an exit listener cannot await, so it polls ps; 10 s on, it kills them.
+const running = () => execFileSync('ps', ['-ax', '-o', 'pgid=,stat='], { encoding: 'utf8' }).split('\n')
+  .map(line => line.trim().split(/\s+/)).filter(([pgid, stat]) => servers.some(s => String(s.pid) === pgid) && !stat?.startsWith('Z'));
+process.on('exit', () => {
+  for (const server of servers) try { process.kill(-server.pid); } catch {}
+  for (const end = Date.now() + 10000; running().length; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50))
+    if (Date.now() > end) for (const server of servers) try { process.kill(-server.pid, 'SIGKILL'); } catch {}
+});
 await ready(`${service}/directions-drawn/${SPEC}`);
 await ready(`${prototypes}/directions/${SPEC}`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
