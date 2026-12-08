@@ -78,15 +78,15 @@ On a subject naming a spec its scope serves, the comment sits in that spec's spo
 
 ## `handoff` (human)
 
-Marks a batch ready. `anchorId` empty, `target` null. The watch wakes on this.
+Sends what it lists. `anchorId` empty, `target` null. The watch wakes on this.
 
 ```json
 {"id":"h1","event":"handoff","events":["u1","e1"],"anchorId":"","target":null,
  "text":"","actor":"human","browser":"...","author":"Mango","createdAt":"...","schemaVersion":1}
 ```
 
-- `events`: the event ids it hands off, its browser's drafts. Only those become `pending`; other reviewers' drafts stay `draft`.
-- No `events` (written before this field): hands off every draft before it.
+- `events`: the event ids it hands off. A page sends each comment, reply, edit, or answer as it is written: it stores the message, then a hand-off listing that message alone, so the message is `pending` at once. A stored message no hand-off lists yet reads `draft` until one does; text a human typed and has not sent is never stored.
+- No `events` (written before this field): hands off every unsent message before it.
 - The batch the zero-wait scan prints and host wake counts is each hand-off not in the cursor plus the events it lists (`assets/spool.py`).
 
 Accept spec writes a hand-off with no `events`. On a spec with a mockup set, it accepts the set with the spec, and names each mockup and the version its page showed:
@@ -114,7 +114,7 @@ A human reply follows an agent message without creating a detached thread:
 
 - `respondsTo`: the exact agent reply being answered.
 - `threadId`: the root human comment id.
-- A new human reply is a `draft` until the next hand-off, then `pending` until the agent answers that reply id.
+- A new human reply is sent with its own hand-off, so it is `pending` until the agent answers that reply id.
 
 An agent reply is written by `emit-reply.sh`:
 
@@ -131,7 +131,7 @@ An agent reply is written by `emit-reply.sh`:
 
 ## `edit` (human)
 
-Human-authored comments and follow-up replies remain append-only on disk. Editing an unanswered `draft` or `pending` message writes a replacement event:
+Human-authored comments and follow-up replies remain append-only on disk. Editing an unanswered `pending` message writes a replacement event:
 
 ```json
 {"id":"e1","event":"edit","supersedes":"u2","threadId":"u1",
@@ -142,7 +142,7 @@ Human-authored comments and follow-up replies remain append-only on disk. Editin
 
 - `supersedes`: the human message id whose displayed text this event replaces.
 - The edit repeats the effective anchor, target, quote, and full replacement text so each event is self-contained.
-- An edit becomes the newest human message id. It returns the thread to `draft`; after hand-off it becomes `pending`, and the agent replies to the edit id.
+- An edit becomes the newest human message id. It is sent with its own hand-off, so the thread is `pending`, and the agent replies to the edit id.
 - Collapse each supersession chain before acting. Never apply or answer text that a later edit supersedes.
 
 ## `status` (human) — resolution
@@ -152,7 +152,7 @@ Human-authored comments and follow-up replies remain append-only on disk. Editin
  "actor":"human","createdAt":"...","schemaVersion":1}
 ```
 
-Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: `draft` (new human comment/reply/edit, pre-hand-off) → `pending` → `acknowledged` or `done` (agent replied to the newest human message) → `resolved`; a human reply to a done thread makes it `pending` again.
+Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: `pending` (a human comment, reply, or edit, sent with its own hand-off) → `acknowledged` or `done` (agent replied to the newest human message) → `resolved`; a human reply to a done thread makes it `pending` again.
 
 ## Resolved place (read side)
 
@@ -165,7 +165,7 @@ The zero-wait scan prints, on stderr, for each reported event (`assets/spool.py`
 - `spot <event-filename> <step> <moment> <box> <picture>` when its thread's root comment carries a spot: `<box>` is `<left>,<top>,<width>,<height>`; `<picture>` is the path of the picture's file in the spool, what the human saw when they wrote; each is empty when absent. A reply or edit reads at its thread's spot.
 - `stage <event-filename> <words>` when its message carries a stage, the stage its lane was at when it was written; an edit's is the stage of the message it edits.
 - `resolved <event-filename>` when its thread is resolved, as when the human resolved it before you read it: make no change for it.
-- `answer <event-filename> #<question> <about> <step> <words>` for the newest answer to a TBD question, and `superseded <event-filename> <newer-event-filename>` for each earlier one. A question is the anchored block holding a `data-spec-tbd` marker in the page as it now reads; an answer is a handed-off human comment on that block, by an answer button or in words, with its edits; `<words>` is its newest handed-off text. `<about>` and `<step>` are a mockup question's `data-about` and `data-step`, else empty. A draft answer supersedes nothing until handed off.
+- `answer <event-filename> #<question> <about> <step> <words>` for the newest answer to a TBD question, and `superseded <event-filename> <newer-event-filename>` for each earlier one. A question is the anchored block holding a `data-spec-tbd` marker in the page as it now reads; an answer is a handed-off human comment on that block, by an answer button or in words, with its edits; `<words>` is its newest handed-off text. `<about>` and `<step>` are a mockup question's `data-about` and `data-step`, else empty. An answer is sent as it is written, so it supersedes the earlier ones at once.
 
 ## Hosted threads
 

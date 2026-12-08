@@ -7,10 +7,11 @@ A page that runs Spec Chat's runtime (a spec page, a mockup page, or a host page
 draws its own comment UI until a shell holds it. Held, it draws only its pins, waiting dots, question marks, and quote
 marks, and turns a pointed click, a pin, an answer button, or a host item's control into a pick; a held spec page keeps
 its top line, Jev marks, evidence notes, and focus on changes, and a held mockup page its step bar and Before and After.
-A hello that comes after the page drew its own comment UI saves any text in its composer as a draft, then removes that
-UI. Spec Chat's comment UI
-page, `<url>/comments` on the review service's own address, draws the conversation, the composer, Hand off, Next TBD,
-and Accept spec, and alone reads and writes threads. The shell writes no comment code and keeps no thread.
+A hello that comes after the page drew its own comment UI keeps any text typed in its composer as this browser's draft,
+unsent, then removes that UI. Spec Chat's comment UI
+page, `<url>/comments` on the review service's own address, draws the conversation, the composer, and the one hand-off
+control: its note, Next TBD, and Accept spec, with no Hand off button, since each message is sent as it is written. It
+alone reads and writes threads. The shell writes no comment code and keeps no thread.
 
 Only a shell at an origin the box owner names in box setup holds a page; under any other parent a page stays alone. The
 comment UI page takes messages only from its parent at such an origin and shows nothing until the first one. The review
