@@ -96,7 +96,8 @@ its reset, and the values drives use. Its fixture reset and review service run t
 caller's `QA_ROOT` (the state root) and `PORT` reach them, as its comments say; so do its `[demo."<spec>#<id>"]` entries,
 which run a browser test as a criterion's demo, and its `[browser]` pin. Its `tags` runs `scripts/run-tests --criteria`,
 and its `[capture]` names the run's two hooks (`prefix_env`, `results_env`), so the full gate's run of a tagged test is
-captured as it runs (Commands, Tag a test). Validate it after every change:
+captured as it runs (Commands, Tag a test); its `browser = true` gives each captured case the `[browser]` pin's headless
+Chromium in its qc sandbox, by `PLAYWRIGHT_BROWSERS_PATH`, for the tagged browser tests (Browser tests). Validate it after every change:
 
 ```sh
 octo-feather-contract .
