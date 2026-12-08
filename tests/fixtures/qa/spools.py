@@ -84,7 +84,7 @@ WALKTHROUGHS = {
 # collection's first round, then a second round's commit; its spool holds both rounds' videos, the second written last,
 # each with the walkthrough's captions (videos/). Its row names the prototype's address (reset.sh), but prototype-down's
 # a closed port, whose mockup holds Mango's thread on the team panel, as screens-index's does (mockups #screen-index);
-# in prototype-updated the agent commits to the lane branch once the open page first checks its file (WATCHED_COMMIT,
+# in prototype-updated the agent commits to the lane branch once the open page has checked its file twice (WATCHED_COMMIT,
 # serve.py). They are served on their own registry, a service private on loopback (reset.sh, qa.toml review-prototype),
 # so each lane's prototype origin is <slug>-prototype.localhost at its port (review-service #prototype-proxy).
 # prototype-own-chrome's lane runs its own review service as its prototype, the one serving it (OWN_CHROME): its set also
@@ -116,8 +116,26 @@ DIRECTIONS_LIST = ('<ul data-mockup-directions data-anchor="directions">\n'
                    '<li data-direction="table"%s data-gives-up="on a phone the three weeks squeeze into narrow columns.">Team table</li>\n'
                    '</ul>')
 WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtures", "weekly-totals.json")
+# The commit a prototype runs from (mockups #prototype-commit): prototype-commit-working's checkout holds an uncommitted
+# change to the prototype's code (PROTOTYPE_WORKING); prototype-commit-root's row names, as the lane command's
+# --prototype-root does, a checkout of its own, a clone of the lane's worktree one commit ahead of it, outside the site
+# (PROTOTYPE_ROOTS, prototype_checkout, reset.sh).
+PROTOTYPE_WORKING = ("prototype-commit-working",)
+PROTOTYPE_ROOTS = ("prototype-commit-root",)
+PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
+# Live collections (mockups #prototype-updated, #acceptance-live-write): their rows name the fixture's prototype run live
+# (prototype.py <port> <code>, qa.toml prototype-live, reset.sh), its code prototype-updated's PROTOTYPE_CODE, so its
+# weekly report shows that code's first line and a field saving a weekly goal, and reloads itself as that code changes:
+# in prototype-updated the agent's commit (WATCHED_COMMIT) changes it; prototype-write's reviewer saves a goal.
+PROTOTYPE_LIVE = ("prototype-updated", "prototype-write")
+# A prototype mockup whose spool holds no video (mockups #round-video-none), prototype-no-video's, and one reviewed behind
+# the fixture's login front (front.py, mockups #prototype-unreachable), prototype-unreachable's; each holds Mango's thread
+# on the team panel, as prototype-down's does.
+NO_VIDEO = ("prototype-no-video",)
+UNREACHABLE = ("prototype-unreachable",)
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
-              "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS
+              "prototype-write", "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
+    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
 OWN_CHROME_PAGE = """<!doctype html>
@@ -723,6 +741,7 @@ SET_COLLECTIONS = {
     "shell-mockup-step": {TEAM_PANEL: handed_at_step},
     "prototype-down": {PROTOTYPE_MOCKUP: thread_on_panel},
     "screens-index": {PROTOTYPE_MOCKUP: thread_on_panel},
+    **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_VIDEO + UNREACHABLE},
     "directions-drawn": {REPORT_PAGE: resolved_on_spec},
     "directions-kept": {PROTOTYPE_MOCKUP: picked_table},
 }
@@ -773,8 +792,8 @@ def write_walkthrough(root, page, screen, count, questions, directions=""):
 def write_prototype(root, collection):
     """Weekly report, the prototype mockup, in `collection` at `root` (PROTOTYPES): committed in the first round, then
     the second round's commit, each round's videos in its spool by its commit, the newer written last. In a directions
-    collection it names its two directions in its question's place, and its spool holds no video; in directions-kept
-    the second round is Team table's route alone (PROTOTYPE_DIRECTIONS, KEPT_DIRECTIONS)."""
+    collection it names its two directions in its question's place, and its spool holds no video, as in NO_VIDEO's; in
+    directions-kept the second round is Team table's route alone (PROTOTYPE_DIRECTIONS, KEPT_DIRECTIONS)."""
     git = lambda *args: subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=True).stdout.strip()
     with open(PROTOTYPE_TEMPLATE, encoding="utf-8") as stream:
         text = stream.read()
@@ -792,7 +811,7 @@ def write_prototype(root, collection):
         git("add", "-A", PROTOTYPE_MOCKUP, "prototype-round.txt")
         git("commit", "-qm", message)
         commits.append(git("rev-parse", "HEAD"))
-    if directions:
+    if directions or collection in NO_VIDEO:
         return
     videos = os.path.join(root, PROTOTYPE_MOCKUP + ".review", "videos")
     os.makedirs(videos, exist_ok=True)
@@ -803,6 +822,21 @@ def write_prototype(root, collection):
                 with open(os.path.join(VIDEOS, source), "rb") as stream, open(os.path.join(videos, name), "wb") as out:
                     out.write(stream.read())
                 os.utime(os.path.join(videos, name), (STAMP / 10**9 + at, STAMP / 10**9 + at))
+
+
+def prototype_checkout(site, collection):
+    """The checkout the prototype of `collection` runs from (PROTOTYPE_ROOTS), beside the site, which holds collections
+    alone."""
+    return os.path.join(os.path.dirname(site), "prototype-checkouts", collection)
+
+
+def write_prototype_root(root, checkout):
+    """The checkout the prototype of the collection at `root` runs from (PROTOTYPE_ROOTS): a clone of it, one commit
+    ahead."""
+    subprocess.run(["git", "clone", "-q", root, checkout], check=True)
+    with open(os.path.join(checkout, PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+        stream.write("round 3: the prototype's own checkout\n")
+    subprocess.run(["git", "-C", checkout, "commit", "-qam", "round 3: the prototype's own checkout"], check=True)
 
 
 def kept_table(text):
@@ -879,6 +913,11 @@ def build(site, reset):
         write_prototype(os.path.join(site, collection), collection)
     for collection in OWN_CHROME:
         _write(os.path.join(site, collection, OWN_CHROME_MOCKUP), OWN_CHROME_PAGE % collection)
+    for collection in PROTOTYPE_WORKING:
+        with open(os.path.join(site, collection, PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+            stream.write("the agent's change, not yet committed\n")
+    for collection in PROTOTYPE_ROOTS:
+        write_prototype_root(os.path.join(site, collection), prototype_checkout(site, collection))
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
     _write(os.path.join(site, "prototype-updated", PROTOTYPE_MOCKUP + WATCHED_COMMIT), "")
@@ -927,9 +966,14 @@ def land_watched_edit(page):
 
 
 def land_watched_commit(page):
-    """The agent commits a change to the prototype on the lane branch once the open page has checked its file (serve.py,
-    after each HEAD of a page), so the page loaded at the commit before it (mockups #prototype-updated)."""
+    """The agent commits a change to the prototype on the lane branch once the open page has checked its file twice
+    (serve.py, after each HEAD of a page), a poll after it loaded, so its frames run the commit before it, and the product,
+    run live, reloads itself in them (mockups #prototype-updated)."""
     try:
+        with open(page + WATCHED_COMMIT, "r+", encoding="utf-8") as marker:
+            if not marker.read():
+                marker.write("checked once\n")
+                return
         os.remove(page + WATCHED_COMMIT)
     except FileNotFoundError:
         return

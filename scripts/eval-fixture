@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Build an eval fixture dir from a commit of this repo (owner ruling 2026-12-06).
+
+    scripts/eval-fixture <spec-chat commit> <out-dir> [--path P]... [--spool <spec path>=<seed events file>]...
+
+Writes <out-dir> (absent or empty) from `git archive` of only the listed paths at that commit, places skill/review-spec
+at that commit at .agents/skills/spec-chat-review, so a role run in the fixture is offered the fixture's own copy of the
+skill, and seeds each named spec's review spool (<spec>.review/, which no commit holds) from its seed events file. A
+spec given --spool must be a file the listed paths put in the fixture; its spec or a mockup. Each --path and --spool
+spec is relative and stays inside the fixture, with no .. and no parent dir leading out, else it is refused before
+anything is written.
+
+A seed events file holds one event per line, a JSON object as the event schema writes it
+(skill/review-spec/references/event-schema.md), each written to its own file, holding the line's bytes, in the folder
+and under the name that schema gives it. Every entry's
+modification time is the commit's, so two runs on the same commit and arguments give the same tree, byte for byte.
+On any refusal it exits 1 naming it, and leaves no <out-dir> it made.
+"""
+
+import argparse
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = "skill/review-spec"
+SKILL_AT = ".agents/skills/spec-chat-review"
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+class Refused(Exception):
+    pass
+
+
+def git(*args):
+    done = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+    if done.returncode:
+        raise Refused(f"git {' '.join(args)}: {done.stderr.decode(errors='replace').strip()}")
+    return done.stdout
+
+
+def extract(tar_bytes, dest):
+    with tarfile.open(fileobj=io.BytesIO(tar_bytes)) as tar:
+        tar.extractall(dest, filter="data")
+
+
+def contained(option, path):
+    """Refuses PATH unless it is relative with no .. in it: a path inside the fixture."""
+    parts = PurePosixPath(path).parts
+    if not parts or PurePosixPath(path).is_absolute() or os.path.isabs(path) or ".." in parts:
+        raise Refused(f"{option} {path}: must be a relative path inside the fixture, with no ..")
+
+
+def seed_events(spec, seed):
+    """[(actor, file name, bytes)] from SEED's lines, for SPEC's spool."""
+    try:
+        lines = Path(seed).read_bytes().splitlines()
+    except OSError as e:
+        raise Refused(f"--spool {spec}: {e}")
+    events = []
+    for n, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line:
+            continue
+        at = f"--spool {spec}: {seed}:{n}"
+        try:
+            body = json.loads(line)
+        except ValueError as e:
+            raise Refused(f"{at}: not JSON: {e}")
+        if not isinstance(body, dict):
+            raise Refused(f"{at}: not a JSON object")
+        if body.get("actor") not in ("human", "agent"):
+            raise Refused(f"{at}: actor must be human or agent")
+        for key in ("id", "event"):
+            if not isinstance(body.get(key), str) or not body[key] or "/" in body[key]:
+                raise Refused(f"{at}: {key} must be a non-empty string with no /")
+        try:
+            created = datetime.fromisoformat(str(body.get("createdAt")))
+        except ValueError:
+            raise Refused(f"{at}: createdAt must be an ISO 8601 time")
+        if created.tzinfo is None:
+            raise Refused(f"{at}: createdAt must name its time zone")
+        ns = (created - EPOCH) // timedelta(microseconds=1) * 1000
+        events.append((body["actor"], f"{ns}-{body['event']}-{body['id']}.json", line))
+    return events
+
+
+def build(commit, out, paths, spools):
+    try:
+        sha = git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}").decode().strip()
+    except Refused:
+        raise Refused(f"{commit}: no such commit in {ROOT}")
+    when = int(git("show", "-s", "--format=%ct", sha).decode())
+    seeds = []
+    for item in spools:
+        spec, eq, seed = item.partition("=")
+        if not eq or not spec or not seed:
+            raise Refused(f"--spool {item}: expected <spec path>=<seed events file>")
+        seeds.append((spec, seed_events(spec, seed)))
+    if paths:
+        extract(git("archive", "--format=tar", sha, "--", *paths), out)
+    extract(git("archive", "--format=tar", f"--prefix={SKILL_AT}/", f"{sha}:{SKILL}"), out)
+    for spec, _ in seeds:
+        if not (out / spec).is_file() or (out / spec).is_symlink():
+            raise Refused(f"--spool {spec}: no such file in the fixture (list it with --path)")
+        if not (out / spec).parent.resolve().is_relative_to(out.resolve()):
+            raise Refused(f"--spool {spec}: must be a relative path inside the fixture, its dirs leading out")
+    for spec, events in seeds:
+        for actor, name, data in events:
+            file = out / f"{spec}.review" / actor / name
+            if file.exists():
+                raise Refused(f"--spool {spec}: two events named {actor}/{name}")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+            file.chmod(0o644)
+    for top, dirs, files in os.walk(out, topdown=False):
+        for name in dirs + files:
+            os.utime(os.path.join(top, name), (when, when), follow_symlinks=False)
+    os.utime(out, (when, when))
+    return sha
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="eval-fixture", description=__doc__.split("\n\n", 2)[2],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("commit", help="a commit of this repo")
+    parser.add_argument("out", help="the fixture dir to write: absent or empty")
+    parser.add_argument("--path", action="append", default=[], help="a path to archive at that commit (repeat)")
+    parser.add_argument("--spool", action="append", default=[], metavar="SPEC=SEED",
+                        help="seed SPEC's review spool from the events file SEED (repeat)")
+    args = parser.parse_args()
+    out = Path(args.out)
+    try:  # before anything is written
+        for option, path in [("--path", p) for p in args.path] + [("--spool", s.partition("=")[0]) for s in args.spool]:
+            contained(option, path)
+    except Refused as e:
+        print(f"eval-fixture: {e}", file=sys.stderr)
+        return 1
+    made = not out.exists()
+    if not made and (not out.is_dir() or any(out.iterdir())):
+        print(f"eval-fixture: {out}: exists and is not an empty dir", file=sys.stderr)
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        sha = build(args.commit, out, args.path, args.spool)
+    except Refused as e:
+        print(f"eval-fixture: {e}", file=sys.stderr)
+        if made:
+            shutil.rmtree(out)
+        else:
+            for entry in out.iterdir():
+                shutil.rmtree(entry) if entry.is_dir() and not entry.is_symlink() else entry.unlink()
+        return 1
+    print(f"eval-fixture: {out} from {sha}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
