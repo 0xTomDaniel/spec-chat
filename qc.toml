@@ -798,3 +798,11 @@ browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."review-service#acceptance-stale-start"]
+command = "python3 tests/review-serve-registry-start.py"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-registry-start.py"]
+
+[demo."review-service#acceptance-stale-skip"]
+command = "python3 tests/review-host.py ReviewHostTest.test_register_keeps_stale_row_and_reports_it ReviewHostTest.test_register_keeps_row_whose_main_clone_is_gone"
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/review-host.py", "tests/review-host.py"]
