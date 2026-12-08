@@ -47,18 +47,16 @@ in `/tmp`; `rm -rf` on a variable path stops agents on a permission prompt.
 
 ### Tag a test with the criteria it proves
 
-A test file names each acceptance criterion its assertions prove in its header (its leading comment and blank
-lines), one line each, `Criterion: <spec>#<anchor>`, in its comment syntax: `# Criterion: ...` in `.py` and `.sh`
-(above a Python file's docstring), `// Criterion: ...` in `.mjs`. `<anchor>` is the `data-anchor` of a
-`data-acceptance-criterion` element of `docs/specs/<spec>.spec.html`; `tests/run-tests-criteria.py` fails any other.
+A tag is the line `Criterion: <spec>#<anchor>` in a test file's header (its leading comment and blank lines), in
+its comment syntax: `# Criterion: ...` in `.py` and `.sh` (above a Python file's docstring), `// Criterion: ...` in
+`.mjs`. `<anchor>` is the `data-anchor` of a `data-acceptance-criterion` element of `docs/specs/<spec>.spec.html`.
 
 ```sh
-scripts/run-tests --criteria [FILE...]   # the run's tagged files and their criteria, as JSON; runs none
+scripts/run-tests --criteria [FILE...]
 ```
 
-`scripts/run-tests` has two hooks, `SPEC_CHAT_TEST_PREFIX` (words before each file's command, then the file) and
-`SPEC_CHAT_TEST_RESULTS` (a file of one JSON line per file run); its header says what each does, and the run is as
-it is without them.
+Its two hooks are `SPEC_CHAT_TEST_PREFIX` and `SPEC_CHAT_TEST_RESULTS`. What `--criteria` prints and what each hook
+does: the header of `scripts/run-tests`.
 
 ### Run a single test
 
@@ -94,10 +92,8 @@ format 2: the review server as its entry, the review service on the QA fixture w
 its reset, and the values drives use. Its fixture reset and review service run the same scripts as `qa.toml`'s
 (`tests/fixtures/qa/reset.sh`, `tests/fixtures/qa/review.sh`), so the two never hold two copies of a command; the
 caller's `QA_ROOT` (the state root) and `PORT` reach them, as its comments say; so do its `[demo."<spec>#<id>"]` entries,
-which run a browser test as a criterion's demo, and its `[browser]` pin. Its `tags` runs `scripts/run-tests --criteria`,
-and its `[capture]` names the run's two hooks (`prefix_env`, `results_env`), so the full gate's run of a tagged test is
-captured as it runs (Commands, Tag a test); its `browser = true` gives each captured case the `[browser]` pin's headless
-Chromium in its qc sandbox, by `PLAYWRIGHT_BROWSERS_PATH`, for the tagged browser tests (Browser tests). Validate it after every change:
+which run a browser test as a criterion's demo, and its `[browser]` pin. Its tagged-test keys: `tags`, and `[capture]`
+`prefix_env`, `results_env`, `browser` (Commands, Tag a test). Validate it after every change:
 
 ```sh
 octo-feather-contract .
@@ -133,7 +129,9 @@ They read `PLAYWRIGHT_CORE` to locate the package:
 PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/runtime-pin-marker.mjs
 ```
 
-Install `playwright-core` once per box and point `PLAYWRIGHT_CORE` at it. `qc.toml`'s browser demos
+Install `playwright-core` once per box and point `PLAYWRIGHT_CORE` at it. A captured browser test (`qc.toml`
+`[capture] browser = true`) also needs `PLAYWRIGHT_CORE` exported by the gate's caller: the capture gives its sandbox
+the pinned browser, not playwright-core (0xTomDaniel/octo-feather#1632). `qc.toml`'s browser demos
 (`tests/fixtures/browser-demo.sh`) take it, when `PLAYWRIGHT_CORE` is unset, from the release `qc.toml` pins installed
 outside any repo and cache, which the qc sandbox reaches:
 `npm install --prefix "${XDG_DATA_HOME:-$HOME/.local/share}/octo-feather/node/playwright-core@1.64.1" playwright-core@1.64.1`. CI
