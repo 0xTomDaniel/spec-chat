@@ -138,13 +138,16 @@ const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-
   stdio: 'ignore', env: { ...process.env, HOME: join(repo, '.home'), XDG_STATE_HOME: join(repo, '.state'), XDG_CONFIG_HOME: join(repo, '.config'), HERDR_SOCKET_PATH: '' },
 });
 process.prependListener('exit', () => server.kill());
+// The server's window, from its start: the QA fixture tests' 60 s (runtime-review-index.mjs, measured there), which a
+// start on this one folder reaches under any load the box sees; a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const SET = `http://127.0.0.1:${port}/specs/mockups/plans/`;
 const PLAN = SET + '01-plan-page.mockup.html', USAGE = SET + '02-usage-on-phone.mockup.html', INVOICES = SET + '03-invoice-list.mockup.html';
 const TEAM = SET + '04-team-panel.mockup.html', ASKS = SET + '05-team-questions.mockup.html', SIXES = SET + '06-export-flow.mockup.html';
 const ASKS_PHONE = SET + '07-team-questions-phone.mockup.html';
-for (let i = 0; ; i++) {
+for (;;) {
   try { if ((await fetch(PLAN)).ok) break; } catch {}
-  if (i > 100) throw new Error('review-serve did not start');
+  if (Date.now() > deadline) throw new Error('review-serve did not start');
   await new Promise(r => setTimeout(r, 100));
 }
 const spoolEvents = (name, side = 'human', folder = set) => {

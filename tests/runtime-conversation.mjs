@@ -32,13 +32,17 @@ const server = spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/
 });
 // Stop the server on any exit, also when a step throws before the finally below.
 process.on('exit', () => { try { process.kill(-server.pid); } catch {} });
+// The service's window, from its start: the review server's own registry check (a git lookup per row) takes 2.3 s at
+// most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy start
+// under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const base = `http://127.0.0.1:${port}`;
 const LATER = 'docs/specs/later-only.spec.html';
 const REPORT = 'docs/specs/report.spec.html';
 const VIDEO_SPEC = 'docs/specs/report-video.spec.html';
-for (let i = 0; ; i++) {
+for (;;) {
   try { if ((await fetch(`${base}/threads-order/${LATER}`)).ok) break; } catch {}
-  if (i > 300) throw new Error('qa serve did not start');
+  if (Date.now() > deadline) throw new Error('qa serve did not start');
   await new Promise(r => setTimeout(r, 100));
 }
 

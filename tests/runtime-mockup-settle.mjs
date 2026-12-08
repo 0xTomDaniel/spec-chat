@@ -37,10 +37,14 @@ const start = argv => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
   env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
 });
+// The services' window, from their start: the review server's own registry check (a git lookup per row) takes 2.3 s
+// at most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy
+// start under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const ready = async url => {
-  for (let i = 0; ; i++) {
+  for (;;) {
     try { if ((await fetch(url)).ok) return; } catch {}
-    if (i > 150) throw new Error('not ready: ' + url);
+    if (Date.now() > deadline) throw new Error('not ready: ' + url);
     await new Promise(r => setTimeout(r, 100));
   }
 };
