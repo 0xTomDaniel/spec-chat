@@ -2180,7 +2180,7 @@ class MountHandler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", self.cross_origin)
             self.send_header("Access-Control-Expose-Headers",
                              "ETag, X-Spec-Chat-Wake, X-Spec-Chat-Shells, X-Spec-Chat-Commit, X-Spec-Chat-Prototype, "
-                             + STAGES_HEADER)
+                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER)
             self.send_header("Vary", "Origin")
         super().end_headers()
 
@@ -2642,7 +2642,8 @@ listenHost();
         the spool fold, None when its spool is unreadable; questions, its open questions, None when its file is
         unreadable. A spec with no set has none. The route reads each mockup again only after an edit and each spool
         after a change. Beside the set, uncommitted: whether local Git reports an uncommitted change in the checkout
-        the spec's row names, read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
+        the spec's row names, or in the checkout its prototype runs from when the lane names one of its own
+        (prototype_root), read at each ask, so Accept spec waits on it (prompt-first-shaping #finish-committed)."""
         mount, _, relative = self._resolve_path(query.get("path", [""])[0], spec_only=True)
         if not mount:
             return self._json({"error": "bad path"}, 400)
@@ -2659,7 +2660,10 @@ listenHost();
                            **({"route": route, "directions": directions} if version is not None else {}),
                            "illustrates": illustrates, "steps": steps, "open": reading["counts"][0] if reading else None,
                            "questions": questions if version is not None else None})
-        return self._json({"mockups": result, "uncommitted": _uncommitted(mount)})
+        row = mount.get("slug") and _prototype_row(self.server.mount_state.rows(), mount["slug"])
+        checkout = row and row.get("prototype_root")
+        return self._json({"mockups": result, "uncommitted": _uncommitted(mount) or bool(
+            checkout and _uncommitted({"root": checkout}))})
 
     def _jev(self, query):
         started = time.monotonic()
@@ -2925,7 +2929,9 @@ listenHost();
         there, the page reads from its frames, whose routes say hello back only once they run (#prototype-unreachable,
         review-service #prototype-front). A prototype mockup's GET names, X-Spec-Chat-Prototype-Commit, the commit its
         prototype runs from, then working while its checkout holds an uncommitted change (#prototype-commit); a poll's
-        HEAD does not, so it asks Git nothing more."""
+        HEAD does not, so it asks Git nothing more. While a row names where the prototype answers, every answer names,
+        X-Spec-Chat-Prototype-Open, how many connections the prototype keeps open through the proxy now (OpenChannels),
+        so the page loads its frames again when a thread turns done only for a route with none (#prototype-reload-done)."""
         headers = {}
         commit = _head_commit(mount) if mount.get("git", True) else None
         if commit:
@@ -2936,6 +2942,8 @@ listenHost();
             route = self.command == "GET" and named and _mockup_page(_served_file(mount, relative))[5]
             down = origin and route and not prototype_answers(named)
             headers["X-Spec-Chat-Prototype"] = "down" if down else origin if origin and named else "none"
+            if named:
+                headers["X-Spec-Chat-Prototype-Open"] = str(self.server.channels.count(mount["slug"]))
             at = route and prototype_commit(self.server.mount_state.rows(), mount)
             if at:
                 headers["X-Spec-Chat-Prototype-Commit"] = at[0] + (" working" if at[1] else "")
@@ -3110,7 +3118,8 @@ listenHost();
         path = root + self.path
         upgrade = {word.strip().lower() for word in (self.headers.get("Connection") or "").split(",")}
         if "upgrade" in upgrade and self.headers.get("Upgrade"):
-            return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
+            with self.server.channels.held(slug):
+                return self._prototype_socket(at, path, dict(headers, Upgrade=self.headers["Upgrade"]))
         try:
             sent = _request_body(self.headers, self.rfile)
         except ValueError:
@@ -3192,7 +3201,8 @@ listenHost();
             return
         if body is not None:
             return self.wfile.write(body)
-        self._relay(answer, upstream, chunked)
+        with self.server.channels.held(slug) if answer.length is None else contextlib.nullcontext():
+            self._relay(answer, upstream, chunked)
 
     def _relay(self, answer, upstream, chunked):
         """review-service #prototype-proxy: an answer passed on as it arrives, each part as the prototype sends it, for as
@@ -3347,6 +3357,28 @@ listenHost();
         return self._post_event(parse_qs(parsed.query), body)
 
 
+class OpenChannels:
+    """mockups #prototype-reload-done: the connections each lane's prototype keeps open through the proxy, by slug, each
+    counted while it lasts: its WebSockets and its answers streamed with no length."""
+
+    def __init__(self):
+        self.counts, self.lock = collections.Counter(), threading.Lock()
+
+    @contextlib.contextmanager
+    def held(self, slug):
+        with self.lock:
+            self.counts[slug] += 1
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.counts[slug] -= 1
+
+    def count(self, slug):
+        with self.lock:
+            return self.counts[slug]
+
+
 class ReviewThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -3357,6 +3389,7 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
         self.started = time.monotonic()  # /api/status uptime_seconds counts from here (review-service #steady-status)
         self.connections = 0  # open connections, each one request thread (review-service #steady-connections)
         self._connections_lock = threading.Lock()
+        self.channels = OpenChannels()  # each lane's prototype connections open through the proxy
         super().__init__(*args, **kwargs)
 
     def process_request_thread(self, request, client_address):
@@ -3379,6 +3412,7 @@ class PrototypeListener(ReviewThreadingHTTPServer):
     def __init__(self, main, port):
         self.main = main
         super().__init__((main.server_address[0], port), MountHandler)
+        self.channels = main.channels
 
     def __getattr__(self, name):
         return getattr(self.main, name)

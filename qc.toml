@@ -752,6 +752,32 @@ fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
 
+# The live loop and Accept spec on the prototype's own checkout (mockups #prototype-reload-done, prompt-first-shaping
+# #finish-committed) are driven by the same test: live-no-channel's product keeping no connection open, its comment
+# answered as done once the page has checked its file twice; live-loop on a service of its own naming a range of prototype
+# ports, reached through an HTTPS front forwarding them (tests/fixtures/qa/port-front.py), its agent making each comment's
+# change; accept-uncommitted-prototype's spec page, its prototype's checkout holding an uncommitted change, then committed.
+[demo."mockups#acceptance-live-loop"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-live-no-channel"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."prompt-first-shaping#acceptance-accept-uncommitted-prototype"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
 [demo."mockups#acceptance-prototype-unreachable"]
 command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true

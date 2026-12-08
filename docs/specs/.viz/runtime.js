@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -1864,11 +1864,14 @@ function ingest(events, force = false) {
   if (changed) {
     state.events.sort((a, b) => a.name < b.name ? -1 : 1);
     const unsent = unsentIds(outboxEntries());
+    const before = state.threads;
     state.threads = LAYER_SERVICE || uiHost() ? foldLayerThreads(state.events, unsent) : foldThreads(state.events, unsent);
     state.authors = authorNames(state.events);
     if (state.reviewer && state.reviewer.address) state.reviewer.author = earlierAuthor(state.events, state.reviewer.browser) || state.reviewer.author;
     if (state.focusThread && !state.threads.has(state.focusThread)) state.focusThread = null;
     for (const id of state.openReplies) if (!state.threads.has(id)) state.openReplies.delete(id);
+    if (PROTOTYPE_ROUTE && [...state.threads.values()].some(th => th.status === 'done' && before.get(th.id)
+      && before.get(th.id).status !== 'done')) reloadOnDone();
   }
   if (LAYER_SERVICE) return renderLayer(changed);
   renderPanel();
@@ -6597,11 +6600,24 @@ function renderReloadFrames() {
   button.addEventListener('click', () => {
     if (proto.down) return location.reload();
     if (proto.lost) return retryFrames();
-    for (const s of mockup.slots) if (s.frame) s.at = null;
-    if (mockup.step >= 0) return void (mockup.reaching = reachStep(mockup.step));
-    for (const s of mockup.slots) if (s.frame) s.chain = s.chain.then(() => reloadFrame(s)).catch(() => {});
+    reloadFrames();
   });
   row.insertBefore(button, document.getElementById('hx-range-change'));
+}
+
+function reloadFrames() {
+  for (const s of mockup.slots) if (s.frame) s.at = null;
+  if (mockup.step >= 0) return void (mockup.reaching = reachStep(mockup.step));
+  for (const s of mockup.slots) if (s.frame) s.chain = s.chain.then(() => reloadFrame(s)).catch(() => {});
+}
+
+// #prototype-reload-done: a thread of the mockup turned done, which the page saw happen, loads both frames again at the
+// step showing, as Reload frames does, when the route keeps no connection open through the proxy, as the page's answer
+// names now (X-Spec-Chat-Prototype-Open); a route keeping one reloads itself as its code changes (#prototype-updated).
+async function reloadOnDone() {
+  if (!proto.base || proto.down || proto.lost) return;
+  const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }).catch(() => null);
+  if (answer && answer.headers.get('X-Spec-Chat-Prototype-Open') === '0' && !proto.down && !proto.lost) reloadFrames();
 }
 
 // #prototype-commit: once the prototype runs, the top line names the commit it runs from beside the compared range, as
