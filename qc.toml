@@ -42,3 +42,7 @@ path = "tests/fixtures/qa"
 # The page a drive opens first on the review service (qa.toml [entry]), its ready path, and the title it shows.
 report_spec = "/qa-fixture/docs/specs/report.spec.html"
 report_title = "Weekly report"
+
+# Covers only: the tagged test (tests/review-serve-multi.py) proves it.
+[demo."review-index#acceptance-index-tokens"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml"]
