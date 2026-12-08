@@ -1,3 +1,4 @@
+# Criterion: review-index#acceptance-index-tokens
 """Review service HTTP and registry seam."""
 import functools
 import hashlib

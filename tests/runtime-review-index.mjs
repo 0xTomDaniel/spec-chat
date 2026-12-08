@@ -1,3 +1,4 @@
+// Criterion: review-index#acceptance-index-find-title
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
