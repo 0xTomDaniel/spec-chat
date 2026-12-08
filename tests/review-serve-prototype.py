@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import sys
 import threading
 import unittest
@@ -67,6 +68,7 @@ class FakePrototype(http.server.ThreadingHTTPServer):
 
     def __init__(self):
         self.seen = []
+        self.go = threading.Event()  # a streamed answer's second part waits on it
         super().__init__(("127.0.0.1", 0), FakeHandler)
 
 
@@ -88,10 +90,21 @@ class FakeHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.seen.append((self.command, self.path, dict(self.headers.items())))
+        if self.headers.get("Upgrade") == "websocket":  # a WebSocket's upgrade, accepted, then closed
+            self.send_response(101)
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.end_headers()
+            self.close_connection = True
+            return
+        if self.path == "/asked":  # a redirect naming the host the prototype was asked at
+            return self.answer(302, b"", "text/plain", [("Location", "http://%s/reports/weekly" % self.headers["Host"])])
         if self.path.startswith("/reports/weekly"):
             return self.ranged(PAGE, "text/html; charset=utf-8", PAGE_TAG)
         if self.path == "/app.js":
             return self.answer(200, b"document.title = 'app';", "text/javascript")
+        if self.path == "/parts":
+            return self.parts()
         if self.path == "/demo.webm":
             return self.ranged(VIDEO, "video/webm", VIDEO_TAG)
         if self.path == "/old":
@@ -136,8 +149,26 @@ class FakeHandler(http.server.BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
+        """A write, any method with a body: answered with its method, route, and body."""
         self.server.seen.append((self.command, self.path, dict(self.headers.items())))
-        self.answer(200, b"posted", "text/plain")
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.answer(200, b"%s %s %s" % (self.command.encode(), self.path.encode(), body), "text/plain")
+
+    do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_PROPFIND = do_POST
+
+    def parts(self):
+        """An answer streamed in two parts, chunked, the second only once the test has its first."""
+        self.protocol_version = "HTTP/1.1"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        for part in (b"part 1\n", b"part 2\n"):
+            self.wfile.write(b"%x\r\n%s\r\n" % (len(part), part))
+            self.wfile.flush()
+            self.server.go.wait(10)
+        self.wfile.write(b"0\r\n\r\n")
+        self.close_connection = True
 
 
 class PrototypeCase(_mockups.MockupCase):
@@ -224,19 +255,118 @@ class PrototypeProxyTest(PrototypeCase):
             with self.subTest(host=host):
                 self.assertEqual(self.request("GET", "/reports/weekly", headers={"Host": host})[0], 200)
 
-    def test_it_forwards_only_reads(self):
-        """review-service #prototype-proxy: GET and HEAD only; a HEAD names the length the page is served at, and a
-        POST reaches no prototype."""
+    def sent(self, method, route, body, headers=None):
+        """A request with a raw body at the lane's prototype origin: its status and answer."""
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+        try:
+            connection.request(method, route, body=body, headers={"Host": self.origin_host(), **(headers or {})})
+            answer = connection.getresponse()
+            return answer.status, answer.read()
+        finally:
+            connection.close()
+
+    def test_every_method_reaches_the_prototype_with_its_body(self):
+        """review-service #acceptance-prototype-write, #prototype-proxy: a form POSTed at the lane's prototype origin
+        reaches the prototype with its body and type, and the browser gets the prototype's answer; every other method,
+        the service's own routes' too, goes the same way, and a HEAD names the length the page is served at."""
         self.start()
-        _, got, body = self.proxied("GET", "/reports/weekly")
+        _, _, page = self.proxied("GET", "/reports/weekly")
         status, headers, empty = self.proxied("HEAD", "/reports/weekly")
-        self.assertEqual((status, empty, headers["content-length"]), (200, b"", str(len(body))))
-        seen = len(self.prototype.seen)
-        status, headers, _ = self.proxied("POST", "/reports/weekly")
-        self.assertEqual((status, headers.get("allow")), (405, "GET, HEAD"))
-        status, headers, _ = self.proxied("POST", "/api/events")
-        self.assertEqual((status, headers.get("allow")), (405, "GET, HEAD"))
-        self.assertEqual(len(self.prototype.seen), seen)
+        self.assertEqual((status, empty, headers["content-length"]), (200, b"", str(len(page))))
+        form = {"Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch"}
+        for method, route in (("POST", "/reports/weekly/goal"), ("POST", "/api/events"), ("PUT", "/goal"),
+                              ("PATCH", "/goal"), ("DELETE", "/goal"), ("OPTIONS", "/goal"), ("PROPFIND", "/goal")):
+            with self.subTest(method=method, route=route):
+                status, body = self.sent(method, route, b"value=42", form)
+                self.assertEqual((status, body), (200, b"%s %s value=42" % (method.encode(), route.encode())))
+                self.assertEqual(self.prototype.seen[-1][:2], (method, route))
+                got = self.prototype.seen[-1][2]
+                self.assertEqual((got["Content-Type"], got["X-Requested-With"]), (form["Content-Type"], "fetch"))
+        # A body sent in chunks, as a browser streams one, goes whole: an iterable body goes chunked.
+        status, body = self.sent("POST", "/reports/weekly/goal", iter((b"val", b"ue=", b"42")), form)
+        self.assertEqual((status, body), (200, b"POST /reports/weekly/goal value=42"))
+        self.assertEqual(self.prototype.seen[-1][2].get("Transfer-Encoding"), None)
+
+    def test_a_streamed_answer_passes_on_as_it_arrives(self):
+        """review-service #acceptance-prototype-stream, #prototype-proxy: each part of an answer the prototype streams
+        reaches the browser as the prototype sends it, before the answer ends."""
+        self.start()
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=5) as browser:
+            browser.sendall(b"GET /parts HTTP/1.1\r\nHost: %s\r\n\r\n" % self.origin_host().encode())
+            got = b""
+            while b"part 1" not in got:
+                part = browser.recv(65536)
+                self.assertTrue(part, got)
+                got += part
+            self.assertNotIn(b"part 2", got)
+            self.prototype.go.set()
+            while not got.endswith(b"0\r\n\r\n"):
+                part = browser.recv(65536)
+                self.assertTrue(part, got)
+                got += part
+        head, _, body = got.partition(b"\r\n\r\n")
+        self.assertIn(b"HTTP/1.1 200", head)
+        self.assertIn(b"transfer-encoding: chunked", head.lower())
+        self.assertEqual(body, b"7\r\npart 1\n\r\n7\r\npart 2\n\r\n0\r\n\r\n")
+
+    def upgraded(self, port, host):
+        """The status line a WebSocket's upgrade at `port`, naming `host`, is answered with."""
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as browser:
+            browser.sendall(b"GET /socket HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                            b"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+                            % host.encode())
+            got = b""
+            while b"\r\n\r\n" not in got:
+                part = browser.recv(65536)
+                if not part:
+                    break
+                got += part
+        return got.split(b"\r\n", 1)[0]
+
+    def test_the_prototype_is_asked_at_the_lanes_prototype_origin(self):
+        """review-service #lane-command-prototype-root, #prototype-front, #acceptance-prototype-write,
+        #acceptance-prototype-socket: the prototype is asked at the lane's prototype origin, by host name or by port,
+        its Host the one the browser names, a read, a write, and a WebSocket's upgrade alike."""
+        self.start()
+        host = self.origin_host()
+        self.assertEqual(self.proxied("GET", "/reports/weekly")[0], 200)
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        self.assertEqual(self.sent("POST", "/goal", b"value=42")[0], 200)
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        self.assertIn(b" 101 ", self.upgraded(self.server.server_port, host))
+        self.assertEqual(self.prototype.seen[-1][:2], ("GET", "/socket"))
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], host)
+        # By port: the lane's prototype origin is the service's address at the port its row holds.
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        text = self.registry.read_text(encoding="utf-8")
+        self.registry.write_text('[process]\nprototype_ports = "%d-%d"\n\n' % (port, port) + text.replace(
+            'owner = "w1:pOwner"\n', 'owner = "w1:pOwner"\nprototype_port = %d\n' % port), encoding="utf-8")
+        self.assertEqual(self.server.mount_state.prototype_ports(), range(port, port + 1))
+        listeners = serve.PrototypeListeners(self.server)
+        listeners.sync()
+        self.addCleanup(listeners.close)
+        at = "127.0.0.1:%d" % port
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            connection.request("POST", "/goal", body=b"value=42", headers={"Host": at})
+            self.assertEqual(connection.getresponse().status, 200)
+        finally:
+            connection.close()
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], at)
+        self.assertIn(b" 101 ", self.upgraded(port, at))
+        self.assertEqual(self.prototype.seen[-1][2]["Host"], at)
+
+    def test_the_service_run_as_its_own_prototype_serves_its_own_pages_there(self):
+        """mockups #prototype-drawn, #acceptance-prototype-own-chrome: a lane's row naming the service itself as its
+        prototype, asked at the lane's prototype origin, answers with the service's own page."""
+        self.start()
+        self.write_registry(prototype="http://127.0.0.1:%d" % self.server.server_port)
+        status, _, body = self.proxied("GET", "/")
+        self.assertEqual(status, 200)
+        layer = re.compile(rb'<script defer src="[^"]*/static/comment-layer\.js"[^>]*></script>')
+        self.assertEqual(layer.sub(b"", body), self.request("GET", "/")[2])
 
     def test_no_cookie_goes_either_way_and_another_origin_is_still_answered(self):
         """review-service #prototype-proxy, served-pages #acceptance-origin-safe: the reviewer's cookie and credentials
@@ -309,6 +439,9 @@ class PrototypeProxyTest(PrototypeCase):
     def test_a_redirect_stays_at_the_prototype_origin(self):
         self.start()
         status, headers, _ = self.proxied("GET", "/old")
+        self.assertEqual((status, headers["location"]), (302, "/reports/weekly"))
+        # One naming the host the prototype was asked at, the lane's prototype origin, stays there too.
+        status, headers, _ = self.proxied("GET", "/asked")
         self.assertEqual((status, headers["location"]), (302, "/reports/weekly"))
 
     def test_a_redirect_within_an_address_with_a_path_stays_at_the_origins_root(self):
@@ -601,9 +734,10 @@ class PrototypeMockupTest(PrototypeCase):
         self.assertEqual((status, headers["x-spec-chat-commit"]), (304, git(self.repo, "rev-parse", "HEAD")))
 
     def test_a_mockup_page_is_answered_without_asking_its_prototype(self):
-        """mockups #prototype-down, review-service #prototype-front: a mockup page's answer names its lane's prototype
-        origin whether or not the prototype answers, and asks it nothing: the page reads down from frames whose routes
-        never say hello back, a prototype that does not answer, or a front that does not answer the origin."""
+        """mockups #prototype-down, #prototype-unreachable, review-service #prototype-front: a mockup page's answer names
+        its lane's prototype origin while the prototype answers, and asks it nothing: no request reaches it. Once it does
+        not answer, the page's GET names it down, so the page reads Prototype not running at once, and a route that says
+        no hello while it answers is one the browser does not reach; a poll's HEAD still names the origin."""
         self.start()
         page = self.page("04-weekly-report.mockup.html")
         origin = "http://%s-prototype.localhost:%d/" % (SLUG, self.server.server_port)
@@ -612,7 +746,8 @@ class PrototypeMockupTest(PrototypeCase):
         self.assertEqual(self.prototype.seen, [])
         self.prototype.shutdown()
         self.prototype.server_close()
-        self.assertEqual(self.request("GET", page)[1]["x-spec-chat-prototype"], origin)
+        self.assertEqual(self.request("GET", page)[1]["x-spec-chat-prototype"], "down")
+        self.assertEqual(self.request("HEAD", page)[1]["x-spec-chat-prototype"], origin)
 
     def test_a_poll_asks_git_for_the_lanes_commit_only_once_its_head_moved(self):
         """mockups #prototype-updated: a page polling its lane's commit forks no Git while the lane worktree's head stays

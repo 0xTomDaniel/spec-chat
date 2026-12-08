@@ -1365,6 +1365,34 @@ cursor_name = ".cursor-test"
         plain = self.run_cli(*self.register_args(long, slug="a" * 54), state=long)
         self.assertEqual(plain.returncode, 0, plain.stderr)
 
+    def test_the_lane_command_names_the_checkout_its_prototype_runs_from(self):
+        """review-service #lane-command-prototype-root, #published-rows, mockups #acceptance-prototype-commit-root:
+        --prototype-root beside --prototype records the checkout on the row as prototype_root, its absolute path;
+        registering again changes it, a registration without it keeps it, '' clears it, and a path that is no directory
+        is refused."""
+        help_text = self.run_cli("register", "--help")
+        self.assertIn("--prototype-root PATH", help_text.stdout)
+        state, first, second = self.work / "state", self.work / "checkout-a", self.work / "checkout-b"
+        first.mkdir()
+        second.mkdir()
+        named = self.run_cli(*self.register_args(state, prototype="http://127.0.0.1:5173", prototype_root=str(first) + "/"),
+                             state=state)
+        self.assertEqual(named.returncode, 0, named.stderr)
+        self.assertEqual(self.registry(state)["resource"][0]["prototype_root"], str(first.resolve()))
+        again = self.run_cli(*self.register_args(state, prototype_root=str(second)), state=state)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        kept = self.run_cli(*self.register_args(state), state=state)
+        self.assertEqual(kept.returncode, 0, kept.stderr)
+        rows = self.registry(state)["resource"]
+        self.assertEqual([(r["prototype"], r["prototype_root"]) for r in rows], [("http://127.0.0.1:5173", str(second.resolve()))])
+        refused = self.run_cli(*self.register_args(state, prototype_root=str(self.work / "absent")), state=state)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("prototype root must be", refused.stderr)
+        cleared = self.run_cli(*self.register_args(state, prototype_root=""), state=state)
+        self.assertEqual(cleared.returncode, 0, cleared.stderr)
+        self.assertNotIn("prototype_root", self.registry(state)["resource"][0])
+        self.assertEqual(self.registry(state)["resource"][0]["prototype"], "http://127.0.0.1:5173")
+
     def test_proof_rejects_wrong_bytes(self):
         resource = review_host.parse_resource_spec(
             self.resource(), "owner", "checker", ".cursor-test", "ann45", None
@@ -1881,6 +1909,104 @@ cursor_name = ".cursor-test"
         process = self.registry(state)["process"]
         self.assertNotIn("unit", process)
         self.assertNotEqual(self.calls(fake)[-1], f"systemctl --user restart {UNIT}")
+
+    def prototype(self):
+        """A running prototype on loopback: its page at its root; its address."""
+        page = b"<!doctype html><title>Weekly report</title><p>the prototype's page</p>\n"
+
+        class Prototype(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200 if self.path == "/" else 404)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Prototype)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 5)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def prototype_ports(self, count):
+        """A range of `count` loopback ports free now, as box setup names it."""
+        for _ in range(50):
+            first = self.port()
+            if first + count > 65535:
+                continue
+            with contextlib.ExitStack() as held:
+                try:
+                    for port in range(first, first + count):
+                        sock = held.enter_context(socket.socket())
+                        sock.bind(("127.0.0.1", port))
+                except OSError:
+                    continue
+            return f"{first}-{first + count - 1}"
+        self.skipTest("no free range of ports")
+
+    def prototype_origins(self, result):
+        """Each registered row's prototype origin as registration reports it beside its review link."""
+        return [line.rsplit(" prototype=", 1)[1] for line in result.stdout.splitlines()
+                if " URL: " in line and " prototype=" in line]
+
+    def test_a_range_of_prototype_ports_serves_each_lanes_prototype_at_a_port_of_it(self):
+        """review-service #acceptance-prototype-port: with a range named, registration reports the lane's prototype
+        origin as the service's address at a port of the range, and its root answers the prototype's page; another lane
+        takes another port, a lane finding the range used up has none, and the private tunnel forwards each port."""
+        state, prototype, ports = self.work / "state", self.prototype(), self.prototype_ports(2)
+        first, last = map(int, ports.split("-"))
+        started = self.run_cli(*self.register_args(state, prototype=prototype, prototype_ports=ports), state=state)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        service = self.url(started)
+        [origin] = self.prototype_origins(started)
+        self.assertRegex(origin, r"^http://127\.0\.0\.1:(\d+)/$")
+        port = int(origin.rsplit(":", 1)[1].rstrip("/"))
+        self.assertIn(port, (first, last))
+        status, body = request(origin)
+        self.assertEqual(status, 200)
+        self.assertIn(b"the prototype's page", body)
+        self.assertIn(f"ssh -L {service.rsplit(':', 1)[1]}:127.0.0.1:{service.rsplit(':', 1)[1]} "
+                      f"-L {first}:127.0.0.1:{first} -L {last}:127.0.0.1:{last} <box>", started.stdout)
+        other = self.run_cli(*self.register_args(state, slug="ann46", prototype=prototype), state=state)
+        self.assertEqual(other.returncode, 0, other.stderr)
+        self.assertEqual(self.prototype_origins(other), [f"http://127.0.0.1:{first + last - port}/"])
+        self.assertIn(b"the prototype's page", request(self.prototype_origins(other)[0])[1])
+        used_up = self.run_cli(*self.register_args(state, slug="ann47", prototype=prototype), state=state)
+        self.assertEqual(used_up.returncode, 0, used_up.stderr)
+        self.assertEqual(self.prototype_origins(used_up), ["none"])
+        self.assertEqual({row["slug"]: row.get("prototype_port") for row in self.registry(state)["resource"]},
+                         {"ann45": port, "ann46": first + last - port, "ann47": None})
+
+    def test_a_lanes_prototype_port_is_kept_across_registering_again_and_a_restart(self):
+        """review-service #acceptance-prototype-port-kept: registering again, then restarting the service, reports
+        the same prototype origin, and the restarted service serves the prototype there."""
+        state, prototype, ports = self.work / "state", self.prototype(), self.prototype_ports(3)
+        first = self.run_cli(*self.register_args(state, prototype=prototype, prototype_ports=ports), state=state)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        [origin] = self.prototype_origins(first)
+        again = self.run_cli(*self.register_args(state), state=state)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(self.prototype_origins(again), [origin])
+        restarted = self.run_cli("restart", "--state-dir", str(state), state=state)
+        self.assertEqual(restarted.returncode, 0, restarted.stderr)
+        after = self.run_cli(*self.register_args(state), state=state)
+        self.assertEqual(after.returncode, 0, after.stderr)
+        self.assertEqual(self.prototype_origins(after), [origin])
+        self.assertIn(b"the prototype's page", request(origin)[1])
+
+    def test_with_no_range_the_prototype_origin_names_the_slug_before_the_service_host(self):
+        """review-service #acceptance-prototype-no-range: with no range named, on a service whose address names a
+        host, registration reports the prototype origin as that address with <slug>-prototype. before its host name."""
+        state, prototype, base = self.work / "state", self.prototype(), "https://spec.example.test:7400"
+        started = self.run_cli(*self.register_args(state, prototype=prototype, public_base=base), state=state)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.assertEqual(self.prototype_origins(started), ["https://ann45-prototype.spec.example.test:7400/"])
+        self.assertNotIn("prototype_port", self.registry(state)["resource"][0])
 
 
 if __name__ == "__main__":
