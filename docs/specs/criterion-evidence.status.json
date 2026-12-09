@@ -141,15 +141,15 @@
     "acceptance-reproof-owner": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225855Z-0fc80018",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000714Z-5c4a640f",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-reproof-owner-main": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225855Z-452f3fb1",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000715Z-61114903",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-absent": {

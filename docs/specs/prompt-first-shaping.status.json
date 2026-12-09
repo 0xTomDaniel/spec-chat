@@ -21,50 +21,50 @@
     "acceptance-tbd-open-highlight": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225845Z-787de9ef",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000705Z-e89d59ce",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-tbd-open-single": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225846Z-b20e9eac",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000705Z-019de0a3",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-next-tbd": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225844Z-f39928ee",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000703Z-8b43f9cc",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-next-tbd-step": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225844Z-73ef20bd",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000704Z-c3dba8dd",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-next-tbd-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225844Z-08f20e30",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000704Z-1ae37307",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-tbd-open-jump": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225845Z-e68d9c22",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000705Z-61aa9b41",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-tbd-open-wrap": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225846Z-9ac9bdf6",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000706Z-540aa819",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-seed-durable": {
@@ -82,64 +82,64 @@
     "acceptance-mobile-review": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225843Z-de391110",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000703Z-819c82af",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-one-control": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225843Z-07fc1f99",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000703Z-685d0965",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-count": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225842Z-e56d4ed5",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000701Z-23574ff6",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225842Z-13350664",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000702Z-a53289f6",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-handoff-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225843Z-ba46cae6",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000702Z-4f5fd0f3",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-handoff-frame": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225842Z-da82784e",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000702Z-a1f4a7d4",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-next-tbd": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225843Z-57abbc7c",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000703Z-bc874d6a",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-one-handoff-rule": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225845Z-2d2c1703",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000704Z-11fa76ae",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-one-handoff-rule-desktop": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225845Z-8ef0fd30",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000704Z-61edbacf",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-mobile-composer": {
@@ -165,22 +165,22 @@
     "acceptance-choice-phone": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225841Z-95dfb27d",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000701Z-67dd977d",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-choice-thread": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225842Z-182fa8b4",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000701Z-82dcb63b",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-choice-again": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225841Z-717c8065",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000700Z-17788ad1",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-choice-change": {
@@ -194,40 +194,43 @@
     "acceptance-choice-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225841Z-e41c9a63",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000701Z-cd296e74",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-choice-event": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225841Z-4e54b74d",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000700Z-3f23f01e",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-accept-stale": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225840Z-12b92cda",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000659Z-f02ce4cd",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-accept-uncommitted": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225840Z-3895fb5f",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000659Z-f06ea0ec",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-accept-uncommitted-prototype": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000700Z-6a9218f1",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-accept-open-thread": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225840Z-86271273",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000659Z-f0e17d0f",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-choice-comment-mode": {

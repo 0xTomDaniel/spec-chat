@@ -5,78 +5,78 @@
     "acceptance-live-comment": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225904Z-99d3fec5",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000724Z-1107789a",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-live-concurrent": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225904Z-7e2df3b4",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000724Z-a261049c",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-live-concurrent-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225904Z-7c6574c1",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000724Z-335395b6",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-name": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225905Z-f1739bd4",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000725Z-22469393",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-name-collision": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225906Z-fb0e44c6",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000726Z-e3bea868",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-name-collision-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225906Z-44b752a3",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000726Z-feecff2c",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-edit-race": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225903Z-2d11e798",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000723Z-827ce19e",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-edit-race-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225903Z-6cab3467",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000723Z-556367cf",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-lost-response": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225905Z-02459497",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000725Z-91e32393",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-handoff-own": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T171903Z-703d3395",
-      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "record": "20261209T000723Z-7e48db7c",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-handoff-own-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225904Z-c6eb3b29",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000723Z-13df68c8",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-anchor-moved": {
@@ -94,8 +94,8 @@
     "acceptance-anchor-stale-page": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225903Z-17df1091",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000722Z-417d2faf",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-agent-scan": {
@@ -113,50 +113,50 @@
     "acceptance-offline-save": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225907Z-52eaf4d1",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000728Z-97c4fbaf",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-offline-reconnect": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225907Z-68f8d690",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000727Z-b9a5e8b0",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-offline-reconnect-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225907Z-5e08154c",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000727Z-9d346a25",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-offline-closed": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225906Z-05a9a62c",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000726Z-3cf9a953",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-offline-closed-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225906Z-1bc4dd48",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000727Z-7880fa0b",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-typed-kept": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T171903Z-52a87139",
-      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "record": "20261209T000728Z-6cf7ba5b",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-no-presence": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225906Z-cfca4ed9",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000726Z-130e93db",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-agent-edit-banner": {
@@ -166,15 +166,15 @@
     "acceptance-local-file": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225905Z-0d7ff0ad",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000724Z-861f9d9f",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-local-file-scan": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225905Z-3af33fc7",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000725Z-d784de44",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-legacy-author": {
