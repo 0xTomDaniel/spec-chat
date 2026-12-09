@@ -651,7 +651,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.ui.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-text')].some(t => t.textContent === text), TEXT);
   // Kept: the comment in the scope's hosted threads names the picture's file, kept beside it with the pick's bytes.
   const hosted = join(qaRoot, 'serve', 'comments', 'shell-box-picture');
-  const kept = () => { try { return readdirSync(join(hosted, 'human')).filter(n => n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(hosted, 'human', n), 'utf8'))); } catch { return []; } };
+  const kept = () => { try { return readdirSync(join(hosted, 'human')).filter(n => !n.startsWith('.') && n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(hosted, 'human', n), 'utf8'))); } catch { return []; } };
   const sent = await listed(kept, events => events.some(e => e.event === 'handoff'), 'the comment and its hand-off');
   const comment = sent.find(e => e.event === 'comment');
   assert.deepEqual(sent.filter(e => e.event === 'handoff').map(e => e.events), [[comment.id]], 'sent with its own hand-off');

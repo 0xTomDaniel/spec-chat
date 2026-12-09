@@ -68,7 +68,7 @@ const site = join(qaRoot, 'site');
 const humanEvents = (collection, page) => {
   const dir = join(site, collection, page + '.review', 'human');
   let names = [];
-  try { names = readdirSync(dir).filter(n => n.endsWith('.json')).sort(); } catch {}
+  try { names = readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort(); } catch {}
   return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8')));
 };
 const comments = (collection, page) => humanEvents(collection, page).filter(e => e.event === 'comment');

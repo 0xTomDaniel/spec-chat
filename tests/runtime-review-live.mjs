@@ -29,7 +29,7 @@ git('init', '-q', '-b', 'main');
 git('add', '-A');
 git('commit', '-qm', 'fixture');
 const human = join(specs, 'report.spec.html.review/human');
-const spoolFiles = () => { try { return readdirSync(human).filter(n => n.endsWith('.json')).sort(); } catch { return []; } };
+const spoolFiles = () => { try { return readdirSync(human).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort(); } catch { return []; } };
 const spoolEvents = () => spoolFiles().map(name => ({ name, body: JSON.parse(readFileSync(join(human, name), 'utf8')) }));
 
 const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -317,7 +317,7 @@ try {
   await comment(localPage, TOTALS, 'sent from a plain folder');
   await waitThread(localPage, 'sent from a plain folder', "t.querySelector('.hx-receipt').textContent === 'Sent' && t.querySelector('.hx-receipt').dataset.s === 'pending'");
   const plainHuman = join(plain, 'report.spec.html.review/human');
-  const plainSpool = () => { try { return readdirSync(plainHuman).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8'))); } catch { return []; } };
+  const plainSpool = () => { try { return readdirSync(plainHuman).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(name => JSON.parse(readFileSync(join(plainHuman, name), 'utf8'))); } catch { return []; } };
   const plainEvents = await listed(plainSpool, events => events.some(e => e.event === 'handoff'), 'the plain folder\'s comment and its hand-off');
   assert.deepEqual(plainEvents.map(e => e.event), ['comment', 'handoff'], 'the comment and its own hand-off');
   assert.deepEqual(plainEvents[1].events, [plainEvents[0].id]);

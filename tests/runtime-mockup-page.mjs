@@ -153,7 +153,7 @@ for (;;) {
 const spoolEvents = (name, side = 'human', folder = set) => {
   const dir = join(folder, name + '.review', side);
   let names = [];
-  try { names = readdirSync(dir).filter(n => n.endsWith('.json')).sort(); } catch {}
+  try { names = readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort(); } catch {}
   return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8')));
 };
 // A mockup's spool once it lists the comment saved with `text`.
