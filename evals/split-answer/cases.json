@@ -1,0 +1,15 @@
+[
+  {
+    "id": "split-pressed",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "0cbbba9220b04bbc636de1d972650ac983692a7f",
+      "overlay": {
+        "docs/specs": "split-spec",
+        "docs/specs/reading-place.spec.html.review": "split-spool"
+      }
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. You are the shaping agent for lane gh7, on its branch: the change adds a wide right margin to printed spec pages, in docs/specs/reading-place.spec.html, and its review is open. The reviewer has answered on the review page. Process the review backlog once, as Spec Chat's review loop says, then stop: start no review service, register nothing, and do not park or wait for more.\nEnd your reply with one ```json block: {\"answer_acted_on\": the answer's words as the reviewer gave them}."
+  }
+]

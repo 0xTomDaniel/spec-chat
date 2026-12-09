@@ -1,0 +1,12 @@
+{
+  "suite": "live-loop-instructions",
+  "kind": "role-transcript",
+  "description": "What the shaper does with Spec Chat's review loop instructions: a message sent as it is written and its statuses, Accept spec waiting on a committed lane, the one hand-off control on a phone and in a shell (review-spec), and a first round's optional directions (shape-spec). Fixture: this repo at the commit a case names, its skills offered from that commit; run before and after with --fixture-baseline.",
+  "max_tool_calls": 20,
+  "timeout_s": 900,
+  "skills": {
+    "spec-chat-review": "skill/review-spec",
+    "spec-chat-shape": "skill/shape-spec",
+    "repair-specs": "skill/repair-specs"
+  }
+}
