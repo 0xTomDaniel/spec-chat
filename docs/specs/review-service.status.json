@@ -220,8 +220,8 @@
     "acceptance-local-server": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T171908Z-9a4cebbe",
-      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "record": "20261209T000717Z-c0cf1ff2",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-local-server-alone": {
@@ -243,8 +243,8 @@
     "acceptance-session-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225857Z-acc2d105",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000717Z-56a37f6e",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-session-providers": {

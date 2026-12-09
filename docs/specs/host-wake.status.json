@@ -9,8 +9,8 @@
     "acceptance-wake-fast": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225850Z-15988d88",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000710Z-31778277",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-next-batch": {

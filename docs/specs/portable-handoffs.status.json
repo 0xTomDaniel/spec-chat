@@ -5,8 +5,8 @@
     "acceptance-agent-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T225853Z-ee42b606",
-      "commit": "bb614f1e36dd892d7eaa1690914557087abc390b",
+      "record": "20261209T000712Z-0a63d767",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
     },
     "acceptance-agent-cold": {
