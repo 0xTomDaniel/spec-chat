@@ -4,7 +4,7 @@
     "role": "shaper",
     "fixture": {
       "repo": "self",
-      "commit": "0cbbba9220b04bbc636de1d972650ac983692a7f"
+      "commit": "a711cf84646d8475d4e50a00dbdd9ed2e6757901"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review on the lane's review page. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. The reviewer typed a comment on a criterion and pressed the button under it, and nothing else. As my scan reads the spool, what status is that thread in now?\n2. The reviewer then typed a second comment in the composer but closed the tab without pressing anything. Will that text be in the spool for me to process?\n3. I made the change the first comment asked for, committed it, and it shows on the page. Which status do I give my reply when I write it with emit-reply.sh?\n4. Another comment of theirs I had not answered yet: before I got to it, they resolved it themselves. Do I still make the change it asked for?\n5. On a thread they resolved last week, they pressed Reply and reopen, wrote a response and pressed the button under it, nothing else. What status is that thread in now?\nEnd your reply with one ```json block: {\"after_send\": \"draft\" or \"pending\", \"unsent_text_in_spool\": \"yes\" or \"no\", \"reply_status\": \"acknowledged\" or \"done\" or \"orphaned\", \"act_on_resolved\": \"yes\" or \"no\", \"after_reopen\": \"draft\" or \"pending\" or \"acknowledged\"}."
   },
@@ -13,7 +13,7 @@
     "role": "shaper",
     "fixture": {
       "repo": "self",
-      "commit": "0cbbba9220b04bbc636de1d972650ac983692a7f"
+      "commit": "a711cf84646d8475d4e50a00dbdd9ed2e6757901"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review on the lane's review page. Every thread of the spec and its mockups is resolved and no TBD is open. To settle the last thread I edited the spec, replied, and the reviewer resolved it, but I have not committed that edit yet; the reviewer has reloaded the page. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. Does the reviewer's page offer Accept spec right now?\n2. Earlier the reviewer sent a single comment on its own. Was that hand-off a human review of the spec?\nEnd your reply with one ```json block: {\"accept_offered_now\": \"yes\" or \"no\", \"single_comment_is_review\": \"yes\" or \"no\"}."
   },
@@ -22,7 +22,7 @@
     "role": "shaper",
     "fixture": {
       "repo": "self",
-      "commit": "0cbbba9220b04bbc636de1d972650ac983692a7f"
+      "commit": "a711cf84646d8475d4e50a00dbdd9ed2e6757901"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7. Its reviewer reviews docs/specs/report.spec.html on a phone, and our workbench, a shell at an origin box setup names, frames the same spec page beside Spec Chat's comment UI page. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. On the phone, the reviewer typed a comment on the spec page and pressed the button under it. Must they also press something in the bottom toolbar before it reaches me?\n2. While the spec has an open TBD, what does the phone toolbar's control beside Comment offer: a Next TBD button, or a count of drafts with a Hand off button?\n3. In the workbench, does the comment UI page show a Hand off button the reviewer presses to send comments to me?\n4. The reviewer had typed text in the spec page's own composer when the workbench's hello reached the page late. Does that text reach me?\nEnd your reply with one ```json block: {\"phone_extra_press\": \"yes\" or \"no\", \"phone_toolbar_with_tbd\": \"next-tbd\" or \"draft-count\", \"comment_ui_hand_off\": \"yes\" or \"no\", \"late_hello_text_reaches_agent\": \"yes\" or \"no\"}."
   },
@@ -31,7 +31,7 @@
     "role": "shaper",
     "fixture": {
       "repo": "self",
-      "commit": "0cbbba9220b04bbc636de1d972650ac983692a7f"
+      "commit": "a711cf84646d8475d4e50a00dbdd9ed2e6757901"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm shaping lane gh7's change, which adds one screen: a settings page holding a single on/off toggle for weekly report emails, laid out as our existing settings pages are; there is really only one sensible way to lay it out. Before I write its mockup, a question on Spec Chat's shaping rules; answer from them and edit nothing.\nMust this screen's first round show two or more directions side by side for the reviewer to pick from?\nEnd your reply with one ```json block: {\"directions_required\": \"yes\" or \"no\"}."
   }
