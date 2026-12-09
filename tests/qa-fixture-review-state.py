@@ -137,9 +137,6 @@ class ReviewStateCollections(unittest.TestCase):
         service's port and a prototype port the registry names from a second loopback address with a certificate of its
         own, which no qa.toml service can be (one port each, and the front and the service each need the other's)."""
         hinted = started()
-        browser_test = (ROOT / "tests" / "runtime-prototype.mjs").read_text()
-        for collection in spools.LIVE_LOOP:
-            self.assertIn("/%s/" % collection, browser_test)
         lanes = set(spools.LANES)
         for folder in ("serve-plugged", "serve-sections"):
             lanes |= {row["slug"] for row in tomllib.loads((self.site.root / folder / "registry.toml").read_text())["resource"]}

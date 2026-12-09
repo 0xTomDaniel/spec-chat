@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -819,6 +819,58 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   const shown = sharing.indexOf(saved[0].browser) ? `${saved[0].author} ${sharing.indexOf(saved[0].browser) + 1}` : saved[0].author;
   assert.deepEqual(await ui.$$eval('.hx-focused .hx-who', whos => whos.map(w => w.textContent)), [shown], 'shown as one author');
   await shell.tab.close();
+}
+
+// review-state #acceptance-name, #model-author-assign: a page with no storage that takes its browser id from its address
+// takes the name that browser's earlier events carry, from its first event by file name; a page with storage keeps its
+// own. Events of the shell's browser id seeded in shell-close's spool as the service stores them (spool.py).
+{
+  const human = join(qaRoot, 'site', 'shell-close', REPORT + '.review', 'human');
+  const { version } = stored('shell-close').find(b => b.id === 'qa-shell');
+  const seed = (stamp, id, author, text) => writeFileSync(join(human, `${stamp}-reply-${id}.json`), JSON.stringify({
+    id, event: 'reply', actor: 'human', browser: 'qa-browser-named', author, respondsTo: 'qa-shell', threadId: 'qa-shell',
+    anchorId: 'report-totals', target: null, text, version, createdAt: '2026-01-01T00:00:30Z', schemaVersion: 1 }));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('test-shell:browser', 'qa-browser-named'); } catch {} });
+  // The author the comment UI page shows on its comment's bubble, and the one it stored.
+  const authorOf = async (ui, text) => {
+    await ui.tap(`#hx-threads .hx-entry[data-thread] .hx-bubble >> text=${text}`);
+    await ui.waitForSelector('.hx-focused .hx-who');
+    const [event] = await listed(() => stored('shell-close').filter(b => b.text === text), 1, text);
+    return { shown: await ui.$$eval('.hx-focused .hx-who', whos => whos.map(w => w.textContent)), stored: event.author, browser: event.browser };
+  };
+  seed('1767225699000000000', 'qa-named-feijoa', 'Feijoa', 'Feijoa wrote this.');
+  const shell = await openShell('shell-close', REPORT, { on: context, variant: 'bare' });
+  assert.equal(await shell.ui.evaluate(() => location.hash), '#browser=qa-browser-named');
+  await commentFromShell(shell, STORY, 'Sent while Feijoa.', true);
+  assert.deepEqual(await authorOf(shell.ui, 'Sent while Feijoa.'), { shown: ['Feijoa'], stored: 'Feijoa', browser: 'qa-browser-named' },
+    'the name its events carry so far');
+  // An earlier event of that browser, by file name, then the shell reloaded: the name of its first event.
+  seed('1767225600500000000', 'qa-named-guava', 'Guava', 'Guava wrote this first.');
+  await shell.tab.close();
+  const again = await openShell('shell-close', REPORT, { on: context, variant: 'bare' });
+  await commentFromShell(again, STORY, 'Sent while Guava.', true);
+  assert.deepEqual(await authorOf(again.ui, 'Sent while Guava.'), { shown: ['Guava'], stored: 'Guava', browser: 'qa-browser-named' },
+    'after a reload, the name of its first event');
+  await again.tab.close();
+  await context.close();
+  // A page with storage, its address passing that browser id: its own reviewer and name.
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const tab = await own.newPage();
+  tab.on('pageerror', e => errors.push(String(e)));
+  await tab.goto(`${service}/`);
+  await tab.evaluate(() => localStorage.setItem('spec-chat:reviewer', JSON.stringify({ browser: 'qa-browser-kept', author: 'Salak' })));
+  await tab.goto(`${service}/shell-close/${REPORT}#browser=qa-browser-named`);
+  await tab.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await tab.click('#hx-mode');
+  await tab.click(TOTALS);
+  await tab.fill('.hx-compose .hx-composer textarea', 'Sent while Salak.');
+  await tab.click('.hx-compose .hx-composer [data-act=save]');
+  const [event] = await listed(() => stored('shell-close').filter(b => b.text === 'Sent while Salak.'), 1, 'the kept page\'s comment');
+  assert.deepEqual([event.author, event.browser], ['Salak', 'qa-browser-kept'], 'a page keeping its own reviewer keeps its own name');
+  await tab.waitForFunction(() => [...document.querySelectorAll('.hx-msg')].some(m => m.querySelector('.hx-text')?.textContent === 'Sent while Salak.'
+    && m.querySelector('.hx-who')?.textContent === 'Salak'), null, { timeout: 5000 });
+  await own.close();
 }
 
 assert.deepEqual(errors, [], 'no page errors');

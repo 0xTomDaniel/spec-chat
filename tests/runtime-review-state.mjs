@@ -65,21 +65,6 @@ const earlier = [
 assert.equal(earlierAuthor(earlier, 'shell-id-1'), 'Guava', 'the first event carrying a name from the list');
 assert.equal(earlierAuthor(earlier, 'shell-id-9'), null, 'a browser with no earlier events has none');
 {
-  const ingestCode = runtime.slice(runtime.indexOf('function ingest('), runtime.indexOf('\nfunction jevDisplayLabel('));
-  const noop = () => {};
-  const page = { events: [], seenNames: new Set(), openReplies: new Set(), reviewer: { browser: 'shell-id-1', author: 'Salak', address: true } };
-  const ingest = Function('state', 'LAYER_SERVICE', 'foldThreads', 'foldLayerThreads', 'authorNames', 'earlierAuthor', 'renderLayer', 'renderPanel', 'renderPins', 'renderBadges', 'renderChoices',
-    'uiHost', 'COMMENT_UI', 'sendMarks', 'unsentIds', 'outboxEntries', 'PROTOTYPE_ROUTE', ingestCode + '; return ingest;')(page, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop, () => new Set(), () => [], null);
-  ingest([earlier[3]]);
-  assert.equal(page.reviewer.author, 'Feijoa', 'the name its events carry so far');
-  ingest(earlier);
-  assert.equal(page.reviewer.author, 'Guava', 'after a reload, the name of its first event');
-  const kept = { events: [], seenNames: new Set(), openReplies: new Set(), reviewer: { browser: 'shell-id-1', author: 'Salak' } };
-  Function('state', 'LAYER_SERVICE', 'foldThreads', 'foldLayerThreads', 'authorNames', 'earlierAuthor', 'renderLayer', 'renderPanel', 'renderPins', 'renderBadges', 'renderChoices',
-    'uiHost', 'COMMENT_UI', 'sendMarks', 'unsentIds', 'outboxEntries', 'PROTOTYPE_ROUTE', ingestCode + '; return ingest;')(kept, null, foldThreads, foldThreads, authorNames, earlierAuthor, noop, noop, noop, noop, noop, () => false, false, noop, () => new Set(), () => [], null)(earlier);
-  assert.equal(kept.reviewer.author, 'Salak', 'a page keeping its own reviewer keeps its own name');
-}
-{
   // Only a page with no storage reads its address.
   const pageCode = runtime.slice(runtime.indexOf('function pageReviewer('), runtime.indexOf('\n}\n', runtime.indexOf('function pageReviewer(')) + 2);
   const frameStore = { getItem: () => null, setItem: () => {} };
