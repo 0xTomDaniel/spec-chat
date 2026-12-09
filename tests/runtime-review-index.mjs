@@ -1,3 +1,4 @@
+// Criterion: review-index#acceptance-index-find-title
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -51,11 +52,15 @@ start([join(fixture, 'serve.py'), join(qaRoot, 'serve-sections/registry.toml'), 
 const review = `http://127.0.0.1:${reviewPort}`;
 const plugged = `http://127.0.0.1:${pluggedPort}`;
 const sections = `http://127.0.0.1:${sectionsPort}`;
+// The services' window, from their start: the review server's own registry check (a git lookup per row) takes 2.3 s
+// at most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy
+// start under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 for (const ready of [`${evidence}/`, `${review}/qa-fixture/docs/specs/report.spec.html`, `${plugged}/qa-8/docs/specs/later-only.spec.html`,
   `${sections}/qa-11/docs/specs/report.spec.html`]) {
-  for (let i = 0; ; i++) {
+  for (;;) {
     try { if ((await fetch(ready)).ok) break; } catch {}
-    if (i > 150) throw new Error('fixture service did not start: ' + ready);
+    if (Date.now() > deadline) throw new Error('fixture service did not start: ' + ready);
     await new Promise(r => setTimeout(r, 100));
   }
 }

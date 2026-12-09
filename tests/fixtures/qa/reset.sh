@@ -123,7 +123,15 @@
 # OWN_CHROME). prototype-commit-working's checkout holds an uncommitted change to the prototype's code, and
 # prototype-commit-root's row names prototype_root, as the lane command's --prototype-root does, a checkout of its own a
 # commit ahead, in prototype-checkouts beside the site (spools.py PROTOTYPE_WORKING, PROTOTYPE_ROOTS; mockups
-# #prototype-commit).
+# #prototype-commit). accept-uncommitted-prototype's row names such a checkout too, holding an uncommitted change to the
+# prototype's code, the rest of its lane settled (spools.py ROOT_WORKING; prompt-first-shaping
+# #acceptance-accept-uncommitted-prototype). live-no-channel's names the prototype run on its own code with no connection
+# kept open (QA_URL_PROTOTYPE_QUIET), its agent committing a change to that code and answering its comment as done once
+# the open page has checked its file twice (spools.py NO_CHANNEL; mockups #acceptance-live-no-channel).
+# live-loop (spools.py LIVE_LOOP; mockups #acceptance-live-loop) is the serve-ports service's registry alone: it records
+# the address of the front forwarding a range of ports (QA_URL_FRONT_PORTS, port-front.py) as its public base and that
+# range (QA_PROTOTYPE_PORTS) as box setup's --prototype-ports does, its row the range's first port and the prototype run
+# live on live-loop's own code (QA_URL_PROTOTYPE_LOOP), once each is given.
 # screens-index is one too: its Report page spec indexes the set's four screens, Weekly report's holding an
 # open thread and its open question (mockups #screen-index). So are directions, directions-pick, and
 # directions-pick-panel, whose Weekly report names two directions, Team cards, the pick, and Team table, the
@@ -159,6 +167,7 @@ mockups="mockup-view mockup-comment-element mockup-comment-region mockup-comment
   directions-drawn"
 prototypes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.PROTOTYPES)' "$QA_FIXTURE")"
 sections="main"
+live_loop="live-loop"
 lanes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.LANES)' "$QA_FIXTURE")"
 second="served-storage-return served-storage-stored"
 second_own="served-storage-service"
@@ -169,10 +178,11 @@ serve_plugged="$QA_ROOT/serve-plugged"
 serve_sections="$QA_ROOT/serve-sections"
 serve_second="$QA_ROOT/serve-second"
 serve_prototype="$QA_ROOT/serve-prototype"
+serve_ports="$QA_ROOT/serve-ports"
 evidence="$QA_ROOT/evidence"
 repo="$site/.repo"
 rm -rf "$site" "$site_second" "$QA_ROOT/prototype-checkouts" "$evidence" "$serve_plugged/providers" "$QA_ROOT/wakes.log"
-mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype"
+mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype" "$serve_ports"
 # Fixed identity and dates: every reset yields the same commits.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
   GIT_AUTHOR_NAME=qa GIT_AUTHOR_EMAIL=qa@example.invalid GIT_AUTHOR_DATE=2026-01-01T00:00:00Z \
@@ -191,7 +201,7 @@ cp -R "$QA_FIXTURE/head/." "$repo/"
 git -C "$repo" add -A
 git -C "$repo" commit -qm head
 head="$(git -C "$repo" rev-parse HEAD)"
-for collection in $collections $mockups $prototypes $lanes $sections; do
+for collection in $collections $mockups $prototypes $lanes $sections $live_loop; do
   cp -R "$repo" "$site/$collection"
 done
 for collection in $second_own; do
@@ -215,7 +225,8 @@ python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$seco
 import json, os, sys
 qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, *collections = sys.argv[1:]
 sys.path.insert(0, fixture)
-from spools import FOUR, LANES, OWN_CHROME, PROTOTYPE_LIVE, PROTOTYPE_ROOTS, PROTOTYPES, SHELL, SPEC_OF, THREADS, prototype_checkout
+from spools import (FOUR, LANES, LIVE_LOOP, NO_CHANNEL, OWN_CHROME, PROTOTYPE_LIVE, PROTOTYPE_ROOTS, PROTOTYPES, SHELL,
+                    SPEC_OF, THREADS, prototype_checkout)
 from panes import STAGE
 # Box setup's --shell names the test shell's origin, once it runs (QA_URL_SHELL), as a shell (shell #shell-setting).
 SHELLS = 'shells = %s\n' % json.dumps([os.environ["QA_URL_SHELL"].rstrip("/")]) if os.environ.get("QA_URL_SHELL") else ''
@@ -223,7 +234,7 @@ PUBLIC = '[process]\npublic_base = "https://review.qa.invalid"\n' + SHELLS + '\n
 own = {slug: entry + "-" + slug for slug in ("rule-candidate", "not-a-rule", "dismiss", "dismiss-reload", "rule-main-only")}
 # A lane registers the specs LANES names; a mockup collection Report page alone; a threads or shell collection the one
 # spec its threads are on; rule-main-only the report spec alone; any other collection the four.
-specs_of = {**{slug: ("report-page",) for slug in (*mockups.split(), *PROTOTYPES)}, **{slug: ("report-page", "report") for slug in OWN_CHROME},
+specs_of = {**{slug: ("report-page",) for slug in (*mockups.split(), *PROTOTYPES, *LIVE_LOOP)}, **{slug: ("report-page", "report") for slug in OWN_CHROME},
             **{lane: specs for lane, (_, specs, _) in LANES.items()}, "rule-main-only": ("report",),
             **{slug: (os.path.basename(SPEC_OF[slug]).removesuffix(".spec.html"),) for slug in (*THREADS, *SHELL)}}
 
@@ -234,8 +245,15 @@ specs_of = {**{slug: ("report-page",) for slug in (*mockups.split(), *PROTOTYPES
 RUNNING = os.environ.get("QA_URL_PROTOTYPE", "").rstrip("/")
 OWN = os.environ.get("QA_URL_REVIEW_PROTOTYPE", "").rstrip("/")
 LIVE = os.environ.get("QA_URL_PROTOTYPE_LIVE", "").rstrip("/")
+QUIET = os.environ.get("QA_URL_PROTOTYPE_QUIET", "").rstrip("/")
 PROTOTYPE = {slug: "http://127.0.0.1:9" if slug == "prototype-down" else OWN if slug in OWN_CHROME
-             else LIVE if slug in PROTOTYPE_LIVE else RUNNING for slug in PROTOTYPES}
+             else LIVE if slug in PROTOTYPE_LIVE else QUIET if slug in NO_CHANNEL else RUNNING for slug in PROTOTYPES}
+# serve-ports: the front forwarding a range of ports, the range, and live-loop's prototype, once each is given.
+FRONT = os.environ.get("QA_URL_FRONT_PORTS", "").rstrip("/")
+PORTS = os.environ.get("QA_PROTOTYPE_PORTS", "")
+LOOP = os.environ.get("QA_URL_PROTOTYPE_LOOP", "").rstrip("/")
+if LOOP and PORTS:
+    PROTOTYPE.update({slug: LOOP for slug in LIVE_LOOP})
 
 
 def row(slug, root, spec):
@@ -246,6 +264,7 @@ def row(slug, root, spec):
         "registered_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
         **({"prototype": PROTOTYPE[slug]} if PROTOTYPE.get(slug) else {}),
         **({"prototype_root": prototype_checkout(site, slug)} if slug in PROTOTYPE_ROOTS else {}),
+        **({"prototype_port": int(PORTS.split("-")[0])} if slug in LIVE_LOOP and PROTOTYPE.get(slug) else {}),
     }
     return "[[resource]]\n" + "".join("%s = %s\n" % (k, json.dumps(v)) for k, v in fields.items())
 
@@ -257,7 +276,7 @@ def rows_of(slugs, at=site):
 
 # Each service's registry folder: the review service's and review-second's records a public base address.
 served = {"serve": collections + mockups.split(), "serve-plugged": [], "serve-sections": sections.split(),
-          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES)}
+          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES), "serve-ports": list(LIVE_LOOP)}
 for lane, (folder, _, _) in LANES.items():
     served[folder].append(lane)
 for folder, slugs in served.items():
@@ -274,7 +293,9 @@ for folder, slugs in served.items():
         rows += rows_of(second_own.split(), site_second)
     registry = os.path.join(qa_root, folder, "registry.toml")
     with open(registry + ".tmp", "w", encoding="utf-8") as out:
-        out.write((PUBLIC if folder in ("serve", "serve-second") else "") + "\n".join(rows))
+        out.write((PUBLIC if folder in ("serve", "serve-second") else "") + (
+            '[process]\npublic_base = %s\nprototype_ports = %s\n\n' % (json.dumps(FRONT), json.dumps(PORTS))
+            if folder == "serve-ports" and FRONT and PORTS else "") + "\n".join(rows))
     os.replace(registry + ".tmp", registry)
 PY
 python3 "$QA_FIXTURE/panes.py" "$site" "$serve" "$project"

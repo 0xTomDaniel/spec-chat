@@ -10,6 +10,16 @@
 # - PORT, the review service's port on 127.0.0.1; default 8765. The service answers at http://127.0.0.1:$PORT.
 format = 2
 
+# The tagged tests (tag form: AGENTS.md Commands) and scripts/run-tests' two hooks: its header says what each does.
+tags = 'sh scripts/run-tests --criteria > "$OCTO_FEATHER_QC_TAGS"'
+
+[capture]
+prefix_env = "SPEC_CHAT_TEST_PREFIX"
+results_env = "SPEC_CHAT_TEST_RESULTS"
+# The captured tagged tests include browser tests (AGENTS.md, Browser tests): each case gets the [browser] pin's headless
+# Chromium shell in its qc sandbox.
+browser = true
+
 # No setup: Python stdlib only, the checkout runs as it is.
 
 # The review server a user runs on a folder of specs (skill/review-spec/SKILL.md); a drive appends its arguments,
@@ -752,6 +762,32 @@ fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
 
+# The live loop and Accept spec on the prototype's own checkout (mockups #prototype-reload-done, prompt-first-shaping
+# #finish-committed) are driven by the same test: live-no-channel's product keeping no connection open, its comment
+# answered as done once the page has checked its file twice; live-loop on a service of its own naming a range of prototype
+# ports, reached through an HTTPS front forwarding them (tests/fixtures/qa/port-front.py), its agent making each comment's
+# change; accept-uncommitted-prototype's spec page, its prototype's checkout holding an uncommitted change, then committed.
+[demo."mockups#acceptance-live-loop"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."mockups#acceptance-live-no-channel"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."prompt-first-shaping#acceptance-accept-uncommitted-prototype"]
+command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
+browser = true
+fixtures = ["spec_review_site"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
+  "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
 [demo."mockups#acceptance-prototype-unreachable"]
 command = "sh tests/fixtures/browser-demo.sh tests/runtime-prototype.mjs"
 browser = true
@@ -772,3 +808,20 @@ browser = true
 fixtures = ["spec_review_site"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js",
   "tests/fixtures/qa", "tests/fixtures/browser-demo.sh", "tests/runtime-prototype.mjs"]
+
+[demo."review-service#acceptance-stale-start"]
+command = "python3 tests/review-serve-registry-start.py"
+covers = ["skill/review-spec/assets/review-serve.py", "tests/review-serve-registry-start.py"]
+
+[demo."review-service#acceptance-stale-skip"]
+command = "python3 tests/review-host.py ReviewHostTest.test_register_keeps_stale_row_and_reports_it ReviewHostTest.test_register_keeps_row_whose_main_clone_is_gone"
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/review-host.py", "tests/review-host.py"]
+
+# Covers only: the tagged test (tests/review-serve-multi.py) proves it.
+[demo."review-index#acceptance-index-tokens"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml"]
+
+# Covers only: the tagged browser test (tests/runtime-review-index.mjs) proves it, Find by title on review-sections.
+[demo."review-index#acceptance-index-find-title"]
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml",
+  "tests/fixtures/qa", "tests/runtime-review-index.mjs"]
