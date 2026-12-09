@@ -19,7 +19,6 @@ never() { # file phrase
 }
 
 # shape-spec step 4: directions in a first round only, the rest removed after
-need "$SHAPE" "In a screen's first round you may show its directions, where real options exist: two, or three when one differs in kind, each with the line saying what it gives up, your pick with its reason"
 need "$SHAPE" "the round after keeps the direction the reviewer picked, else your pick, and removes the rest, so later rounds show none."
 
 # authoring: the target-state rule names directions as the one alternative

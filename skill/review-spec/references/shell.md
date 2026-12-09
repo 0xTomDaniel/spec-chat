@@ -10,7 +10,7 @@ its top line, Jev marks, evidence notes, and focus on changes, and a held mockup
 A hello that comes after the page drew its own comment UI keeps any text typed in its composer as this browser's draft,
 unsent, then removes that UI. Spec Chat's comment UI
 page, `<url>/comments` on the review service's own address, draws the conversation, the composer, and the one hand-off
-control: its note, Next TBD, and Accept spec, with no Hand off button, since each message is sent as it is written. It
+control: its note, Next TBD, and Accept spec, with no Hand off button ([Statuses](../SKILL.md#statuses)). It
 alone reads and writes threads. The shell writes no comment code and keeps no thread.
 
 Only a shell at an origin the box owner names in box setup holds a page; under any other parent a page stays alone. The

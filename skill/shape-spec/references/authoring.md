@@ -343,7 +343,7 @@ Settle it by editing the mockup, the spec, or both, removing the question, and r
 
 ### Directions
 
-A screen's first round may show its [directions](../../../docs/specs/mockups.spec.html#directions): two ways it could go, or three when one differs in kind, side by side on its mockup page, so the reviewer picks between real options in the round they review anyway.
+A screen's first round may show its [directions](../../../docs/specs/mockups.spec.html#directions), only where real options exist: two ways it could go, or three when one differs in kind, side by side on its mockup page, so the reviewer picks between real options in the round they review anyway.
 Write them only for a screen the change adds or changes, and only in the round that first shows it; a change with no screen, and every later round, shows none.
 Make each a real option at production fidelity, the spec staying canonical for what each does.
 
