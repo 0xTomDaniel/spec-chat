@@ -1,10 +1,10 @@
 #!/bin/sh
 # Skill-text test (prompt-first-shaping#acceptance-directions-seed,
 # #acceptance-directions-kept, #flow-mockups; mockups#directions,
-# #directions-next, #set-target): shaping writes a screen's directions only in
-# its first round, each with what it gives up and the pick with its reason, and
-# the round after keeps the picked direction alone; review reads a Pick as an
-# answer on the directions list.
+# #directions-next, #set-target): shaping may show a screen's directions, where
+# real options exist, only in its first round, each with what it gives up and
+# the pick with its reason, and the round after keeps the picked direction
+# alone; review reads a Pick as an answer on the directions list.
 set -eu
 
 ROOT=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
@@ -19,7 +19,7 @@ never() { # file phrase
 }
 
 # shape-spec step 4: directions in a first round only, the rest removed after
-need "$SHAPE" "In a screen's first round, show its directions: two, or three when one differs in kind, each with the line saying what it gives up, your pick with its reason"
+need "$SHAPE" "In a screen's first round you may show its directions, where real options exist: two, or three when one differs in kind, each with the line saying what it gives up, your pick with its reason"
 need "$SHAPE" "the round after keeps the direction the reviewer picked, else your pick, and removes the rest, so later rounds show none."
 
 # authoring: the target-state rule names directions as the one alternative
