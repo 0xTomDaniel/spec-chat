@@ -370,43 +370,43 @@
     "acceptance-prototype-write": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235957Z-a35263ea",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000308Z-71163b56",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-prototype-socket": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235957Z-846d4326",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000308Z-32caba1f",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-prototype-stream": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235957Z-733176f1",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000308Z-688158b5",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-prototype-port": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235958Z-cba1d107",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000309Z-5e0d5e9d",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-prototype-port-kept": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235958Z-eecac4a0",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000309Z-474ed5a2",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-prototype-no-range": {
       "status": "built",
       "pr": 52,
-      "record": "20261206T235958Z-cf7c29ea",
-      "commit": "d58e84c2467620897d7daa49e4a06a3278c34b5e",
+      "record": "20261209T000309Z-e1d580b0",
+      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
       "tests": []
     },
     "acceptance-stores": {
