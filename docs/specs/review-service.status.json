@@ -133,8 +133,8 @@
     "acceptance-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261206T171908Z-aab8ade5",
-      "commit": "dd5ead84e5a0a25e30361063730f87e3c6ca7896",
+      "record": "20261209T000757Z-75534607",
+      "commit": "dbcf280e746dca80cca3d053feb7dc195c0975e8",
       "tests": []
     },
     "acceptance-wake-none": {
