@@ -85,7 +85,7 @@ Sends what it lists. `anchorId` empty, `target` null. The watch wakes on this.
  "text":"","actor":"human","browser":"...","author":"Mango","createdAt":"...","schemaVersion":1}
 ```
 
-- `events`: the event ids it hands off. A page sends each comment, reply, edit, or answer as it is written: it stores the message, then a hand-off listing that message alone, so the message is `pending` at once. A stored message no hand-off lists yet reads `draft` until one does; text a human typed and has not sent is never stored.
+- `events`: the event ids it hands off: the one message it sends ([Statuses](../SKILL.md#statuses)). A stored message no hand-off lists yet reads `draft` until one does; text a human typed and has not sent is never stored.
 - No `events` (written before this field): hands off every unsent message before it.
 - The batch the zero-wait scan prints and host wake counts is each hand-off not in the cursor plus the events it lists (`assets/spool.py`).
 
@@ -114,7 +114,7 @@ A human reply follows an agent message without creating a detached thread:
 
 - `respondsTo`: the exact agent reply being answered.
 - `threadId`: the root human comment id.
-- A new human reply is sent with its own hand-off, so it is `pending` until the agent answers that reply id.
+- The agent answers that reply id ([Statuses](../SKILL.md#statuses)).
 
 An agent reply is written by `emit-reply.sh`:
 
@@ -142,7 +142,7 @@ Human-authored comments and follow-up replies remain append-only on disk. Editin
 
 - `supersedes`: the human message id whose displayed text this event replaces.
 - The edit repeats the effective anchor, target, quote, and full replacement text so each event is self-contained.
-- An edit becomes the newest human message id. It is sent with its own hand-off, so the thread is `pending`, and the agent replies to the edit id.
+- An edit becomes the newest human message id, and the agent replies to the edit id ([Statuses](../SKILL.md#statuses)).
 - Collapse each supersession chain before acting. Never apply or answer text that a later edit supersedes.
 
 ## `status` (human) — resolution
@@ -152,7 +152,7 @@ Human-authored comments and follow-up replies remain append-only on disk. Editin
  "actor":"human","createdAt":"...","schemaVersion":1}
 ```
 
-Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: `pending` (a human comment, reply, or edit, sent with its own hand-off) → `acknowledged` or `done` (agent replied to the newest human message) → `resolved`; a human reply to a done thread makes it `pending` again.
+Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: [Statuses](../SKILL.md#statuses).
 
 ## Resolved place (read side)
 

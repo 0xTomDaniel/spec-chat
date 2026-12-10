@@ -44,7 +44,7 @@ git('add', '-A');
 git('commit', '-qm', 'fixture');
 const spool = name => {
   const dir = join(specs, name + '.spec.html.review/human');
-  try { return readdirSync(dir).filter(n => n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))); } catch { return []; }
+  try { return readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))); } catch { return []; }
 };
 const comments = name => spool(name).filter(b => b.event === 'comment');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

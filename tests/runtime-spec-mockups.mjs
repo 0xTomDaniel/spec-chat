@@ -159,7 +159,7 @@ const handoffs = name => {
   const dir = join(specReview(name), 'human');
   let names = [];
   try { names = readdirSync(dir); } catch { /* no spool yet */ }
-  return names.filter(n => n.endsWith('.json')).sort().map(n => ({ name: n, body: JSON.parse(readFileSync(join(dir, n), 'utf8')) }))
+  return names.filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(n => ({ name: n, body: JSON.parse(readFileSync(join(dir, n), 'utf8')) }))
     .filter(e => e.body.event === 'handoff');
 };
 // waits: a resolved thread on the spec and an open one on its mockup. phone: an open one on its mockup.
@@ -207,7 +207,7 @@ const comments = name => {
   const dir = join(specReview(name), 'human');
   let names = [];
   try { names = readdirSync(dir); } catch { /* no spool yet */ }
-  return names.filter(n => n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))).filter(e => e.event === 'comment');
+  return names.filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))).filter(e => e.event === 'comment');
 };
 const draft = async (page, text, count) => {
   await page.fill('.hx-composer textarea', text);

@@ -96,7 +96,7 @@ const [round1, round2] = git('prototype-frames', 'log', '--format=%H', '-2').spl
 const spoolEvents = (collection, mockup = MOCKUP) => {
   const dir = join(site, collection, mockup + '.review', 'human');
   let names = [];
-  try { names = readdirSync(dir).filter(n => n.endsWith('.json')).sort(); } catch {}
+  try { names = readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort(); } catch {}
   return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8')));
 };
 const commented = events => events.some(e => e.event === 'comment');

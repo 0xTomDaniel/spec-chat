@@ -42,7 +42,7 @@ const JEV = { timeout: 30000 }; // Jev answers in the background; the page reads
 // The spool's human events of one collection, as stored.
 const spoolEvents = collection => {
   const dir = join(qaRoot, 'site', collection, REPORT + '.review', 'human');
-  return readdirSync(dir).sort().map(name => JSON.parse(readFileSync(join(dir, name), 'utf8')));
+  return readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(name => JSON.parse(readFileSync(join(dir, name), 'utf8')));
 };
 // The spool's human events once it holds `count` status events: the page shows a move at once from its outbox, which
 // sends each event in order after, so the last status event lands after the page already shows it resolved.
