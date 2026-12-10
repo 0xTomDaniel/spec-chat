@@ -146,7 +146,7 @@ If an anchor or target no longer exists (the spec moved under the pin), reply wi
 
 Every human comment, follow-up reply, edit, or answer is sent as it is written, with its own hand-off, so it is `pending` at once → your reply to that exact message id makes the thread `acknowledged`, or `done` when you made the change it asked for and it is showing (`emit-reply.sh ... done ...`) → the human resolves (a `status` event with `resolved`) once they have checked it, or replies, which makes it `pending` again. Mark `done` only for a change you made: a question back or a refusal stays `acknowledged`. You never mark threads resolved yourself. Act on no resolved thread: a human who resolves their own comment before you answer it has withdrawn it. A draft is text a human typed and has not sent; it is in their browser only and you never see it.
 
-A resolved thread remains expandable. When its latest message is from the agent, the browser offers **Reply and reopen**. Sending that response writes the existing human `reply` event with its own hand-off, so the thread is `pending` again; there is no reopen status or new event type.
+A resolved thread remains expandable. When its latest message is from the agent, the browser offers **Reply and reopen**. Sending that response writes the existing human `reply` event, a reply as in [Statuses](#statuses); there is no reopen status or new event type.
 
 If a hand-off remains unacknowledged past the existing timeout, the browser states that automatic wake did not occur and instructs the human to send a new chat message to resume.
 
