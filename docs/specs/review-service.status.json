@@ -220,8 +220,8 @@
     "acceptance-local-server": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000717Z-c0cf1ff2",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015925Z-9c05608e",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-local-server-alone": {
@@ -377,15 +377,15 @@
     "acceptance-prototype-socket": {
       "status": "built",
       "pr": 52,
-      "record": "20261209T000308Z-32caba1f",
-      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
+      "record": "20261210T015925Z-c191cef8",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-prototype-stream": {
       "status": "built",
       "pr": 52,
-      "record": "20261209T000308Z-688158b5",
-      "commit": "e69ed80e30ca139c4f1d840380f06ebda4e88b7a",
+      "record": "20261210T015925Z-f74541d7",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-prototype-port": {

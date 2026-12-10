@@ -161,8 +161,8 @@
     "acceptance-box-picture": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T004422Z-2b95daf7",
-      "commit": "4c90ad2f5d5e86aca22bed68fe16ef04b63035c1",
+      "record": "20261210T015908Z-2c44b656",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-scan-picture": {

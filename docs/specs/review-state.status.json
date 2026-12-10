@@ -5,78 +5,78 @@
     "acceptance-live-comment": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000724Z-1107789a",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015929Z-72283b25",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-live-concurrent": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000724Z-a261049c",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015929Z-505b0766",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-live-concurrent-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000724Z-335395b6",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015929Z-9ce62e35",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-name": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000725Z-22469393",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015930Z-9f292b6d",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-name-collision": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000726Z-e3bea868",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015930Z-03c946ff",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-name-collision-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000726Z-feecff2c",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015930Z-05e9b207",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-edit-race": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000723Z-827ce19e",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015927Z-72c773ad",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-edit-race-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000723Z-556367cf",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015928Z-253d865f",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-lost-response": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000725Z-91e32393",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015930Z-f8cc327c",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-handoff-own": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000723Z-7e48db7c",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015928Z-6dfa52b8",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-handoff-own-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000723Z-13df68c8",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015928Z-ddb4a868",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-anchor-moved": {
@@ -113,50 +113,50 @@
     "acceptance-offline-save": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000728Z-97c4fbaf",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015932Z-f2a15e6a",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-offline-reconnect": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000727Z-b9a5e8b0",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015932Z-2c052a6c",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-offline-reconnect-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000727Z-9d346a25",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015932Z-0b5c6236",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-offline-closed": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000726Z-3cf9a953",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015931Z-c4091dac",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-offline-closed-other": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000727Z-7880fa0b",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015931Z-ff0344a9",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-typed-kept": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000728Z-6cf7ba5b",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015932Z-09558cdf",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-no-presence": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000726Z-130e93db",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015931Z-585455c9",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-agent-edit-banner": {
@@ -166,8 +166,8 @@
     "acceptance-local-file": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000724Z-861f9d9f",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261210T015929Z-bb1bbd69",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
       "tests": []
     },
     "acceptance-local-file-scan": {
