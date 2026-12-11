@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { request } from 'node:http';
+import { connect } from 'node:tls';
 import { listed } from './fixtures/listed.mjs';
 import { rewritingProduct } from './fixtures/rewriting-product.mjs';
 
@@ -23,7 +24,13 @@ import { rewritingProduct } from './fixtures/rewriting-product.mjs';
 // prototype-write's rows name the same prototype run live (spools.py PROTOTYPE_LIVE): its code prototype-updated's
 // prototype-round.txt, its report showing that code's line and a field saving a weekly goal, reloading itself over its
 // own WebSocket as the code changes. The fixture's login front (front.py) stands before the service for the cases a
-// front asking each browser to log in reaches. Headless Chromium. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
+// front asking each browser to log in reaches. live-no-channel's row names the prototype run on its own code with no
+// connection kept open (prototype.py <port> <code> --no-reload), its fixture agent committing a change to that code and
+// answering the mockup's comment as done once the open page has checked its file twice (spools.py NO_CHANNEL). live-loop
+// is on a service of its own, which names a range of prototype ports and, as its public base, the address of an HTTPS
+// front forwarding those ports from another loopback address (port-front.py), its row the prototype run live on
+// live-loop's own code, its fixture agent making the change each comment asks for (spools.py LIVE_LOOP). Headless
+// Chromium. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
@@ -32,8 +39,10 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const MOCKUP = 'docs/specs/mockups/report-page/06-weekly-report.mockup.html';
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const [port, prototypePort, productPort, livePort, frontPort] = [await freePort(), await freePort(), await freePort(), await freePort(),
-  await freePort()];
+const [port, prototypePort, productPort, livePort, frontPort, quietPort, loopPort, portsPort, loopPrototypePort] = [
+  await freePort(), await freePort(), await freePort(), await freePort(), await freePort(), await freePort(), await freePort(),
+  await freePort(), await freePort()];
+const BOX = '127.0.0.2'; // the front forwarding ports answers here, each port to the same one on 127.0.0.1 (port-front.py)
 const service = `http://127.0.0.1:${port}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
 // Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended; SIGINT and SIGTERM exit
@@ -41,11 +50,13 @@ const qaRoot = mkdtempSync(join(tmpdir(), 'prototype-'));
 process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.on(signal, () => process.exit(code));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
-  QA_URL_REVIEW_PROTOTYPE: service, QA_URL_PROTOTYPE_LIVE: `http://127.0.0.1:${livePort}` };
+  QA_URL_REVIEW_PROTOTYPE: service, QA_URL_PROTOTYPE_LIVE: `http://127.0.0.1:${livePort}`,
+  QA_URL_PROTOTYPE_QUIET: `http://127.0.0.1:${quietPort}`, QA_URL_PROTOTYPE_LOOP: `http://127.0.0.1:${loopPort}`,
+  QA_URL_FRONT_PORTS: `https://${BOX}:${portsPort}`, QA_PROTOTYPE_PORTS: `${loopPrototypePort}-${loopPrototypePort}` };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
-const start = argv => spawn('python3', argv, {
+const start = (argv, state = 'state') => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
-  env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
+  env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, state), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
 });
 const ready = async url => {
   for (let i = 0; ; i++) {
@@ -57,12 +68,27 @@ const ready = async url => {
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve-prototype/registry.toml'), String(port)]),
   start([join(fixture, 'prototype.py'), String(productPort)]),
   start([join(fixture, 'prototype.py'), String(livePort), join(qaRoot, 'site/prototype-updated/prototype-round.txt')]),
-  start([join(fixture, 'front.py'), service, String(frontPort)])]; // a login front before the service (front.py)
+  start([join(fixture, 'front.py'), service, String(frontPort)]), // a login front before the service (front.py)
+  start([join(fixture, 'prototype.py'), String(quietPort), join(qaRoot, 'site/live-no-channel/prototype-round.txt'), '--no-reload']),
+  start([join(fixture, 'prototype.py'), String(loopPort), join(qaRoot, 'site/live-loop/prototype-round.txt')]),
+  start([join(fixture, 'serve.py'), join(qaRoot, 'serve-ports/registry.toml'), String(portsPort)], 'state-ports'),
+  start([join(fixture, 'port-front.py'), BOX, (mkdirSync(join(qaRoot, 'front'), { recursive: true }), join(qaRoot, 'front')),
+    String(portsPort), String(loopPrototypePort)])];
 process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 const product = await rewritingProduct(prototypePort, productPort);
 await ready(`${service}/prototype-frames/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${prototypePort}/`);
 await ready(`http://127.0.0.1:${livePort}/`);
+await ready(`http://127.0.0.1:${quietPort}/`);
+await ready(`http://127.0.0.1:${loopPort}/`);
+await ready(`http://127.0.0.1:${portsPort}/live-loop/docs/specs/report-page.spec.html`);
+for (let i = 0; !await new Promise(done => { // the front takes TLS at the service's port
+  const socket = connect({ host: BOX, port: portsPort, rejectUnauthorized: false }, () => { socket.end(); done(true); });
+  socket.on('error', () => done(false));
+}); i++) {
+  if (i > 150) throw new Error('the port front is not ready');
+  await new Promise(r => setTimeout(r, 100));
+}
 
 const site = join(qaRoot, 'site');
 const git = (collection, ...args) => execFileSync('git', ['-C', join(site, collection), ...args], { encoding: 'utf8' }).trim();
@@ -70,7 +96,7 @@ const [round1, round2] = git('prototype-frames', 'log', '--format=%H', '-2').spl
 const spoolEvents = (collection, mockup = MOCKUP) => {
   const dir = join(site, collection, mockup + '.review', 'human');
   let names = [];
-  try { names = readdirSync(dir).filter(n => n.endsWith('.json')).sort(); } catch {}
+  try { names = readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort(); } catch {}
   return names.map(n => JSON.parse(readFileSync(join(dir, n), 'utf8')));
 };
 const commented = events => events.some(e => e.event === 'comment');
@@ -137,9 +163,14 @@ const pressed = page => page.evaluate(() => [...document.querySelectorAll('#hx-s
 const rect = (page, selector) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width }; });
 const threads = page => page.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].map(t => ({
   where: t.querySelector('.hx-chip')?.textContent,
-  draft: t.querySelector('.hx-bubble')?.hasAttribute('data-draft'),
+  receipt: t.querySelector('.hx-receipt')?.textContent,
   text: t.querySelector('.hx-msg .hx-bubble .hx-text')?.textContent,
 })));
+// The conversation's newest thread once its comment, sent as written, reads Sent (threads #receipts).
+const newestSent = async page => {
+  await until(async () => (await threads(page)).at(-1)?.receipt === 'Sent', 'the newest thread reads Sent');
+  return (await threads(page)).at(-1);
+};
 // The pins a held frame draws in its own content, each with its number and where it sits in the frame.
 const framePins = (page, viewport) => inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot
   .querySelectorAll('.hx-pin') || [])].map(pin => { const r = pin.getBoundingClientRect(); return { status: pin.dataset.s, left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
@@ -272,6 +303,39 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
   await page.close();
 }
 
+// prompt-first-shaping #acceptance-accept-uncommitted-prototype, #finish-committed: a lane whose threads are all
+// resolved, with no open TBD or question, its own checkout clean, whose prototype runs from a checkout of its own, which
+// its row names as --prototype-root does, holding an uncommitted change: the spec page's review panel offers no Accept
+// spec, its bar's note Agent is changing this spec; that change committed, the page loaded again offers Accept spec.
+{
+  const bar = page => page.evaluate(() => {
+    const note = document.getElementById('hx-drafts'), own = note.closest('.hx-handoff');
+    return { note: note.checkVisibility() ? note.textContent : null, controls: [...document.querySelectorAll('button')]
+      .filter(b => b.checkVisibility() && /Hand off|Next TBD|TBD open|Accept spec/.test(b.textContent)).map(b => (own.contains(b) ? '' : 'elsewhere: ') + b.textContent) };
+  });
+  const settles = (page, note) => page.waitForFunction(note => document.getElementById('hx-drafts')?.textContent === note, note, { timeout: 12000 });
+  const checkout = join(qaRoot, 'prototype-checkouts', 'accept-uncommitted-prototype');
+  assert.equal(git('accept-uncommitted-prototype', 'status', '--porcelain'), '', 'the lane\'s own checkout is clean');
+  assert.notEqual(execFileSync('git', ['-C', checkout, 'status', '--porcelain'], { encoding: 'utf8' }).trim(), '', 'the prototype\'s checkout holds a change');
+  const page = await desktop.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`${service}/accept-uncommitted-prototype/docs/specs/report-page.spec.html`);
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await page.waitForSelector('.hx-panel.open');
+  await settles(page, 'Agent is changing this spec');
+  assert.deepEqual(await bar(page), { note: 'Agent is changing this spec', controls: [] }, 'the prototype\'s uncommitted change holds Accept spec');
+  execFileSync('git', ['-C', checkout, 'commit', '-qam', 'the agent commits its change'], { env: { ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'qa', GIT_AUTHOR_EMAIL: 'qa@example.invalid',
+    GIT_COMMITTER_NAME: 'qa', GIT_COMMITTER_EMAIL: 'qa@example.invalid' } });
+  await page.reload();
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await settles(page, 'Ready to accept');
+  assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] }, 'committed, Accept spec is offered');
+  await page.close();
+}
+
 // #acceptance-prototype-root: a product that serves its page, script, and style only at its root, loading them by
 // absolute paths: both frames show the route styled and running as the product serves it, and no error overlay shows.
 {
@@ -295,7 +359,7 @@ const ORIGIN = collection => `http://${collection}-prototype.localhost:${port}`;
 // #acceptance-prototype-own-chrome (mockups #prototype-drawn): the lane's own review service run as its prototype, a
 // mockup page framing its Report spec page: the page loads Spec Chat's runtime once and its own copy holds it, drawing no
 // review panel or toolbar of its own; comment mode on, a click on a criterion in the desktop frame, a comment typed and
-// saved: the criterion shows a pin, and the conversation ends with the comment's bubble as a draft, naming the region.
+// sent: the criterion shows a pin, and the conversation ends with the comment's bubble, naming the region.
 const OWN = 'docs/specs/mockups/report-page/07-report-spec.mockup.html';
 // spec-page-design #error-overlay, shell #shell-roles, #shell-msg-prototype: the held spec page keeps its top line, and
 // the page under it follows the line's height with no error, while the route says its size: in each frame its top line
@@ -330,13 +394,13 @@ const heldUnderItsLine = async page => {
   await page.fill('.hx-composer textarea', 'The totals criterion should name the week it sums.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'The totals criterion should name the week it sums.'), 'the comment shows');
-  assert.deepEqual((await threads(page)).at(-1), { where: 'Totals criterion', draft: true, text: 'The totals criterion should name the week it sums.' });
+  assert.deepEqual(await newestSent(page), { where: 'Totals criterion', receipt: 'Sent', text: 'The totals criterion should name the week it sums.' });
   const event = (await listed(() => spoolEvents('prototype-own-chrome', OWN), commented, 'the comment')).find(e => e.event === 'comment');
   assert.equal(event.anchorId, 'totals-criterion');
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the criterion shows a pin');
   const [pin] = await framePins(page, 'desktop');
   const criterion = await inFrame(page, 'desktop', () => { const r = document.querySelector('[data-anchor="report-totals"]').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
-  assert.equal(pin.status, 'draft');
+  assert.equal(pin.status, 'pending', 'a held page knows no draft status: an open thread\'s pin (shell #shell-fields-marks)');
   assert.ok(pin.left < criterion.right && pin.right > criterion.left && pin.top < criterion.bottom + 4 && pin.bottom > criterion.top - 4, 'the pin sits on the criterion');
   assert.equal(await inFrame(page, 'desktop', () => document.querySelectorAll('.hx-panel, .hx-toolbar, #hx-mode').length), 0,
     'the framed spec page shows no review panel or toolbar of its own');
@@ -350,7 +414,7 @@ const heldUnderItsLine = async page => {
 }
 
 // #acceptance-prototype-comment: at the second step, comment mode on, a click on a button in the prototype's desktop
-// frame comments on it: the button shows a pin, and the conversation ends with the comment's bubble as a draft, its chip
+// frame comments on it: the button shows a pin, and the conversation ends with the comment's bubble, sent, its chip
 // naming the button and the second step. The comment names its region and step and carries no version (#prototype-marks).
 // The product's policy here allows no inline style: the layer's own sheet still styles its marks (review-service
 // #prototype-proxy).
@@ -369,22 +433,23 @@ const NO_INLINE_STYLE = (text, headers) => {
   await page.fill('.hx-composer textarea', 'Make Export CSV the primary action.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'Make Export CSV the primary action.'), 'the comment shows');
-  const last = (await threads(page)).at(-1);
-  assert.deepEqual(last, { where: 'Export button · Step 2 Team open', draft: true, text: 'Make Export CSV the primary action.' });
+  const last = await newestSent(page);
+  assert.deepEqual(last, { where: 'Export button · Step 2 Team open', receipt: 'Sent', text: 'Make Export CSV the primary action.' });
   const event = (await listed(() => spoolEvents('prototype-comment'), commented, 'the comment')).find(e => e.event === 'comment');
   assert.deepEqual([event.anchorId, event.step, event.target, 'version' in event], ['export-button', 'team-open', null, false]);
   await until(async () => (await framePins(page, 'desktop')).length === 1, 'the button shows a pin');
   const [pin] = await framePins(page, 'desktop');
   const button = await inFrame(page, 'desktop', () => { const r = document.getElementById('export').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
-  assert.equal(pin.status, 'draft');
+  assert.equal(pin.status, 'pending', 'a held page knows no draft status: an open thread\'s pin (shell #shell-fields-marks)');
   assert.ok(pin.left < button.right && pin.right > button.left && pin.top < button.bottom + 4 && pin.bottom > button.top - 4, 'the pin sits on the button');
   assert.deepEqual(await inFrame(page, 'desktop', () => {
     const style = getComputedStyle(document.querySelector('[data-spec-chat]').shadowRoot.querySelector('.hx-pin'));
     return [style.position, style.display];
   }), ['fixed', 'flex'], 'the pin styled by the layer\'s own sheet, though the route allows no inline style');
-  // prompt-first-shaping #acceptance-one-handoff-rule: the page's one Hand off; a held frame draws no comment UI of its own.
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')]
-    .filter(b => b.getClientRects().length && /^Hand off/.test(b.textContent.trim())).length), 1);
+  // prompt-first-shaping #acceptance-one-handoff-rule: the page's one hand-off control, its bar, with no Hand off button; a
+  // held frame draws no comment UI of its own.
+  assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.hx-handoff').length, [...document.querySelectorAll('button')]
+    .filter(b => b.getClientRects().length && /^Hand off/.test(b.textContent.trim())).length]), [1, 0]);
   for (const viewport of ['desktop', 'phone']) {
     assert.equal(await inFrame(page, viewport, () => [...(document.querySelector('[data-spec-chat]')?.shadowRoot.querySelectorAll('button') || [])]
       .filter(b => !b.matches('.hx-pin,.hx-qmark')).length), 0, viewport + ' frame draws only its marks');
@@ -678,6 +743,59 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.close();
 }
 
+// mockups #acceptance-live-no-channel, #prototype-reload-done: a product that keeps no connection open to its server,
+// holding Mango's sent comment on the team panel; the page open, the agent commits a change to the product's code and
+// answers that comment as done: both frames load again, each a new document showing the code as it now runs, with nothing
+// pressed and the step bar where it was, and the comment's receipt reads Done.
+{
+  const page = await open('live-no-channel', { shows: '#code' });
+  const shown = viewport => inFrame(page, viewport, () => document.querySelector('[data-spec-chat]')
+    && (window.before ? 'before ' : '') + document.getElementById('code')?.textContent).catch(() => null);
+  for (const viewport of VIEWPORTS) {
+    assert.equal(await shown(viewport), 'round 2: the team panel fades in', viewport);
+    await inFrame(page, viewport, () => { window.before = true; });
+  }
+  assert.equal(await inFrame(page, 'desktop', () => document.getElementById('code').dataset.version), undefined, 'no reload connection');
+  if (!await page.locator('.hx-panel.open').count()) await page.click('#hx-dock-open');
+  await until(async () => (await threads(page)).some(t => t.text === 'Show the change from last week?' && t.receipt === 'Sent'), 'the comment reads Sent');
+  await until(async () => (await shown('desktop')) === 'round 3: the export dialog names the file'
+    && (await shown('phone')) === 'round 3: the export dialog names the file', 'both frames load again at the code as it now runs', 30000);
+  assert.match((await threads(page)).find(t => t.text === 'Show the change from last week?').receipt, /^Done( in .+)?$/);
+  assert.deepEqual(await pressed(page), ['totals'], 'the step it showed, nothing pressed');
+  assert.equal(await page.locator('#hx-banner').count(), 0, 'no notice');
+  await page.close();
+}
+
+// mockups #acceptance-live-loop: a reviewer reaching the review service through an HTTPS front that forwards a range of
+// ports and answers no other host name (port-front.py), the lane's prototype origin the front's address at the range's
+// port; comment mode on, a click on the product's code line in the desktop frame, the change asked for typed and sent;
+// the agent makes it and answers the comment as done: the thread reads Done with how long the change took, and both frames
+// show the change, the product reloading itself over its own WebSocket through the front, which the page leaves alone.
+{
+  const remote = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
+  const page = await remote.newPage();
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`https://${BOX}:${portsPort}/live-loop/${MOCKUP}`);
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  const shown = viewport => inFrame(page, viewport, () => document.querySelector('[data-spec-chat]')
+    && performance.getEntriesByType('navigation')[0].type + ' ' + document.getElementById('code')?.textContent).catch(() => null);
+  await until(async () => (await shown('desktop')) === 'navigate round 2: the team panel fades in'
+    && (await shown('phone')) === 'navigate round 2: the team panel fades in', 'both frames run the route held', 15000);
+  assert.equal(await inFrame(page, 'desktop', () => location.origin), `https://${BOX}:${loopPrototypePort}`, 'the lane\'s prototype origin, by port');
+  await page.click('#hx-mode');
+  await clickInFrame(page, 'desktop', '#code');
+  await page.waitForSelector('.hx-composer textarea');
+  await page.fill('.hx-composer textarea', 'round 4: totals by region');
+  await page.click('.hx-composer [data-act=save]');
+  const receipt = async () => (await threads(page)).find(t => t.text === 'round 4: totals by region')?.receipt;
+  await until(async () => /^Done in \d+ s$/.test(await receipt() || ''), 'the thread reads Done with how long it took', 20000);
+  await until(async () => (await shown('desktop')) === 'reload round 4: totals by region'
+    && (await shown('phone')) === 'reload round 4: totals by region', 'both frames show the change', 15000);
+  await sleep(2500); // a refresh past the done: the page loaded no frame again over the product's own reload
+  for (const viewport of VIEWPORTS) assert.equal(await shown(viewport), 'reload round 4: totals by region', viewport);
+  await remote.close();
+}
+
 // review-service #acceptance-prototype-socket, #acceptance-prototype-stream: a page at the lane's prototype origin opens a
 // WebSocket to its own server, sends a message, and gets the prototype's reply on the same connection; it reads an answer
 // the prototype sends in three parts over time, each part as it is sent, before the answer ends.
@@ -724,7 +842,7 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.fill('.hx-composer textarea', 'The panel should fade in faster here.');
   await page.click('.hx-composer [data-act=save]');
   await until(async () => (await threads(page)).some(t => t.text === 'The panel should fade in faster here.'), 'the comment shows');
-  assert.deepEqual((await threads(page)).at(-1), { where: 'Round ' + round2.slice(0, 7) + ' · 0:01', draft: true, text: 'The panel should fade in faster here.' });
+  assert.deepEqual(await newestSent(page), { where: 'Round ' + round2.slice(0, 7) + ' · 0:01', receipt: 'Sent', text: 'The panel should fade in faster here.' });
   assert.equal(await page.evaluate(s => document.querySelector(s).paused, VIDEO), true, 'the click played nothing');
   const [kept] = (await listed(() => spoolEvents('prototype-video-comment'), commented, 'the video comment')).filter(e => e.event === 'comment');
   assert.deepEqual([kept.anchorId, kept.target, 'step' in kept, 'version' in kept], ['round-' + round2 + '-desktop', { type: 'element', key: 'video[1]' }, false, false]);

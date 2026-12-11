@@ -132,13 +132,16 @@ class ReviewStateCollections(unittest.TestCase):
 
     def test_every_collection_is_a_criterion_start(self):
         """reset.sh: each collection is a criterion's start, named by its qa.toml nav hint. A lane starts at its
-        service's review index, and a comment-layer collection may be proven by its browser test instead (below)."""
+        service's review index, and a comment-layer collection may be proven by its browser test instead (below). So is
+        the live loop's (spools.py LIVE_LOOP), driven only by tests/runtime-prototype.mjs: its front forwards the review
+        service's port and a prototype port the registry names from a second loopback address with a certificate of its
+        own, which no qa.toml service can be (one port each, and the front and the service each need the other's)."""
         hinted = started()
         lanes = set(spools.LANES)
         for folder in ("serve-plugged", "serve-sections"):
             lanes |= {row["slug"] for row in tomllib.loads((self.site.root / folder / "registry.toml").read_text())["resource"]}
         for collection in os.listdir(self.site.root / "site"):
-            if collection not in lanes and collection not in panes.COLLECTIONS:
+            if collection not in lanes and collection not in panes.COLLECTIONS and collection not in spools.LIVE_LOOP:
                 self.assertIn(collection, hinted)
 
     def test_a_resets_wake_log_holds_only_its_own_wakes(self):
@@ -174,27 +177,17 @@ class ReviewStateCollections(unittest.TestCase):
             self.assertEqual((self.site.root / "serve" / "comments" / scope).is_dir(), hosted is not None, collection)
             self.assertTrue(collection in hinted or "'%s'" % collection in browser_test, collection)
 
-    def test_handoff_drafts_are_the_start_browsers_own(self):
-        """comment-layer #acceptance-host-handoff, -two; shell #acceptance-shell-handoff: each Given's drafts are seeded, never
-        handed off, by the browser its qa.toml start point keeps: on a host page, the page's own reviewer; in the test
-        shell with no-origin frames, the shell's browser id the comment UI page takes (shell.py /bare/)."""
-        nav = tomllib.loads((ROOT / "qa.toml").read_text())["nav"]
-
-        def drafts(review):
-            return sorted((th["ev"]["body"]["browser"], th["ev"]["body"]["author"], th["ev"]["body"]["text"])
-                          for th in spool.fold_threads(spool.read_events(str(review))).values() if th["status"] == "draft")
+    def test_send_givens_hold_no_thread(self):
+        """comment-layer #acceptance-host-handoff, -two; shell #acceptance-shell-handoff: each Given holds no thread, so
+        the comment the criterion sends is the page's one (review-state #live-handoff: no draft waits for a Hand off)."""
+        def threads(review):
+            return spool.fold_threads(spool.read_events(str(review))) if os.path.isdir(review) else {}
 
         hosted = lambda collection: self.site.root / "serve" / "comments" / collection
         spec = lambda collection: self.site.spec(collection) + ".review"
-        for collection, reviews, texts in (
-                ("host-handoff", [hosted], ["Saved on the host page."]),
-                ("host-handoff-two", [hosted, spec], ["Why the table headers?", "Round to whole units."])):
-            me = json.loads(nav["acceptance-" + collection]["storage"]["local"]["spec-chat:reviewer"])
-            self.assertEqual([d for review in reviews for d in drafts(review(collection))],
-                             [(me["browser"], me["author"], text) for text in texts], collection)
-        start = nav["acceptance-shell-handoff"]
-        self.assertTrue(start["path"].startswith("{shell}/bare/"))
-        self.assertEqual([d[0] for d in drafts(spec("shell-handoff"))], [start["storage"]["local"]["test-shell:browser"]])
+        for collection, review in (("host-handoff", hosted), ("host-handoff-two", hosted), ("host-handoff-two", spec),
+                                   ("shell-handoff", spec)):
+            self.assertEqual(threads(review(collection)), {}, collection)
 
     def test_seeded_events_name_their_version_and_file(self):
         for collection in spools.COLLECTIONS:
@@ -258,7 +251,6 @@ class ReviewStateCollections(unittest.TestCase):
                                                   ("context", ["Mango"], "pending")])
         self.assertEqual(shape("threads-pin"), [("filter-team", ["Mango", "agent"], "acknowledged")])
         self.assertEqual(shape("threads-chip"), [("filter-team", ["Mango"], "pending")])
-        self.assertEqual(shape("threads-sent"), [("filter-team", ["Papaya"], "draft")])
         self.assertEqual(shape("threads-new"), [])
         self.assertEqual(shape("threads-seen"), [("filter-team", ["Mango"], "acknowledged")])
         self.assertEqual(shape("threads-resolved"), [("filter-team", ["Mango", "agent", "Mango"], "resolved")])
@@ -446,7 +438,7 @@ class ReviewStateCollections(unittest.TestCase):
         return result
 
     def test_index_gate_lanes_read_as_their_criteria_say(self):
-        """review-index #acceptance-index-gate-decision, -gate-reply, -gate-draft, -gate-agent, -gate-ready,
+        """review-index #acceptance-index-gate-decision, -gate-reply, -gate-done, -gate-agent, -gate-ready,
         -gate-sent, -no-provider Givens, on the review service, which has no evidence provider: qa-3 to qa-7 hold
         Report filters alone with one thread each; Accept spec, as the page writes it, turns QA-5 to Accept spec sent."""
         site = Site()  # its own site: the Accept spec save leaves the shared seeded spools untouched
@@ -460,7 +452,7 @@ class ReviewStateCollections(unittest.TestCase):
                     "QA-4": ("Needs you", "1 needs you", None, {"Report filters": "Ready to accept"}),
                     "QA-5": ("Needs you", "1 needs you", None, {"Report filters": "Ready to accept"}),
                     "QA-6": ("Needs you", "1 needs you", None, {"Report filters": "Reply waiting"}),
-                    "QA-7": ("Needs you", "1 needs you", None, {"Report filters": "Draft not sent"})}
+                    "QA-7": ("Needs you", "1 needs you", None, {"Report filters": "Reply waiting"})}
         self.assertEqual({key: lanes[key] for key in expected}, expected)
         # Accept spec: the page's empty hand-off, naming the version it was served (review-state #live-accept).
         path = "/qa-5/" + spools.LATER.replace(os.sep, "/")
@@ -907,14 +899,13 @@ class MockupCollections(unittest.TestCase):
             self.assertIn(b"<svg", self.get(base, "/mockup-view/" + self.SET + avatar)[1])
 
     def test_seeded_threads_hold_each_criterions_given(self):
-        """The Givens of mockups #acceptance-handoff (a draft on the Export CSV button), -reply (an answered hand-off),
+        """The Givens of mockups #acceptance-handoff (no thread), -reply (an answered hand-off),
         -after (a thread on the changed mockup), -accept-waits (the spec's threads resolved, one open on the mockup),
         -accept-offered (all resolved), -index-counts (two resolved on the spec, one open on the mockup), -index-gate (no
         thread on the spec, the mockup's ending with the agent's reply), -directions-accept (the spec's thread resolved);
         every other mockup collection has none."""
         mockup = spools.REPORT_MOCKUP
         expected = {
-            "mockup-handoff": ({}, {"qa-export": ("draft", "desktop-export")}),
             "mockup-mark-follows": ({}, {"qa-export": ("pending", "desktop-export")}),
             "mockup-reply": ({}, {"qa-card": ("acknowledged", "desktop-card-payments")}),
             "mockup-after": ({}, {"qa-card": ("pending", "desktop-card-search")}),
@@ -932,10 +923,6 @@ class MockupCollections(unittest.TestCase):
             self.assertEqual(got, expected.get(collection, ({}, {})), collection)
         last = self.threads("qa-14", mockup)["qa-card"]["events"][-1]
         self.assertEqual((last["actor"], last["body"]["event"]), ("agent", "reply"))
-        # The page's own browser identity is Papaya's in mockup-handoff's start point, so the draft is its own.
-        stored = json.loads(tomllib.loads((ROOT / "qa.toml").read_text())["nav"]["acceptance-handoff"]["storage"]["local"]["spec-chat:reviewer"])
-        draft = self.threads("mockup-handoff", mockup)["qa-export"]["ev"]["body"]
-        self.assertEqual(stored, {"browser": draft["browser"], "author": draft["author"]})
         # The service reads the mockup's open threads with its set (#accept).
         base = self.serve()
         for collection, open_threads in (("mockup-accept-waits", 1), ("mockup-accept-offered", 0), ("qa-13", 1), ("qa-14", 1)):
@@ -1006,19 +993,21 @@ class MockupCollections(unittest.TestCase):
         prototype collections are review-prototype's registry alone, which records no public base address, so each lane's
         prototype origin is <slug>-prototype.localhost; each row names where its lane's prototype answers, the
         fixture's product, but prototype-down's a closed port, the live ones' the product run live (spools.py
-        PROTOTYPE_LIVE), and prototype-own-chrome's that service itself, which also registers Report spec, the page its
+        PROTOTYPE_LIVE), live-no-channel's the product run with no connection kept open (NO_CHANNEL), and
+        prototype-own-chrome's that service itself, which also registers Report spec, the page its
         Report spec mockup frames."""
         site = Site()  # its own site: the service addresses are a reset's
         self.addCleanup(site.tmp.cleanup)
         site.reset(QA_URL_PROTOTYPE="http://127.0.0.1:7001", QA_URL_REVIEW_PROTOTYPE="http://127.0.0.1:7002",
-                   QA_URL_PROTOTYPE_LIVE="http://127.0.0.1:7003")
+                   QA_URL_PROTOTYPE_LIVE="http://127.0.0.1:7003", QA_URL_PROTOTYPE_QUIET="http://127.0.0.1:7004")
         registry = tomllib.loads((site.root / "serve-prototype" / "registry.toml").read_text())
         self.assertNotIn("process", registry)
         rows = {(row["slug"], row["spec"]): row.get("prototype") for row in registry["resource"]}
         self.assertEqual({slug for slug, _ in rows}, set(spools.PROTOTYPES))
         for (slug, spec), prototype in rows.items():
             self.assertEqual(prototype, {"prototype-down": "http://127.0.0.1:9", "prototype-own-chrome": "http://127.0.0.1:7002",
-                                         "prototype-updated": "http://127.0.0.1:7003", "prototype-write": "http://127.0.0.1:7003"}
+                                         "prototype-updated": "http://127.0.0.1:7003", "prototype-write": "http://127.0.0.1:7003",
+                                         "live-no-channel": "http://127.0.0.1:7004"}
                              .get(slug, "http://127.0.0.1:7001"), slug)
         self.assertEqual(sorted(spec for slug, spec in rows if slug == "prototype-own-chrome"),
                          ["docs/specs/report-page.spec.html", "docs/specs/report.spec.html"])

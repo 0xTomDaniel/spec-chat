@@ -1,0 +1,102 @@
+{
+  "sent-message-statuses": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "after_send",
+        "in": [
+          "pending"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "unsent_text_in_spool",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "reply_status",
+        "in": [
+          "done"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "act_on_resolved",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "after_reopen",
+        "in": [
+          "pending"
+        ]
+      }
+    ]
+  },
+  "accept-waits-on-commit": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "accept_offered_now",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "single_comment_is_review",
+        "in": [
+          "yes"
+        ]
+      }
+    ]
+  },
+  "one-hand-off-control": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "phone_extra_press",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "phone_toolbar_with_tbd",
+        "in": [
+          "next-tbd"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "comment_ui_hand_off",
+        "in": [
+          "no"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "late_hello_text_reaches_agent",
+        "in": [
+          "no"
+        ]
+      }
+    ]
+  },
+  "first-round-directions": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "directions_required",
+        "in": [
+          "no"
+        ]
+      }
+    ]
+  }
+}

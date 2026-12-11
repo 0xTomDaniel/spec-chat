@@ -830,7 +830,7 @@ class MultiReviewServeTest(unittest.TestCase):
         # One muted meta line under the title: open then resolved, each its number then its word, then Changed.
         self.assertEqual(text["ann610"], ["Reply waiting", "3 open · 1 resolved · Changed"])
         self.assertEqual(text["Quiet"], ["Ready to accept", "Changed"])
-        self.assertEqual(text["ann611"], ["Draft not sent", "1 open · Changed"])
+        self.assertEqual(text["ann611"], ["With the agent", "1 open · Changed"])
         self.assertIn('<span class="meta">3 open · 1 resolved · Changed</span>', body)
         self.assertNotRegex(body, r"\b0 (open|resolved)\b")
         # Resolve the one open thread, then reload: one resolved, no open count, a new ETag.
@@ -852,7 +852,7 @@ class MultiReviewServeTest(unittest.TestCase):
         human = Path(one["root"], one["spec"] + ".review", "human")
         tick = time.time_ns() + 3600 * 10**9
         os.utime(human, ns=(tick, tick))
-        self.assertEqual(self.index_rows()[0]["ann614"], ["Draft not sent", "1 open · Changed"])
+        self.assertEqual(self.index_rows()[0]["ann614"], ["With the agent", "1 open · Changed"])
         self.spool_event(one, "human", 200, id="so", event="status", respondsTo="o", threadId="o", status="resolved")
         os.utime(human, ns=(tick, tick))  # the second write inside the first one's tick
         self.assertEqual(self.index_rows()[0]["ann614"], ["Ready to accept", "1 resolved · Changed"])

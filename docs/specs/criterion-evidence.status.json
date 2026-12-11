@@ -139,12 +139,18 @@
       "pr": null
     },
     "acceptance-reproof-owner": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000714Z-5c4a640f",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-reproof-owner-main": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000715Z-61114903",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-absent": {
       "status": "planned",

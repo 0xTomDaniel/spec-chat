@@ -3,20 +3,29 @@
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
   "criteria": {
     "acceptance-host-draft": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000633Z-ed6d3099",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-starters": {
       "status": "planned",
       "pr": null
     },
     "acceptance-host-handoff": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000634Z-eccbffb3",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-handoff-two": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000634Z-5d6754b8",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-reply": {
       "status": "planned",
@@ -31,28 +40,43 @@
       "pr": null
     },
     "acceptance-host-quote": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000635Z-6702b8e8",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-quote-gone": {
       "status": "planned",
       "pr": null
     },
     "acceptance-host-only-comments": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000635Z-0d1ef0bf",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000635Z-60072797",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-frame": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000634Z-b3decf54",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-one-thread-spec": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000636Z-eb2e1cc8",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-one-thread-host": {
       "status": "planned",
@@ -83,8 +107,11 @@
       "pr": null
     },
     "acceptance-host-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000635Z-89d9d70e",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-host-scan": {
       "status": "planned",
@@ -99,8 +126,11 @@
       "pr": null
     },
     "acceptance-scope-row-wake": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000636Z-29101762",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-scope-row-index": {
       "status": "planned",

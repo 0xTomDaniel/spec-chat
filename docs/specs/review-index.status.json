@@ -19,8 +19,11 @@
       "pr": null
     },
     "acceptance-index-gate-done": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000649Z-70d43187",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     },
     "acceptance-index-gate-agent": {
       "status": "planned",

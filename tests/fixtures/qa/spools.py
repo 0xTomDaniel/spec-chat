@@ -24,6 +24,7 @@ import os
 import string
 import subprocess
 import sys
+import threading
 import time
 
 SPEC = os.path.join("docs", "specs", "report.spec.html")
@@ -121,13 +122,30 @@ WEEKLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "base", "fixtu
 # --prototype-root does, a checkout of its own, a clone of the lane's worktree one commit ahead of it, outside the site
 # (PROTOTYPE_ROOTS, prototype_checkout, reset.sh).
 PROTOTYPE_WORKING = ("prototype-commit-working",)
-PROTOTYPE_ROOTS = ("prototype-commit-root",)
+PROTOTYPE_ROOTS = ("prototype-commit-root", "accept-uncommitted-prototype")
+# A lane settled but for the checkout its prototype runs from (prompt-first-shaping #acceptance-accept-uncommitted-prototype):
+# accept-uncommitted-prototype's Weekly report asks no question, its spec's one thread is resolved, and the checkout its
+# row names, as PROTOTYPE_ROOTS', holds an uncommitted change to the prototype's code (ROOT_WORKING).
+ROOT_WORKING = ("accept-uncommitted-prototype",)
 PROTOTYPE_CODE = "prototype-round.txt"  # the prototype's code, as each round commits it (write_prototype)
 # Live collections (mockups #prototype-updated, #acceptance-live-write): their rows name the fixture's prototype run live
 # (prototype.py <port> <code>, qa.toml prototype-live, reset.sh), its code prototype-updated's PROTOTYPE_CODE, so its
 # weekly report shows that code's first line and a field saving a weekly goal, and reloads itself as that code changes:
 # in prototype-updated the agent's commit (WATCHED_COMMIT) changes it; prototype-write's reviewer saves a goal.
 PROTOTYPE_LIVE = ("prototype-updated", "prototype-write")
+# The live loop (mockups #story-live). live-no-channel's row names the prototype run on its own code with no connection
+# kept open to its server (prototype.py <port> <code> --no-reload, qa.toml prototype-quiet), so it reloads itself never;
+# its mockup holds Mango's sent comment on the team panel, which the agent answers as done once the open page has checked
+# its file twice, after committing a change to that code (WATCHED_COMMIT, DONE_ON_COMMIT), so the frames load again
+# (#prototype-reload-done). live-loop is reviewed through a front forwarding a range of ports (port-front.py), on a
+# service of its own whose registry names that range and the front's address (reset.sh serve-ports), its row the
+# prototype run live on its own code (qa.toml prototype-loop); its agent makes the change each comment on Weekly report
+# asks for: the code's first line becomes the comment's words, committed, and the comment answered as done (CHANGES,
+# change_on_comment).
+NO_CHANNEL = ("live-no-channel",)
+LIVE_LOOP = ("live-loop",)
+DONE_ON_COMMIT = ".qa-agent-done-on-commit"  # beside a page: the comment the agent answers as done after its commit
+CHANGES = ".qa-agent-changes"  # beside a page: the agent makes the change each comment saved on it asks for
 # A prototype mockup whose spool holds no video (mockups #round-video-none), prototype-no-video's, and one reviewed behind
 # the fixture's login front (front.py, mockups #prototype-unreachable), prototype-unreachable's; each holds Mango's thread
 # on the team panel, as prototype-down's does.
@@ -135,7 +153,7 @@ NO_VIDEO = ("prototype-no-video",)
 UNREACHABLE = ("prototype-unreachable",)
 PROTOTYPES = ("prototype-frames", "prototype-comment", "prototype-press", "prototype-down", "prototype-updated",
               "prototype-write", "prototype-video-comment", "screens-index", "prototype-own-chrome") + PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS \
-    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE
+    + PROTOTYPE_WORKING + PROTOTYPE_ROOTS + NO_VIDEO + UNREACHABLE + NO_CHANNEL
 OWN_CHROME = ("prototype-own-chrome",)
 OWN_CHROME_MOCKUP = os.path.join(SET_FOLDER, "07-report-spec.mockup.html")
 OWN_CHROME_PAGE = """<!doctype html>
@@ -184,6 +202,15 @@ CONVENTION = ("rule-loading", "story-learn", "Every loading state uses the desig
 # reset's project (reset.sh), its rule check each reset's own key: no earlier reset's answer matches it.
 HELD = {"rule-pending": ("export-wait", "The export button waits until the totals have loaded.", None),
         "rule-answer": ("export-ready", "The export button shows once the totals have loaded.", 5)}
+# Jev collections (jev-suggestions #neutral-questions, #orphan): jev-down's Weekly report gains, in the working tree, a
+# criterion of its own (JEV_DOWN: anchor, story, text), whose coverage question the fixture's Jev and its general LLM
+# both fail (serve.py), so it reads Jev unavailable. In jev-move and jev-move-all, Papaya's sent comments quote passages
+# an edit moved to the behavior section under new anchors, removing their own (MOVED: quote -> its anchor before, its
+# anchor now); the fixture's Jev answers each one's orphan question with the section it moved to, so its thread offers
+# Move comment here; jev-move-all's also holds a thread on the totals criterion, which no edit moved.
+JEV_DOWN = ("report-print", "story-totals", "The report prints its weekly totals on one page.")
+MOVED = {"The totals row stays pinned under the weekly table header.": ("totals-row", "totals-pinned"),
+         "The downloaded file names the week it was exported for.": ("export-file", "export-week")}
 
 
 @functools.cache
@@ -290,15 +317,38 @@ def agent_scan(spool):
 
 
 def on_sentence(edit):
-    """Seed: the sentence comment, then the agent's edit."""
+    """Seed: the sentence comment, sent, then the agent's edit."""
     def seed(spool):
-        sentence_comment(spool)
+        root = sentence_comment(spool)
+        spool.add("handoff", "qa-sentence-handoff", "qa-browser-papaya", "Papaya", events=[root])
         return edit
     return seed
 
 
 def no_events(spool):
     return None
+
+
+def jev_down(spool):
+    """No events; the JEV_DOWN criterion added after Weekly report's last criterion."""
+    anchor, story, text = JEV_DOWN
+    line = '<p data-acceptance-criterion data-anchor="%s" data-story="%s">%s</p>\n' % (anchor, story, text)
+    return lambda page: _replace(page, EXPORT_LINE, EXPORT_LINE + line)
+
+
+def moved(count, other=False):
+    """Papaya's sent comments on the first `count` MOVED passages, then the edit that moved them; `other`: Mango's sent
+    comment on the totals criterion too."""
+    def seed(spool):
+        quotes = list(MOVED)[:count]
+        for index, quote in enumerate(quotes):
+            root = comment(spool, "qa-moved-%d" % index, *ME, MOVED[quote][0], quote, "Keep this as it reads.")
+            spool.add("handoff", "qa-moved-%d-handoff" % index, *ME, events=[root])
+        if other:
+            sent(spool, "qa-unmoved", OTHER, "report-totals", "Round the totals to whole units.")
+        moved_lines = "".join('<p data-anchor="%s">%s</p>\n' % (MOVED[quote][1], quote) for quote in quotes)
+        return lambda page: _replace(page, '<p data-anchor="export-schedule"', moved_lines + '<p data-anchor="export-schedule"')
+    return seed
 
 
 def uncommitted(spool):
@@ -359,21 +409,30 @@ def all_resolved(spool):
     return None
 
 
-def unsent(spool):
-    """A saved comment never handed off: a draft."""
-    comment(spool, "qa-draft", "qa-browser-mango", "Mango", "filter-team", None, "Filter by region too?")
+def filters_edit(text):
+    """Agent edit on Report filters: a new paragraph at its end."""
+    return _replace(text, "</article>", '<p data-anchor="filter-region">Filters list regions too.</p>\n</article>')
+
+
+def resolved_uncommitted(spool):
+    """Every thread resolved, and the agent's edit left in the worktree, never committed (prompt-first-shaping
+    #acceptance-accept-uncommitted)."""
+    all_resolved(spool)
+    return filters_edit
+
+
+def agent_done(spool):
+    """A sent comment the agent answered as done, as emit-reply.sh writes it with status done: nine seconds after the
+    comment, so its receipt reads Done in 9 s (threads #receipts)."""
+    root = comment(spool, "qa-done", "qa-browser-papaya", "Papaya", "filter-team", None, "Filter by region too?")
+    spool.add("handoff", "qa-done-handoff", "qa-browser-papaya", "Papaya", events=[root])
+    spool.agent_reply("qa-done-answer", root, "filter-team", "Done: the filter lists regions too.", status="done",
+                      change="edited #filter-team: regions", createdAt="2026-01-01T00:00:10Z")
     return None
 
 
 # Mockup collections (mockups.spec.html#acceptance): threads on Report page's spec and on its Report page mockup, each
 # on an anchored part (a card, the Export CSV button) as the page saves a click on it.
-def draft_on_export(spool):
-    """Papaya's comment on the desktop Export CSV button, saved, not handed off: the capture browser's own draft, as its
-    start point keeps Papaya's browser identity (qa.toml nav acceptance-handoff)."""
-    comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
-    return None
-
-
 def handed_on_export(spool):
     """A comment on the desktop Export CSV button, handed off, not answered: an open thread."""
     root = comment(spool, "qa-export", "qa-browser-papaya", "Papaya", "desktop-export", None, "Name the file after the week?")
@@ -511,12 +570,6 @@ def far_below(spool):
     return tall_above
 
 
-def own_draft(spool):
-    """The capture browser's comment, saved, not handed off."""
-    comment(spool, "qa-draft", *ME, "filter-team", None, "List the teams alphabetically?")
-    return None
-
-
 def seen(spool):
     """A handed-off comment the agent acknowledged with no reply: a status event, no message."""
     root = sent(spool, "qa-seen", OTHER, "filter-team", "Name the teams the filter lists.")
@@ -612,18 +665,10 @@ def resolved_and_question(spool):
     return one_question
 
 
-def shell_draft(spool):
-    """The capture browser's one comment on the totals criterion, saved in the comment UI, not handed off: Papaya's, the
-    browser id its start point keeps in the test shell's storage (qa.toml acceptance-shell-handoff)."""
-    comment(spool, "qa-shell-draft", *ME, "report-totals", None, "Round totals to whole units?")
-    return None
-
-
 # collection -> (its seed, the spec it seeds)
 SHELL = {
     **{collection: (shell_thread, SPEC) for collection in ("shell-held", "shell-alone", "shell-unnamed", "shell-close")},
-    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake")},
-    "shell-handoff": (shell_draft, SPEC),
+    **{collection: (no_events, SPEC) for collection in ("shell-pick", "shell-pick-key", "shell-wake", "shell-handoff")},
     "shell-publish": (question_only, SPEC), "shell-answer": (question_only, SPEC),
     "shell-phone": (no_events, SPEC), "shell-phone-id": (no_events, SPEC),
     "shell-show": (far_below, LATER), "shell-pin-focus": (one_on_block, LATER),
@@ -661,10 +706,11 @@ THREADS = {
     "threads-order": three_times, "threads-sides": answered_mine, "threads-replies": three_replies,
     "threads-focus": own_three_replies,
     "threads-focus-reply": answered_mine, "threads-pin": one_on_block, "threads-chip": far_below,
-    "threads-sent": own_draft, "threads-new": no_events, "threads-seen": seen, "threads-resolved": resolved_three,
+    "threads-new": no_events, "threads-seen": seen, "threads-resolved": resolved_three,
     "threads-waiting": waiting, "threads-question": thread_and_question, "threads-answer": question_only,
     "threads-answer-same": question_only, "threads-colors": three_statuses,
     "threads-video": no_events, "threads-video-box": no_events, "threads-video-chip": boxed_moment,
+    **{collection: agent_done for collection in ("threads-done", "threads-done-resolve", "threads-done-reply")},
 }
 VIDEO = ("threads-video", "threads-video-box", "threads-video-chip")
 THREADS_ON = {**{collection: SPEC for collection in ("threads-question", "threads-answer", "threads-answer-same")},
@@ -692,6 +738,7 @@ LANES = {
 SPEC_OF = {lane: page for lane, (_, _, page) in LANES.items() if page}
 SPEC_OF.update({collection: THREADS_ON.get(collection, LATER) for collection in THREADS})
 SPEC_OF.update({collection: spec for collection, (_, spec) in SHELL.items()})
+SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread")})
 
 # collection -> seeds the spool, returns the agent edit applied now (or None)
 COLLECTIONS = {
@@ -702,6 +749,9 @@ COLLECTIONS = {
     "stale-page": no_events,
     "name-reply": no_events,
     "typed-kept": no_events,
+    "jev-down": jev_down,
+    "jev-move": moved(1),
+    "jev-move-all": moved(2, other=True),
     "qa-1": every_status,
     "qa-2": one_open,
     "advice": later_tbds,
@@ -710,13 +760,16 @@ COLLECTIONS = {
     "qa-4": all_resolved,
     "qa-5": all_resolved,
     "qa-6": agent_replied,
-    "qa-7": unsent,
+    "qa-7": agent_done,
     "qa-10": with_agent,
     "qa-12": with_agent,
     "qa-18": stage_kept,
     "qa-19": stage_reply,
     "qa-21": waiting_staged,
     "bar-dirty": uncommitted,
+    "accept-stale": all_resolved,
+    "accept-uncommitted": resolved_uncommitted,
+    "accept-open-thread": agent_done,
     **THREADS,
     **{collection: seed for collection, (seed, _) in SHELL.items()},
 }
@@ -724,10 +777,9 @@ COLLECTIONS = {
 # which the service never follows (review-state #trust-immutable). Its target is the page itself, inside the collection.
 UNREADABLE = ("qa-16",)
 # Mockup collections (reset.sh mockups): collection -> {page: seed} (each seed as above, on that page's spool). The rest
-# of them (mockup-view, the comment, control, and agent edit collections, and the walkthrough ones but mockup-step-pin)
-# have no thread.
+# of them (mockup-view, the comment, hand-off, control, and agent edit collections, and the walkthrough ones but
+# mockup-step-pin) have no thread.
 SET_COLLECTIONS = {
-    "mockup-handoff": {REPORT_MOCKUP: draft_on_export},
     "mockup-reply": {REPORT_MOCKUP: replied_on_card},
     "mockup-mark-follows": {REPORT_MOCKUP: handed_on_export},
     "mockup-after": {REPORT_MOCKUP: handed_on_card},
@@ -744,6 +796,8 @@ SET_COLLECTIONS = {
     **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_VIDEO + UNREACHABLE},
     "directions-drawn": {REPORT_PAGE: resolved_on_spec},
     "directions-kept": {PROTOTYPE_MOCKUP: picked_table},
+    **{collection: {REPORT_PAGE: resolved_on_spec} for collection in ROOT_WORKING},
+    **{collection: {PROTOTYPE_MOCKUP: thread_on_panel} for collection in NO_CHANNEL},
 }
 # collection -> agent edit that lands when the page next saves (land_pending_edit)
 PENDING = {"stale-page": insert_above}
@@ -798,6 +852,8 @@ def write_prototype(root, collection):
     with open(PROTOTYPE_TEMPLATE, encoding="utf-8") as stream:
         text = stream.read()
     directions = collection in PROTOTYPE_DIRECTIONS + KEPT_DIRECTIONS
+    if collection in ROOT_WORKING:
+        text = text.replace(_between(text, "<aside data-mockup-questions>", "</aside>\n"), "")
     if directions:
         text = text.replace(_between(text, "<aside data-mockup-questions>", "</aside>"),
                             DIRECTIONS_LIST % ' data-route="%s"' % TABLE_ROUTE)
@@ -918,8 +974,21 @@ def build(site, reset):
             stream.write("the agent's change, not yet committed\n")
     for collection in PROTOTYPE_ROOTS:
         write_prototype_root(os.path.join(site, collection), prototype_checkout(site, collection))
+    for collection in ROOT_WORKING:
+        with open(os.path.join(prototype_checkout(site, collection), PROTOTYPE_CODE), "a", encoding="utf-8") as stream:
+            stream.write("the agent's change in the prototype's checkout, not yet committed\n")
+    for collection in NO_CHANNEL:
+        mockup = os.path.join(site, collection, PROTOTYPE_MOCKUP)
+        _write(mockup + WATCHED_COMMIT, "")
+        _write(mockup + DONE_ON_COMMIT, json.dumps({"id": "qa-panel", "anchorId": "team-panel", "target": None}))
+    for collection in LIVE_LOOP:
+        write_prototype(os.path.join(site, collection), collection)
+        _write(os.path.join(site, collection, PROTOTYPE_MOCKUP + CHANGES), "")
     for collection in DRAWN_DIRECTIONS:
         write_walkthrough(os.path.join(site, collection), *TEAM, (), table_frames() + "\n" + DIRECTIONS_LIST % "")
+        # Committed, as an agent commits its edits before a reviewer can accept them (prompt-first-shaping #finish-committed).
+        subprocess.run(["git", "-C", os.path.join(site, collection), "add", "--", TEAM_PANEL], check=True)
+        subprocess.run(["git", "-C", os.path.join(site, collection), "commit", "-qm", "directions"], check=True)
     _write(os.path.join(site, "prototype-updated", PROTOTYPE_MOCKUP + WATCHED_COMMIT), "")
     for collection in ONE_SCREEN:
         for page in ONE_SCREEN_GONE:
@@ -982,6 +1051,36 @@ def land_watched_commit(page):
     identity = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "qa",
                 "GIT_AUTHOR_EMAIL": "qa@example.invalid", "GIT_COMMITTER_NAME": "qa", "GIT_COMMITTER_EMAIL": "qa@example.invalid"}
     subprocess.run(["git", "-C", root, "commit", "-qam", "round 3"], check=True, capture_output=True, env={**os.environ, **identity})
+    try:
+        with open(page + DONE_ON_COMMIT, encoding="utf-8") as stream:
+            done = json.load(stream)
+        os.remove(page + DONE_ON_COMMIT)
+    except FileNotFoundError:
+        return
+    subprocess.run(["sh", EMIT_REPLY, page + ".review", done["id"], done["anchorId"], json.dumps(done["target"]), "done",
+                    "the prototype's code: round 3", "Done: the export dialog names the file."], check=True)
+
+
+def change_on_comment(page, body):
+    """The live loop's lane owner (LIVE_LOOP): a comment the page just saved on a page with CHANGES beside it is the change
+    it asks for, made a second later: the prototype's code, its first line the comment's words, committed on the lane
+    branch, so the product run live on it reloads itself, then the comment answered as done (serve.py, after each stored
+    event post)."""
+    if not os.path.exists(page + CHANGES) or not isinstance(body, dict) or body.get("event") != "comment":
+        return
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(page)))))
+
+    def change():
+        time.sleep(1)
+        _write(os.path.join(root, PROTOTYPE_CODE), str(body.get("text") or "").splitlines()[0] + "\n")
+        identity = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "qa",
+                    "GIT_AUTHOR_EMAIL": "qa@example.invalid", "GIT_COMMITTER_NAME": "qa", "GIT_COMMITTER_EMAIL": "qa@example.invalid"}
+        subprocess.run(["git", "-C", root, "commit", "-qam", "the change a comment asks for"], check=True,
+                       capture_output=True, env={**os.environ, **identity})
+        subprocess.run(["sh", EMIT_REPLY, page + ".review", body["id"], body.get("anchorId") or "",
+                        json.dumps(body.get("target")), "done", "the prototype's code", "Done."], check=True)
+
+    threading.Thread(target=change, daemon=True).start()
 
 
 def answer_comment(spec, body):

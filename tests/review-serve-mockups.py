@@ -261,7 +261,7 @@ class SingleCollectionTest(MockupCase):
         server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
         server.mount_state = serve.MountState([serve._single_mount(self.repo / "docs")])
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -416,7 +416,7 @@ class MockupSetRouteTest(MockupCase):
         write(self.specs / "plain.spec.html", SPEC)
         self.start()
         status, _, answer = self.set_of("docs/specs/plain.spec.html")
-        self.assertEqual((status, answer), (200, {"mockups": []}))
+        self.assertEqual((status, answer["mockups"]), (200, []))
         self.assertEqual(self.set_of(SET + "/01-host-page.mockup.html")[0], 400)
         self.assertEqual(self.set_of("docs/specs/other.spec.html")[0], 400)
 
@@ -485,7 +485,7 @@ class MockupIndexTest(MockupCase):
         self.thread(spec, "a", 100, "handoff", "reply", "resolve")
         self.thread(spec, "b", 200, "handoff", "reply", "resolve")
         self.thread(self.repo / SET / "01-host-page.mockup.html", "m", 300)
-        self.assertEqual(self.rows(), {"Demo": ["Draft not sent", "1 open", "2 resolved"]})
+        self.assertEqual(self.rows(), {"Demo": ["With the agent", "1 open", "2 resolved"]})
 
     def test_a_mockups_open_question_is_its_specs_open_decision(self):
         """review-index #index-gate-decision, mockups #accept-index: an open question on a mockup of the set reads as
@@ -512,7 +512,7 @@ class MockupIndexTest(MockupCase):
                    respondsTo="m", threadId="m", status="resolved")
         self.assertEqual(self.rows()["Demo"], ["With the agent", "1 open", "3 resolved"])
         self.thread(self.repo / SET / "03-settings.mockup.html", "d", 600)
-        self.assertEqual(self.rows()["Demo"], ["Draft not sent", "2 open", "3 resolved"])
+        self.assertEqual(self.rows()["Demo"], ["With the agent", "2 open", "3 resolved"])
 
     def test_accept_spec_sent_holds_while_the_set_is_the_one_it_names_unchanged(self):
         """review-index #index-gate-sent, mockups #accept-set: the newest hand-off is Accept spec, naming each mockup
@@ -583,8 +583,9 @@ class MockupWakeTest(MockupCase):
         self.waker.agent("w1:pOwner")
 
     def test_a_mockup_hand_off_wakes_the_spec_rows_owner_naming_the_mockup(self):
-        """#acceptance-wake: the owner's pane receives a wake prompt for the hand-off naming the mockup, with the
-        spec, collection, cursor, and event count (host-wake #wake-rule-message); once per batch."""
+        """#acceptance-wake: a comment sent as the mockup page sends it, the comment, then its own hand-off listing it
+        alone, each by POST /api/events: the owner's pane receives a wake prompt for that comment naming the mockup,
+        with the spec, collection, cursor, and event count (host-wake #wake-rule-message); once per batch."""
         server = self.start()
         self.comment("01-host-page.mockup.html")
         self.hand_off("01-host-page.mockup.html")
@@ -671,7 +672,7 @@ class MockupLinkedSpecTest(MockupCase):
         self.assertEqual(status, 200)
         self.assertEqual([(item["page"], item["open"]) for item in json.loads(body)["mockups"]],
                          [("mockups/linked/01-host-page.mockup.html", 1)])
-        self.assertEqual(self.rows(), {"Demo": ["Draft not sent", "1 open", "Changed"]})
+        self.assertEqual(self.rows(), {"Demo": ["With the agent", "1 open", "Changed"]})
         # Accept spec, written to the spec's spool beside its file, names the mockup at the version its page showed.
         self.event(self.mockup, "human", 1001, id="s1", event="status", respondsTo="c1", threadId="c1", status="resolved")
         self.event(self.specs / "real-linked.html", "human", 1002, id="acc", event="handoff",
@@ -690,6 +691,42 @@ class MockupLinkedSpecTest(MockupCase):
         self.assertIn(["w1:pOwner", str(self.specs / "real-linked.html")], says)
 
 
+class MockupUncommittedLockTest(MockupCase):
+    """prompt-first-shaping #acceptance-accept-uncommitted, mockups #acceptance-prototype-commit-working: the set route
+    reads an uncommitted change in a checkout and takes no index lock doing it, so a commit made there while a page
+    polls never meets the service's lock. A tracked file whose stat changed with its bytes the same makes a read that
+    takes the lock refresh the index and write it; a read taking none leaves the index file as it was."""
+
+    def stat_dirty_with_a_change(self, checkout):
+        tracked = checkout / "docs" / "specs" / "demo.spec.html"
+        write(tracked, SPEC)
+        later = tracked.stat().st_mtime + 100
+        os.utime(tracked, (later, later))
+        write(checkout / "notes.txt", "an uncommitted change")
+        return (checkout / ".git" / "index").read_bytes()
+
+    def uncommitted(self):
+        status, _, body = self.request("GET", "/api/mockups?" + urlencode({"path": SLUG + "/docs/specs/demo.spec.html"}))
+        self.assertEqual(status, 200)
+        return json.loads(body)["uncommitted"]
+
+    def test_the_lanes_checkout_is_read_with_no_index_lock(self):
+        index = self.stat_dirty_with_a_change(self.repo)
+        self.start()
+        self.assertTrue(self.uncommitted())
+        self.assertEqual((self.repo / ".git" / "index").read_bytes(), index, "the read wrote the index under its lock")
+
+    def test_the_prototypes_own_checkout_is_read_with_no_index_lock(self):
+        checkout = self.work / "prototype"
+        git(self.work, "clone", "-q", str(self.repo), str(checkout))
+        with self.registry.open("a", encoding="utf-8") as registry:
+            registry.write('prototype = "http://127.0.0.1:9"\nprototype_root = "%s"\n' % checkout)
+        index = self.stat_dirty_with_a_change(checkout)
+        self.start()
+        self.assertTrue(self.uncommitted())
+        self.assertEqual((checkout / ".git" / "index").read_bytes(), index, "the read wrote the index under its lock")
+
+
 class MockupSetBoundTest(MockupCase):
     def test_the_set_route_holds_a_bounded_count_of_spool_readings(self):
         """review-service #steady-bound: a spec page asking its set reads each mockup's spool, and what the service
@@ -700,7 +737,7 @@ class MockupSetBoundTest(MockupCase):
         server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
         server.mount_state = serve.MountState([serve._single_mount(self.repo / "docs")])
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)

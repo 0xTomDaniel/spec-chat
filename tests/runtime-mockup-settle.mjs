@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -28,6 +28,8 @@ const freePort = () => new Promise(res => { const s = createServer(); s.listen(0
 const [port, prototypePort, ownPort, productPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
 const service = `http://127.0.0.1:${port}`, prototypes = `http://127.0.0.1:${ownPort}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'mockup-settle-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended.
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_PROTOTYPE: `http://127.0.0.1:${prototypePort}`,
   QA_URL_REVIEW_PROTOTYPE: prototypes };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
@@ -35,10 +37,14 @@ const start = argv => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
   env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
 });
+// The services' window, from their start: the review server's own registry check (a git lookup per row) takes 2.3 s
+// at most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy
+// start under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const ready = async url => {
-  for (let i = 0; ; i++) {
+  for (;;) {
     try { if ((await fetch(url)).ok) return; } catch {}
-    if (i > 150) throw new Error('not ready: ' + url);
+    if (Date.now() > deadline) throw new Error('not ready: ' + url);
     await new Promise(r => setTimeout(r, 100));
   }
 };
@@ -47,7 +53,7 @@ const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.
   start([join(fixture, 'prototype.py'), String(productPort)])];
 // The product as the lane runs it: the fixture's prototype, its route's page rewritten while a rewrite is set.
 const product = await rewritingProduct(prototypePort, productPort);
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 await ready(`${service}/mockup-steps/docs/specs/report-page.spec.html`);
 await ready(`${prototypes}/prototype-press/docs/specs/report-page.spec.html`);
 await ready(`http://127.0.0.1:${productPort}/`);

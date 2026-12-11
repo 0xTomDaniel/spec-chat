@@ -52,11 +52,15 @@ start([join(fixture, 'serve.py'), join(qaRoot, 'serve-sections/registry.toml'), 
 const review = `http://127.0.0.1:${reviewPort}`;
 const plugged = `http://127.0.0.1:${pluggedPort}`;
 const sections = `http://127.0.0.1:${sectionsPort}`;
+// The services' window, from their start: the review server's own registry check (a git lookup per row) takes 2.3 s
+// at most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy
+// start under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 for (const ready of [`${evidence}/`, `${review}/qa-fixture/docs/specs/report.spec.html`, `${plugged}/qa-8/docs/specs/later-only.spec.html`,
   `${sections}/qa-11/docs/specs/report.spec.html`]) {
-  for (let i = 0; ; i++) {
+  for (;;) {
     try { if ((await fetch(ready)).ok) break; } catch {}
-    if (i > 150) throw new Error('fixture service did not start: ' + ready);
+    if (Date.now() > deadline) throw new Error('fixture service did not start: ' + ready);
     await new Promise(r => setTimeout(r, 100));
   }
 }
@@ -168,6 +172,12 @@ try {
         `desktop: ${row.title}'s mark and gate word sit on its first line`);
     }
     desktopOrder = s.rows.map(r => r.lane + ' ' + r.title);
+    // #acceptance-index-gate-done: QA-7's Report filters holds a comment the agent answered as done (spools.py
+    // agent_done): its row reads Reply waiting, and its lane sits under Needs you.
+    assert.deepEqual(await page.evaluate(() => {
+      const lane = document.querySelector('section.lane[aria-label="QA-7"]');
+      return [lane.closest('nav.part').getAttribute('aria-label'), [...lane.querySelectorAll('li.spec')].map(li => [li.querySelector('.title').textContent, li.querySelector('.gate').textContent])];
+    }), ['Needs you', [['Report filters', 'Reply waiting']]]);
     await close();
   }
 

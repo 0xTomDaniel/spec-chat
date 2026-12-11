@@ -154,7 +154,7 @@ class HostedServiceCase(HostedCase):
         server = serve.ReviewThreadingHTTPServer((bind, 0), serve.MountHandler)
         server.mount_state = self.mount_state
         server.state_dir = None
-        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None)
+        server.wake_controller = types.SimpleNamespace(status=lambda _resource: None, handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -362,6 +362,15 @@ class CommentUIPageTest(HostedServiceCase):
         self.assertEqual(serve.MountState(self.records(), self.registry).shells(), ())
         self.assertEqual(self.mount_state.shells(), ("https://ok.example",))
 
+    def test_a_registry_rewritten_in_place_at_once_is_read_again(self):
+        """Box setup's change written just after a load, inside one coarse file-time tick and at the same size, so its
+        file's every stat field but the content may match the load's: the service reads it all the same."""
+        for _ in range(20):  # each round a load and a rewrite as close as they come
+            self.write_registry('[process]\nshells = ["https://aa.example"]\n\n' + self.spec_row)
+            state = serve.MountState(self.records(), self.registry, shells=("https://aa.example",))
+            self.write_registry('[process]\nshells = ["https://bb.example"]\n\n' + self.spec_row)
+            self.assertEqual(state.shells(), ("https://bb.example",))
+
 
 class PictureTest(HostedServiceCase):
     """threads #box-picture, review-service #store-pictures: a comment's picture travels with the comment, is kept once
@@ -488,11 +497,12 @@ class HostedOtherOriginTest(HostedServiceCase):
         self.assertEqual(status, 501)
 
 
-class HostedWakeTest(HostedCase):
+class HostedWakeTest(HostedServiceCase):
     """host-wake #wake-rule-poll: each scope's hosted threads wake the owner of the scope's row registered last."""
 
     def setUp(self):
         super().setUp()
+        self.serve()
         self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         self.log = sys.stderr
         self.waker = FakeWaker(self.dir, self.state)
@@ -508,9 +518,17 @@ class HostedWakeTest(HostedCase):
             (human / name).write_text("{}")
         return human.parent
 
+    def send(self, scope, subject):
+        """A comment sent on a host page as the layer sends it (review-state #live-handoff): the comment, then its own
+        hand-off listing it alone, each POST /api/events with the item's scope and subject."""
+        for event in (comment("c1", subject=subject, kind="agent turn"), {"event": "handoff", "id": "h1", "events": ["c1"]}):
+            self.assertEqual(self.save(scope, subject, event)[0], 200, event)
+        return self.state / "comments" / scope
+
     def test_hand_off_on_a_subject_naming_no_spec_wakes_the_lane_owner_naming_the_scope(self):
-        """comment-layer #acceptance-host-wake; host-wake #wake-rule-message, #wake-rule-log."""
-        hosted = self.hand_off(LANE, "100-comment-c1.json", "110-handoff-h1.json")
+        """comment-layer #acceptance-host-wake: a comment sent on an item whose subject names no spec; host-wake
+        #wake-rule-message, #wake-rule-log."""
+        hosted = self.send(LANE, TURN)
         for _ in range(3):
             self.controller.poll()
         says = self.waker.says()
@@ -526,8 +544,8 @@ class HostedWakeTest(HostedCase):
         self.assertFalse((hosted / ".cursor-owner").exists(), "the host never advances the cursor")
 
     def test_hand_off_in_a_scope_rows_threads_wakes_its_operator(self):
-        """comment-layer #acceptance-scope-row-wake."""
-        self.hand_off(SCOPE, "100-comment-c1.json", "110-handoff-h1.json")
+        """comment-layer #acceptance-scope-row-wake: a comment sent on an item anchored to an operator's scope row."""
+        self.send(SCOPE, TURN)
         self.controller.poll()
         self.assertEqual([say[0] for say in self.waker.says()], ["w1:pOps"])
 

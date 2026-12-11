@@ -18,6 +18,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+// The set's tokens as the runtime holds them, read as the review service reads them (tests/fixtures/design-set.py).
+const { tokens: TOKENS } = JSON.parse(execFileSync('python3', [resolve(root, 'tests/fixtures/design-set.py')], { encoding: 'utf8' }));
 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const qaRoot = mkdtempSync(join(tmpdir(), 'conversation-'));
@@ -30,13 +32,17 @@ const server = spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/
 });
 // Stop the server on any exit, also when a step throws before the finally below.
 process.on('exit', () => { try { process.kill(-server.pid); } catch {} });
+// The service's window, from its start: the review server's own registry check (a git lookup per row) takes 2.3 s at
+// most on an idle box and 7.6 s with the box's cores three times oversubscribed, measured; 60 s covers a healthy start
+// under any load the box sees, and a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const base = `http://127.0.0.1:${port}`;
 const LATER = 'docs/specs/later-only.spec.html';
 const REPORT = 'docs/specs/report.spec.html';
 const VIDEO_SPEC = 'docs/specs/report-video.spec.html';
-for (let i = 0; ; i++) {
+for (;;) {
   try { if ((await fetch(`${base}/threads-order/${LATER}`)).ok) break; } catch {}
-  if (i > 300) throw new Error('qa serve did not start');
+  if (Date.now() > deadline) throw new Error('qa serve did not start');
   await new Promise(r => setTimeout(r, 100));
 }
 
@@ -192,19 +198,19 @@ try {
   assert.equal(await page.locator('.hx-veil').count(), 0, 'Back returns to the conversation');
   await page.close();
 
-  // #acceptance-focus-reply: a reply saved in the focused thread joins it; closed, the replies line reads 2 replies with
-  // the reviewer's reply as the newest.
+  // #acceptance-focus-reply: a reply sent in the focused thread joins it; closed, the replies line reads 2 replies with
+  // the reviewer's reply as the newest, sent as written (review-state #live-handoff).
   page = await open('threads-focus-reply', { own: true });
   await openPanel(page);
   await page.click('#hx-threads .hx-bubble');
-  // #focus-reply, as the focused thread's mockup draws it: a one-line field that grows with its text, beside Save.
+  // #focus-reply, as the focused thread's mockup draws it: a one-line field that grows with its text, beside Send.
   const fieldHeight = () => page.evaluate(() => document.querySelector('.hx-focused textarea').getBoundingClientRect().height);
   const oneLine = await fieldHeight();
   assert.ok(oneLine >= 36 && oneLine < 44, 'a one-line field: ' + oneLine);
-  assert.equal(await page.textContent('.hx-focused [data-act=save]'), 'Save');
+  assert.equal(await page.textContent('.hx-focused [data-act=save]'), 'Send');
   const saveAt = await rect(page, '.hx-focused [data-act=save]');
   const fieldAt = await rect(page, '.hx-focused textarea');
-  assert.ok(saveAt.left >= fieldAt.right && Math.abs(saveAt.bottom - fieldAt.bottom) < 1, 'Save beside the field');
+  assert.ok(saveAt.left >= fieldAt.right && Math.abs(saveAt.bottom - fieldAt.bottom) < 1, 'Send beside the field');
   await page.fill('.hx-focused textarea', 'Keep the last team\nfor a week,\nthen reset.');
   assert.ok(await fieldHeight() > oneLine + 30, 'the field grows with its lines');
   await page.fill('.hx-focused textarea', 'Keep it.');
@@ -212,12 +218,13 @@ try {
   await page.fill('.hx-focused textarea', 'Keep the last team for a week.');
   await page.click('.hx-focused [data-act=save]');
   await page.waitForFunction(() => document.querySelectorAll('.hx-focused .hx-bubble').length === 3);
-  assert.equal(await page.inputValue('.hx-focused textarea'), '', 'the field empties once saved');
+  assert.equal(await page.inputValue('.hx-focused textarea'), '', 'the field empties once sent');
   await page.click('.hx-focused [data-act=back]');
   await page.waitForSelector('.hx-focused', { state: 'detached' });
+  await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
   entries = await conversation(page);
   assert.equal(entries[0].replies, '2 replies · You: Keep the last team for a week');
-  assert.deepEqual(entries[0].receipts, ['Draft'], 'the reply is a draft');
+  assert.deepEqual(entries[0].receipts, ['Sent'], 'the reply is sent');
   await page.close();
 
   // #acceptance-focus-pin: pressing a block's pin opens that thread focused in the panel, over the conversation dimmed.
@@ -231,7 +238,8 @@ try {
   await page.close();
 
   // #acceptance-focus-phone: a tapped pin opens a sheet over the screen's lower part, within its width, with the
-  // thread's messages and a reply field; the block stays in view above it; the bottom toolbar keeps the one Hand off.
+  // thread's messages and a reply field; the block stays in view above it; the bottom toolbar keeps the one hand-off
+  // control, its bar, with no Hand off button (review-state #live-handoff).
   page = await open('threads-pin', { device: PHONE });
   await page.tap('.hx-pin');
   await page.waitForSelector('body > .hx-focused.hx-sheet');
@@ -246,15 +254,15 @@ try {
   const sheetField = await rect(page, '.hx-sheet textarea');
   assert.ok(sheetField.left >= 0 && sheetField.right <= 390, 'its reply field within the width');
   assert.ok(sheetField.height >= 44 && sheetField.height < 52, 'a one-line field: ' + sheetField.height);
-  assert.equal(await page.textContent('.hx-sheet [data-act=save]'), 'Save');
+  assert.equal(await page.textContent('.hx-sheet [data-act=save]'), 'Send');
   assert.equal(await page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open')), false, 'the panel stays closed');
   const handoffs = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /Hand off/.test(b.textContent) && b.getClientRects().length)
     .map(b => b.closest('.hx-toolbar') ? 'toolbar' : 'elsewhere'));
-  assert.deepEqual(handoffs, ['toolbar'], 'the bottom toolbar shows the one Hand off');
+  assert.deepEqual(handoffs, [], 'no Hand off button');
   const toolbar = await rect(page, '.hx-toolbar');
   assert.ok(toolbar.top >= sheetField.bottom, 'the toolbar under the sheet\'s field');
-  assert.equal(await page.evaluate(() => document.elementFromPoint(195, document.getElementById('hx-handoff').getBoundingClientRect().top + 4)?.closest('.hx-toolbar') !== null), true,
-    'Hand off is not covered by the sheet');
+  assert.equal(await page.evaluate(() => document.elementFromPoint(195, document.getElementById('hx-drafts').getBoundingClientRect().top + 4)?.closest('.hx-toolbar .hx-handoff') !== null), true,
+    'the hand-off control is not covered by the sheet');
   await page.close();
 
   // #acceptance-chip-jump: a thread's chip brings its block, far below the top, into view and rings it.
@@ -271,31 +279,23 @@ try {
   }, null, { timeout: 5000 });
   await page.close();
 
-  // #acceptance-receipt-sent: a draft's receipt reads Draft, then Sent once handed off, in the draft/pending color
-  // (#receipt-place, spec-page-design #map-draft), as the thread's pin.
-  page = await open('threads-sent', { own: true });
-  await openPanel(page);
-  assert.deepEqual((await conversation(page))[0].receipts, ['Draft']);
-  const draftColor = await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color);
-  await page.click('#hx-handoff');
-  await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
-  assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color,
-    getComputedStyle(document.querySelector('.hx-pin')).backgroundColor]), [draftColor, draftColor], 'Sent in the draft/pending color, as its pin');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-bubble')).boxShadow), 'none', 'handed off: no longer outlined as a draft');
-  await page.close();
-
-  // #acceptance-receipt-draft: a comment saved from comment mode ends the conversation, its receipt Draft.
+  // #acceptance-receipt-sent: a comment sent from comment mode ends the conversation, its receipt Sent at once
+  // (review-state #live-handoff), in the pending color (#receipt-place, spec-page-design #map-draft), as the thread's pin.
   page = await open('threads-new');
   await page.click('#hx-mode');
   await page.click('[data-anchor="filter-team"]');
+  assert.equal(await page.textContent('.hx-compose [data-act=save]'), 'Send');
   await page.fill('.hx-compose textarea', 'List the teams alphabetically?');
   await page.click('.hx-compose [data-act=save]');
   await page.waitForSelector('#hx-threads > .hx-entry');
   assert.equal(await page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open')), true);
+  await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
   entries = await conversation(page);
-  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts]), [['me', ['List the teams alphabetically?'], ['Draft']]]);
+  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts]), [['me', ['List the teams alphabetically?'], ['Sent']]]);
   assert.equal(await page.evaluate(() => document.getElementById('hx-threads').lastElementChild.dataset.thread !== undefined), true, 'the conversation ends with it');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-bubble')).backgroundColor !== getComputedStyle(document.querySelector('#hx-threads .hx-bubble')).color), true);
+  const sentColor = await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.hx-pin')).backgroundColor), sentColor, 'Sent in its pin\'s color');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-bubble')).boxShadow), 'none', 'sent: not outlined as a draft');
   await page.close();
 
   // #stream-new through a live read (review-state #live-pull): Save held down on a new comment while another reviewer's
@@ -320,6 +320,23 @@ try {
   await page.close();
   await other.close();
 
+  // #acceptance-receipt-draft: sent offline, the comment ends the conversation, its receipt Waiting to send, in the same
+  // color; once the service answers, it reads Sent.
+  page = await open('threads-new');
+  await page.context().setOffline(true);
+  await page.click('#hx-mode');
+  await page.click('[data-anchor="context"]');
+  await page.fill('.hx-compose textarea', 'Sent while offline.');
+  await page.click('.hx-compose [data-act=save]');
+  await page.waitForSelector('#hx-threads > .hx-entry[data-thread]:last-child .hx-receipt');
+  entries = await conversation(page);
+  assert.deepEqual(entries.at(-1).bubbles, ['Sent while offline.'], 'the conversation ends with it');
+  assert.deepEqual(entries.at(-1).receipts, ['Waiting to send']);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads > .hx-entry:last-child .hx-receipt')).color), sentColor);
+  await page.context().setOffline(false);
+  await page.waitForFunction(() => document.querySelector('#hx-threads > .hx-entry:last-child .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
+  await page.close();
+
   // #acceptance-receipt-seen: acknowledged without a reply reads Seen, under the comment's bubble.
   page = await open('threads-seen');
   await openPanel(page);
@@ -336,6 +353,65 @@ try {
   await page.click('.hx-resolved-line');
   await page.waitForSelector('.hx-focused');
   assert.equal(await page.locator('.hx-focused .hx-bubble').count(), 3);
+  await page.close();
+
+  // #acceptance-receipt-done: the reviewer's sent comment the agent answered as done nine seconds later (spools.py
+  // agent_done): its receipt reads Done in 9 s, in the answered color, its bubble shows the waiting dot, and Resolve
+  // shows on that bubble's row.
+  page = await open('threads-done', { own: true });
+  // The set's action color and soft action color as the browser computes them from the set's tokens alone, on a blank
+  // page of the same device.
+  const blank = await browser.newContext(DESKTOP);
+  const set = await blank.newPage();
+  await set.setContent(`<style>${TOKENS}</style><p style="color: var(--ui-action); background-color: var(--ui-action-soft)">`);
+  const ACTION = await set.evaluate(() => { const p = getComputedStyle(document.querySelector('p')); return { color: p.color, soft: p.backgroundColor }; });
+  await blank.close();
+  // In the answered color, the set's action color: its pin, and its thread in the closed panel's dock.
+  assert.deepEqual(await page.evaluate(() => { const dock = getComputedStyle(document.querySelector('.hx-dock-thread'));
+    return { pin: getComputedStyle(document.querySelector('.hx-pin')).backgroundColor, dock: [dock.borderTopColor, dock.color, dock.backgroundColor] }; }),
+  { pin: ACTION.color, dock: [ACTION.color, ACTION.color, ACTION.soft] }, 'Done in the answered color');
+  await openPanel(page);
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.receipts, e.dot]), [['me', ['Filter by region too?'], ['Done in 9 s'], true]]);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hx-threads > .hx-entry > .hx-msg [data-act=resolve]')]
+    .map(b => [b.textContent, b.closest('.hx-msg').querySelector('.hx-text').textContent])), [['Resolve', 'Filter by region too?']]);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.hx-pin')).backgroundColor),
+    await page.evaluate(() => getComputedStyle(document.querySelector('#hx-threads .hx-receipt')).color), 'Done in its pin\'s color');
+  await page.close();
+
+  // #acceptance-done-resolve: Resolve on the done thread's bubble folds it to one line, Resolved and its first message's
+  // first words, opening nothing; stored, a reload reads it so.
+  page = await open('threads-done-resolve', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads [data-act=resolve]');
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.resolved, e.bubbles]), [['Resolved · Filter by region too?', []]]);
+  assert.equal(await page.locator('.hx-focused').count(), 0, 'Resolve opens nothing');
+  await page.reload();
+  await openPanel(page);
+  await page.waitForSelector('#hx-threads .hx-resolved-line', { timeout: 5000 });
+  assert.deepEqual((await conversation(page)).map(e => e.resolved), ['Resolved · Filter by region too?']);
+  await page.close();
+
+  // #acceptance-done-reply: a reply sent in the done thread reads Sent under it, and the thread shows no waiting dot, on
+  // its bubble or its pin: it is back with the agent.
+  page = await open('threads-done-reply', { own: true });
+  await openPanel(page);
+  await page.click('#hx-threads .hx-bubble');
+  await page.fill('.hx-focused textarea', 'Sort the regions by name.');
+  await page.click('.hx-focused [data-act=save]');
+  await page.waitForFunction(() => document.querySelectorAll('.hx-focused .hx-bubble').length === 3);
+  await page.waitForFunction(() => document.querySelector('.hx-focused .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.hx-focused .hx-msg')].map(m => [m.querySelector('.hx-text').textContent,
+    m.querySelector('.hx-receipt')?.textContent ?? null, Boolean(m.querySelector('.hx-dot'))])),
+  [['Filter by region too?', null, false], ['Done: the filter lists regions too.', null, false], ['Sort the regions by name.', 'Sent', false]]);
+  await page.click('.hx-focused [data-act=back]');
+  await page.waitForSelector('.hx-focused', { state: 'detached' });
+  entries = await conversation(page);
+  assert.deepEqual(entries.map(e => [e.receipts, e.dot]), [[['Sent'], false]]);
+  assert.equal(await page.locator('#hx-threads [data-act=resolve]').count(), 0, 'no Resolve once it is back with the agent');
+  assert.equal(await page.locator('.hx-pin .hx-dot').count(), 0, 'no dot on its pin');
   await page.close();
 
   // #acceptance-waiting-root: the thread whose last message is the agent's shows a dot on its first message; the one
@@ -361,28 +437,29 @@ try {
   assert.deepEqual(question, { side: true, who: 'Agent', text: 'TBD: whether the export also offers XLSX.', buttons: ['CSV only (recommended)', 'CSV and XLSX', 'Reply'],
     chip: 'Behavior · TBD: whether the export also offers XLSX' });
   assert.equal(await page.textContent('#hx-count'), '1 thread · 1 question');
-  // #stream, as the conversation's mockup draws it: with Next TBD showing, the hand-off bar keeps its note, Next TBD, and
-  // Hand off on one line, none wrapping.
+  // #stream, as the conversation's mockup draws it: with Next TBD showing, the hand-off bar keeps its note and Next TBD
+  // on one line, not wrapping, and no Hand off button (review-state #live-handoff).
   const bar = await page.evaluate(() => [...document.querySelectorAll('.hx-panel .hx-handoff > *')].filter(el => !el.hidden)
     .map(el => { const r = el.getBoundingClientRect(); return { id: el.id, middle: r.top + r.height / 2, height: r.height }; }));
-  assert.deepEqual(bar.map(el => el.id), ['hx-drafts', 'hx-next-tbd', 'hx-handoff']);
+  assert.deepEqual(bar.map(el => el.id), ['hx-drafts', 'hx-next-tbd']);
   assert.ok(bar.every(el => Math.abs(el.middle - bar[0].middle) < 1), 'one line: ' + JSON.stringify(bar));
-  assert.ok(bar.slice(1).every(el => el.height < 40), 'neither button wraps: ' + JSON.stringify(bar));
+  assert.ok(bar.slice(1).every(el => el.height < 40), 'Next TBD does not wrap: ' + JSON.stringify(bar));
   await page.close();
 
   // #acceptance-question-answer: an answer pressed in the question's bubble shows as chosen, and the reviewer's answer
-  // shows under the bubble as a draft; nothing opens.
+  // shows under the bubble, sent (review-state #live-handoff); nothing opens.
   page = await open('threads-answer', { page: REPORT });
   await openPanel(page);
   await page.click('.hx-question .hx-choice >> text="CSV only (recommended)"');
   await page.waitForFunction(() => document.querySelector('.hx-question .hx-choice')?.getAttribute('aria-pressed') === 'true', null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('.hx-question .hx-entry .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
   const answered = await page.evaluate(() => { const q = document.querySelector('.hx-question');
     const answer = q.querySelector('.hx-entry');
     return { pressed: [...q.querySelectorAll('.hx-bubble .hx-choice')].map(b => b.getAttribute('aria-pressed')), side: answer.classList.contains('hx-me'),
       text: answer.querySelector('.hx-bubble .hx-text').textContent, draft: answer.querySelector('.hx-bubble').hasAttribute('data-draft'),
       receipt: answer.querySelector('.hx-receipt').textContent, below: answer.getBoundingClientRect().top > q.querySelector('.hx-bubble').getBoundingClientRect().bottom,
       composers: document.querySelectorAll('.hx-composer').length, focused: document.querySelectorAll('.hx-focused').length }; });
-  assert.deepEqual(answered, { pressed: ['true', 'false', null], side: true, text: 'CSV only', draft: true, receipt: 'Draft', below: true, composers: 0, focused: 0 });
+  assert.deepEqual(answered, { pressed: ['true', 'false', null], side: true, text: 'CSV only', draft: false, receipt: 'Sent', below: true, composers: 0, focused: 0 });
   await page.close();
 
   // #acceptance-question-same: the same answer button in the question's block on the page shows as chosen.
@@ -460,9 +537,10 @@ try {
   await page.fill('.hx-compose textarea', 'The totals should land first.');
   await page.click('.hx-compose [data-act=save]');
   await page.waitForSelector('#hx-threads > .hx-entry');
+  await page.waitForFunction(() => document.querySelector('#hx-threads .hx-receipt')?.textContent === 'Sent', null, { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.querySelector('.hx-panel').classList.contains('open')), true);
   entries = await conversation(page);
-  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.chip, e.receipts]), [['me', ['The totals should land first.'], 'Walkthrough · 0:01', ['Draft']]]);
+  assert.deepEqual(entries.map(e => [e.side, e.bubbles, e.chip, e.receipts]), [['me', ['The totals should land first.'], 'Walkthrough · 0:01', ['Sent']]]);
   let shown = await videoState(page, VIDEO);
   assert.ok(shown.paused, 'the click marked the moment and played nothing');
   near(shown.time, pausedAt, 0.001, 'still at the moment it was paused at');
@@ -561,7 +639,7 @@ try {
   await page.close();
 
   // #acceptance-video-layer, comment-layer #ui-same: on a host page, an anchored item's paused video; the item's comment
-  // control opened and a comment saved: the item's conversation shows its bubble with a chip reading that moment. The
+  // control opened and a comment sent: the item's conversation shows its bubble with a chip reading that moment. The
   // host's look stays its own: no rail and no box under its video (comment-layer #ui-place).
   page = await open('layer-video', { page: 'docs/pane.html' });
   const HOSTED = '.item[data-comment-label="Report walkthrough"] video';
@@ -644,7 +722,7 @@ try {
   await page.close();
 
   // #acceptance-stage-lane, -none, comment-layer #anchor-lane: an item in a scope that holds no spec; its anchor names a
-  // lane the box names at QA, or none. The comment saved through its control shows the tag QA, or no tag, and carries it.
+  // lane the box names at QA, or none. The comment sent through its control shows the tag QA, or no tag, and carries it.
   for (const [collection, scope, stage] of [['layer-stage-lane', 'stage-lane-evidence', 'QA'], ['layer-stage-none', 'stage-none-evidence', null]]) {
     page = await open(collection, { page: 'docs/pane.html' });
     await page.click('.hx-layer-control[aria-label="Comment on Weekly report QA run"]');
@@ -653,10 +731,10 @@ try {
     await page.waitForSelector('.hx-layer-box .hx-threads > .hx-entry');
     const author = await page.evaluate(() => JSON.parse(localStorage.getItem('spec-chat:reviewer')).author);
     assert.deepEqual(await heads(page, 'layer'), [['Which criteria did this run skip?', author, stage]], collection);
-    const stored = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
-      .map(e => e.body), scope), 1, collection + ': the comment');
-    assert.equal(stored.length, 1, collection + ': one comment stored');
-    const [hosted] = stored;
+    const sent = await listed(() => page.evaluate(async scope => (await (await fetch('/api/events?scope=' + scope + '&subject=qa-run:qa:9')).json()).events
+      .map(e => e.body), scope), 2, collection + ': the comment and its hand-off');
+    const [hosted] = sent.filter(e => e.event === 'comment');
+    assert.deepEqual(sent.filter(e => e.event === 'handoff').map(e => e.events), [[hosted.id]], collection + ': one comment sent, with its own hand-off');
     assert.equal(hosted.stage ?? null, stage, collection + ': the comment carries its lane\'s stage');
     assert.equal(hosted.lane ?? null, stage ? 'qa-20' : null, collection + ': and records the lane it took it from');
     await page.close();

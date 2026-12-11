@@ -19,6 +19,8 @@
 # of the picture its page made of the boxed spot; empty when absent).
 # Each row of a message that carries a stage gets a stderr line (assets/spool.py): stage<TAB>EVENT_FILENAME<TAB>words,
 # the stage its lane was at when it was written; an edit's is its message's.
+# Each row of a thread now resolved, as one its reviewer resolved before the agent read it, gets a stderr line
+# (assets/spool.py): resolved<TAB>EVENT_FILENAME; the agent makes no change for it.
 # Each row of a TBD question's answer gets a stderr line (assets/spool.py): the newest handed-off answer
 # answer<TAB>EVENT_FILENAME<TAB>#question<TAB>about<TAB>step<TAB>words, each earlier one
 # superseded<TAB>EVENT_FILENAME<TAB>newer answer's EVENT_FILENAME. A Pick on a mockup's directions is an answer on its
@@ -71,7 +73,7 @@ SCAN=${TMPDIR:-/tmp}/spec-chat-watch-specs.$$
 trap 'rm -f "$SCAN"' EXIT HUP INT TERM
 
 # One spool's ready batch: rows on stdout, and on stderr place lines (page spools),
-# host lines, accept lines, spot lines, stage lines, and answer lines. usage: scan_spool SPOOL ROW_PATH [PAGE]; returns 3 when none.
+# host lines, accept lines, spot lines, stage lines, resolved lines, and answer lines. usage: scan_spool SPOOL ROW_PATH [PAGE]; returns 3 when none.
 scan_spool() {
   [ -d "$1/human" ] || return 3
   CURSOR="$1/$CURSOR_NAME"
@@ -91,6 +93,7 @@ scan_spool() {
   [ -z "${3:-}" ] || printf '%s\n' "$ready" | python3 "$SPOOL" accept "$1" >&2 || :
   printf '%s\n' "$ready" | python3 "$SPOOL" spot "$1" >&2 || :
   printf '%s\n' "$ready" | python3 "$SPOOL" stage "$1" >&2 || :
+  printf '%s\n' "$ready" | python3 "$SPOOL" resolved "$1" >&2 || :
   [ -z "${3:-}" ] || printf '%s\n' "$ready" | python3 "$SPOOL" answer "$1" >&2 || :
   return 0
 }

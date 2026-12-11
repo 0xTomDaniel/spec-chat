@@ -31,12 +31,18 @@
       "pr": null
     },
     "acceptance-neutral": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261210T015935Z-24386b24",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "tests": []
     },
     "acceptance-neutral-off": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261210T015936Z-e6e8bc7e",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "tests": []
     },
     "acceptance-base": {
       "status": "planned",
@@ -51,8 +57,11 @@
       "pr": null
     },
     "acceptance-move": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261210T015935Z-466d0204",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "tests": []
     },
     "acceptance-resolved": {
       "status": "planned",
@@ -303,8 +312,11 @@
       "pr": null
     },
     "acceptance-move-all": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261210T015935Z-412de3b3",
+      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "tests": []
     },
     "acceptance-move-all-single": {
       "status": "planned",

@@ -83,8 +83,11 @@
       "pr": null
     },
     "acceptance-error-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 44,
+      "record": "20261209T000708Z-d54b77df",
+      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "tests": []
     }
   }
 }

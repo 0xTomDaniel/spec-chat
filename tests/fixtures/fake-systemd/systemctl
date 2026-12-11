@@ -57,7 +57,10 @@ def stop(unit):
         return
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and Path(f"/proc/{pid}").exists():
-        stat = Path(f"/proc/{pid}/stat").read_text(errors="replace") if Path(f"/proc/{pid}/stat").exists() else ""
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text(errors="replace")
+        except OSError:  # reaped since the check above: gone
+            return
         if stat.rpartition(")")[2].split()[:1] in (["Z"], ["X"], []):
             return
         time.sleep(0.05)

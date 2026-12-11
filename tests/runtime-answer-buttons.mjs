@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
 // Answer buttons (prompt-first-shaping #answer-buttons, #tdd-choice): pressing a data-spec-choice
-// button outside comment mode saves one draft comment through the existing comment save, on the
+// button outside comment mode sends one comment through the existing comment save, on the
 // nearest anchored block, targeting that button, its answer as text; it opens no composer or panel;
 // the chosen mark derives from the review state (reload, every reviewer's page); pressing the chosen
 // button again saves nothing; comment mode's composer path is unchanged. #acceptance-choice-event:
-// the stored answer is the same comment event a typed comment writes, and the hand-off lists it.
+// the stored answer is the same comment event a typed comment writes, and its own hand-off lists it (review-state
+// #live-handoff).
 // The full runtime on the QA fixture's report spec, whose export-format TBD offers two answers,
 // served by the real review-serve.py, in headless Chromium. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,7 +44,7 @@ git('add', '-A');
 git('commit', '-qm', 'fixture');
 const spool = name => {
   const dir = join(specs, name + '.spec.html.review/human');
-  try { return readdirSync(dir).filter(n => n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))); } catch { return []; }
+  try { return readdirSync(dir).filter(n => !n.startsWith('.') && n.endsWith('.json')).sort().map(n => JSON.parse(readFileSync(join(dir, n), 'utf8'))); } catch { return []; }
 };
 const comments = name => spool(name).filter(b => b.event === 'comment');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -58,17 +59,20 @@ const server = spawn('python3', [resolve(root, 'skill/review-spec/assets/review-
 });
 // Stop the server on any exit, also when a step throws before the finally below.
 process.on('exit', () => server.kill());
+// The server's window, from its start: the QA fixture tests' 60 s (runtime-review-index.mjs, measured there), which a
+// start on this one folder reaches under any load the box sees; a start that never comes still fails within it.
+const deadline = Date.now() + 60_000;
 const url = name => `http://127.0.0.1:${port}/specs/${name}.spec.html`;
-for (let i = 0; ; i++) {
+for (;;) {
   try { if ((await fetch(url('press'))).ok) break; } catch {}
-  if (i > 100) throw new Error('review-serve did not start');
+  if (Date.now() > deadline) throw new Error('review-serve did not start');
   await sleep(100);
 }
 
 const ANSWERS = '[data-anchor="export-format"] button[data-spec-choice]';
 const FIRST = 'CSV only (recommended)';
 const SECOND = 'CSV and XLSX';
-const SAVED = 'Comment saved as draft — hand off when ready';
+const SAVED = 'Sent, agent notified';
 const browser = await chromium.launch();
 const errors = [];
 const connected = page => page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
@@ -104,7 +108,7 @@ try {
     await until(() => comments('press').length === 1, 'pressing an answer saves one comment');
     const [stored] = comments('press');
     assert.deepEqual(await pressed(page), ['true', 'false'], 'the pressed answer shows as chosen, the other is a toggle not chosen');
-    assert.deepEqual(await surface(page), { composer: 0, panel: false, toast: SAVED }, 'no composer or panel; the saved-as-draft notice confirms');
+    assert.deepEqual(await surface(page), { composer: 0, panel: false, toast: SAVED }, 'no composer or panel; the sent notice confirms');
     const mark = await page.evaluate(s => getComputedStyle(document.querySelector(s + '[aria-pressed="true"]'), '::before').content, ANSWERS);
     assert.match(mark, /✓/, 'chosen is marked by more than color');
     assert.deepEqual({ anchorId: stored.anchorId, target: stored.target, text: stored.text, quote: stored.quote },
@@ -117,16 +121,14 @@ try {
     assert.deepEqual(await pressed(page), ['true', 'false']);
 
     await page.click('#hx-dock-open');
-    assert.deepEqual(await threads(page), [{ question: 'export-format', status: 'Draft', text: 'CSV only' }], 'one draft comment, under its question, its text that button\'s answer');
+    await page.waitForFunction(() => document.querySelector('#hx-threads .hx-entry[data-thread] .hx-receipt')?.textContent === 'Sent');
+    assert.deepEqual(await threads(page), [{ question: 'export-format', status: 'Sent', text: 'CSV only' }], 'one sent comment, under its question, its text that button\'s answer');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.hx-question[data-question="export-format"] .hx-bubble .hx-choice')].map(b => b.getAttribute('aria-pressed'))),
       ['true', 'false', null], 'the question\'s bubble shows that button chosen');
-    assert.equal(await page.textContent('#hx-drafts'), '1 draft');
 
-    await page.click('#hx-handoff');
-    await page.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Handed off 1 comment, agent notified');
-    assert.deepEqual(await pressed(page), ['true', 'false'], 'the answer stays chosen after hand-off');
-    await until(() => spool('press').some(b => b.event === 'handoff'), 'the hand-off is stored');
-    assert.deepEqual(spool('press').find(b => b.event === 'handoff').events, [stored.id], 'the hand-off sends the answer comment');
+    assert.deepEqual(await pressed(page), ['true', 'false'], 'the answer stays chosen once sent');
+    await until(() => spool('press').some(b => b.event === 'handoff'), 'its hand-off is stored');
+    assert.deepEqual(spool('press').filter(b => b.event === 'handoff').map(b => b.events), [[stored.id]], 'its own hand-off sends the answer comment');
 
     // The same comment event a typed comment writes.
     await page.getByRole('button', { name: 'Comment', exact: true }).click(); // the toolbar's Comment button, by its name
@@ -212,13 +214,14 @@ try {
     await context.close();
   }
 
-  // #acceptance-choice-phone
+  // #acceptance-choice-phone: chosen, no full-viewport composer, and the bottom toolbar's note reads 1 open thread.
   {
     const { context, page } = await reviewer('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await answer(page, FIRST).tap();
     assert.deepEqual(await pressed(page), ['true', 'false']);
     assert.deepEqual(await surface(page), { composer: 0, panel: false, toast: SAVED }, 'no full-viewport composer or panel on a phone');
-    assert.equal(await page.textContent('.hx-toolbar #hx-drafts'), '1 draft', "the bottom toolbar's drafts note");
+    await until(() => spool('phone').some(b => b.event === 'handoff'), 'the answer is sent with its hand-off');
+    await page.waitForFunction(() => document.querySelector('.hx-toolbar #hx-drafts')?.textContent === '1 open thread', null, { timeout: 4000 });
     await context.close();
   }
 

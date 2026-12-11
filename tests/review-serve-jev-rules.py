@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import unittest.mock
 import urllib.error
@@ -1313,6 +1314,7 @@ class RulesTest(unittest.TestCase):
         self.addCleanup(service.stop)
         server = serve.ReviewThreadingHTTPServer(("127.0.0.1", 0), serve.MountHandler)
         server.mount_state, server.jev, server.state_dir = serve.MountState([mount]), service, None
+        server.wake_controller = types.SimpleNamespace(handed_off=lambda: None)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)

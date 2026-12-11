@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,8 @@ const service = `http://127.0.0.1:${port}`;
 const shellAt = `http://127.0.0.1:${shellPort}`;
 const otherAt = `http://127.0.0.1:${otherPort}`;
 const qaRoot = mkdtempSync(join(tmpdir(), 'shell-'));
+// Removed on exit (AGENTS.md, Run all tests), after the servers' stop below, which is prepended.
+process.on('exit', () => rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 }));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root, QA_URL_SHELL: shellAt };
 execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
 const wakes = join(qaRoot, 'wakes.log');
@@ -48,7 +50,7 @@ const ready = async url => {
   }
 };
 const servers = [start([join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)])];
-process.on('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
+process.prependListener('exit', () => { for (const server of servers) try { process.kill(-server.pid); } catch {} });
 servers.push(start([join(fixture, 'shell.py'), service, String(shellPort)]));
 servers.push(start([join(fixture, 'shell.py'), service, String(otherPort)]));
 await ready(`${service}/qa-fixture/${REPORT}`);
@@ -108,14 +110,19 @@ const conversation = ui => ui.evaluate(() => [...document.querySelectorAll('#hx-
   answers: [...entry.querySelectorAll('.hx-choice:not(.hx-text-choice)')].map(b => b.textContent),
   draft: Boolean(entry.querySelector('.hx-bubble[data-draft]')),
 })));
-// The page's own comment controls: its review panel, toolbar Comment, hand-off control, and composer.
+// The page's own comment controls: its review panel, toolbar Comment, hand-off control (the bar of note, Next TBD, and
+// Accept spec), and composer.
 const ownComments = frame => frame.evaluate(() => ({
   panel: Boolean(document.querySelector('.hx-panel')), comment: Boolean(document.getElementById('hx-mode')),
-  handoff: Boolean(document.getElementById('hx-handoff')), composer: Boolean(document.querySelector('.hx-composer')),
+  handoff: Boolean(document.querySelector('.hx-handoff')), composer: Boolean(document.querySelector('.hx-composer')),
 }));
+// Every Hand off button a page shows: none, since each comment is sent as it is written (review-state #live-handoff).
+const handOffButtons = frame => frame.evaluate(() => [...document.querySelectorAll('button')]
+  .filter(b => b.checkVisibility() && /Hand off/.test(b.textContent)).map(b => b.textContent));
+const SENT = 'Sent, agent notified';
 const NONE = { panel: false, comment: false, handoff: false, composer: false };
 const pins = frame => frame.evaluate(() => [...document.querySelectorAll('.hx-pin')].map(pin => pin.closest('[data-anchor]').dataset.anchor + ' ' + pin.textContent));
-// A thread saved in the comment UI page: Comment there, the block on the held page, then its text and Comment.
+// A thread sent from the comment UI page: Comment there, the block on the held page, then its text and Send.
 const commentFromShell = async ({ frame, ui }, block, text, tap = false) => {
   await ui[tap ? 'tap' : 'click']('#hx-point');
   await frame.waitForFunction(() => document.body.classList.contains('hx-comment'));
@@ -123,7 +130,8 @@ const commentFromShell = async ({ frame, ui }, block, text, tap = false) => {
   await ui.waitForSelector('.hx-compose .hx-composer textarea');
   await ui.fill('.hx-compose .hx-composer textarea', text);
   await ui[tap ? 'tap' : 'click']('.hx-compose .hx-composer [data-act=save]');
-  await ui.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-text')].some(t => t.textContent === text), text);
+  await ui.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+    .some(t => t.querySelector('.hx-text')?.textContent === text && t.querySelector('.hx-receipt')?.textContent === 'Sent'), text);
 };
 // A shell message as the shell sends it to the held page, or to the comment UI page.
 const toHeld = (shell, message) => shell.tab.evaluate(m => document.getElementById('held').contentWindow.postMessage(m, '*'), message);
@@ -142,19 +150,21 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
 }
 
 // #acceptance-shell-held, #mobile-held: held, the spec page shows its thread's pin and no comment UI of its own; the
-// comment UI page shows the spec's conversation with the one Hand off.
+// comment UI page shows the spec's conversation with the one hand-off control: its bar, here Next TBD, and no Hand off.
 {
   const shell = await openShell('shell-held');
   await shell.frame.waitForFunction(() => document.querySelectorAll('.hx-pin').length === 1);
   assert.deepEqual(await pins(shell.frame), ['report-totals 1'], 'held: the thread pin on its block');
-  assert.deepEqual(await ownComments(shell.frame), NONE, 'held: no review panel, Comment, composer, or Hand off');
+  assert.deepEqual(await ownComments(shell.frame), NONE, 'held: no review panel, Comment, composer, or hand-off control');
   assert.equal(await shell.frame.evaluate(() => document.querySelector('.hx-thread-dock, .hx-toolbar')), null);
   const shown = await conversation(shell.ui);
   assert.deepEqual(shown[0], { kind: 'thread', texts: ['Round totals to whole units?'], chip: 'Acceptance criteria · The report page shows totals per week',
     receipt: 'Sent', answers: [], draft: false });
   assert.match(await shell.ui.textContent('.hx-panel-head'), /^Conversation Weekly report · 1 thread · 2 questions/);
-  assert.equal(await shell.ui.textContent('#hx-handoff'), 'Hand off to agent →');
-  assert.equal(await shell.ui.locator('#hx-handoff').count(), 1, 'one hand-off control');
+  assert.equal(await shell.ui.locator('.hx-handoff').count(), 1, 'one hand-off control');
+  assert.deepEqual(await shell.ui.$$eval('.hx-handoff button', bs => bs.filter(b => b.checkVisibility()).map(b => b.textContent)),
+    ['Comment', 'Next TBD (2)'], 'its Comment and Next TBD');
+  assert.deepEqual(await handOffButtons(shell.ui), [], 'no Hand off');
   // #shell-fields-marks, -marks-back: marks name each thread's spot, id, number, state, and status, and the chosen
   // answers; the page answers with the threads whose quote is missing; every relayed message names its frame.
   const log = await shell.tab.evaluate(() => window.shellLog);
@@ -162,6 +172,15 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   assert.deepEqual(marks, { type: 'spec-chat-marks', frame: 'page-1', answers: [], threads: [{ id: 'qa-shell', number: 1, state: 'open',
     status: 'pending', anchor: 'report-totals', target: null, quote: null }] });
   assert.deepEqual(log.find(m => m.direction === 'page' && m.data.type === 'spec-chat-marks').data, { type: 'spec-chat-marks', missing: [] });
+  // #shell-fields-marks: a held page draws a done thread's pin by its status, and a status it does not know as an open
+  // thread's.
+  const marked = async (status, drawn) => {
+    await shell.tab.evaluate(status => document.getElementById('held').contentWindow.postMessage({ type: 'spec-chat-marks', frame: 'page-1', answers: [],
+      threads: [{ id: 'qa-shell', number: 1, state: 'waiting', status, anchor: 'report-totals', target: null, quote: null }] }, '*'), status);
+    await shell.frame.waitForFunction(drawn => document.querySelector('.hx-pin[data-waiting]')?.dataset.s === drawn, drawn, { timeout: 5000 });
+  };
+  await marked('done', 'done');
+  await marked('a-later-status', 'pending');
   // #shell-ui-page-only, #shell-protocol-plain: a publish naming a spec page at an address outside the comment UI page's
   // own review service loads nothing there; the conversation stays the held spec's.
   const elsewhere = [];
@@ -174,7 +193,8 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.tab.close();
 }
 
-// #acceptance-shell-alone: in a plain tab the spec page keeps its own review panel, Comment, Hand off, and the pin.
+// #acceptance-shell-alone: in a plain tab the spec page keeps its own review panel, Comment, its hand-off control, and
+// the pin.
 {
   const tab = await desktop.newPage();
   tab.on('pageerror', e => errors.push(String(e)));
@@ -186,7 +206,7 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
 }
 
 // #acceptance-shell-unnamed, #shell-setting-obey: the same shell at an origin the box does not name says hello with
-// comments; the page stays alone, with its own review panel, Comment, and Hand off.
+// comments; the page stays alone, with its own review panel, Comment, and hand-off control.
 {
   const shell = await openShell('shell-unnamed', REPORT, { other: true });
   await shell.frame.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
@@ -198,14 +218,14 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.tab.close();
 }
 
-// #acceptance-shell-pick: Comment in the comment UI page, a block on the held page, then the comment saved there: the
-// conversation ends with its bubble, Draft, and its chip naming that block; the block shows a pin.
+// #acceptance-shell-pick: Comment in the comment UI page, a block on the held page, then the comment sent there: the
+// conversation ends with its bubble, Sent, and its chip naming that block; the block shows a pin.
 {
   const shell = await openShell('shell-pick');
   await commentFromShell(shell, TOTALS, 'Picked in the shell.');
   const last = (await conversation(shell.ui)).filter(e => e.kind === 'thread').pop();
   assert.deepEqual(last, { kind: 'thread', texts: ['Picked in the shell.'], chip: 'Acceptance criteria · The report page shows totals per week',
-    receipt: 'Draft', answers: [], draft: true });
+    receipt: 'Sent', answers: [], draft: false });
   await shell.frame.waitForFunction(() => document.querySelectorAll('.hx-pin').length === 1);
   assert.deepEqual(await pins(shell.frame), ['report-totals 1']);
   assert.equal(await shell.frame.evaluate(() => document.body.classList.contains('hx-comment')), false, 'the pick ends pointing');
@@ -339,30 +359,28 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.tab.close();
 }
 
-// #acceptance-shell-handoff: Hand off in the comment UI page: the notice, and the comment's receipt Sent. Its one draft is
-// this browser's (spools.py shell_draft): the shell's frames have no origin, so the comment UI page takes the shell's
-// browser id, Papaya's in the shell's storage, as qa.toml's start point keeps it.
+// #acceptance-shell-handoff: a comment sent from the comment UI page: the notice Sent, agent notified, its receipt Sent,
+// no Hand off button, and the comment stored with its own hand-off, listing it alone (review-state #live-handoff).
 {
-  const papaya = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: { cookies: [], origins: [{
-    origin: shellAt, localStorage: [{ name: 'test-shell:browser', value: 'qa-browser-papaya' }] }] } });
-  const shell = await openShell('shell-handoff', REPORT, { on: papaya, variant: 'bare' });
-  assert.deepEqual((await conversation(shell.ui)).filter(e => e.kind === 'thread').map(e => [e.texts, e.receipt]),
-    [[['Round totals to whole units?'], 'Draft']]);
-  assert.equal(await shell.ui.textContent('#hx-drafts'), '1 draft');
-  await shell.ui.click('#hx-handoff');
-  await shell.ui.waitForFunction(() => document.getElementById('hx-toast')?.textContent === 'Handed off 1 comment, agent notified');
+  const shell = await openShell('shell-handoff');
+  await commentFromShell(shell, TOTALS, 'Round totals to whole units?');
+  await shell.ui.waitForFunction(text => document.getElementById('hx-toast')?.textContent === text, SENT);
   await shell.ui.waitForFunction(() => document.querySelector('#hx-threads .hx-entry[data-thread] .hx-receipt')?.textContent === 'Sent');
-  await papaya.close();
+  assert.deepEqual(await handOffButtons(shell.ui), [], 'no Hand off in the comment UI page');
+  assert.deepEqual(await handOffButtons(shell.frame), [], 'nor on the held page');
+  const events = await listed(() => stored('shell-handoff'), events => events.some(e => e.event === 'handoff'), 'the comment and its hand-off');
+  const saved = events.find(e => e.event === 'comment');
+  assert.deepEqual(events.filter(e => e.event === 'handoff').map(e => e.events), [[saved.id]], 'one hand-off, listing the comment alone');
+  await shell.tab.close();
 }
 
-// #acceptance-shell-wake: a comment saved and handed off in the comment UI page wakes the spec's owner.
+// #acceptance-shell-wake: a comment sent from the comment UI page wakes the spec's owner, naming the spec.
 {
   const shell = await openShell('shell-wake');
-  await commentFromShell(shell, TOTALS, 'Wake the owner.');
   assert.equal(woken('shell-wake'), 0);
-  await shell.ui.click('#hx-handoff');
+  await commentFromShell(shell, TOTALS, 'Wake the owner.');
   await listed(() => stored('shell-wake'), events => events.some(e => e.event === 'handoff'), 'the hand-off'); // the wake polls the spool
-  await until(() => woken('shell-wake') === 1, 'the owner is woken for the hand-off');
+  await until(() => woken('shell-wake') === 1, 'the owner is woken for the comment, naming the spec');
   await shell.tab.close();
 }
 
@@ -388,7 +406,7 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
 }
 
 // #acceptance-shell-answer: an answer button pressed in the held page: the comment UI page shows the answer under its
-// question as a draft, and the button shows as chosen.
+// question with the receipt Sent, and the button shows as chosen.
 {
   const shell = await openShell('shell-answer');
   const csv = 'p[data-anchor="export-format"] button[data-spec-choice="CSV only"]';
@@ -396,7 +414,7 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await shell.ui.waitForFunction(() => [...document.querySelectorAll('#hx-threads > .hx-question .hx-entry[data-thread] .hx-text')].some(t => t.textContent === 'CSV only'));
   const question = (await conversation(shell.ui)).find(e => e.kind === 'question');
   assert.equal(question.texts[0], 'TBD: whether the export also offers XLSX.');
-  assert.equal(await shell.ui.textContent('#hx-threads > .hx-question .hx-entry[data-thread] .hx-receipt'), 'Draft');
+  await shell.ui.waitForFunction(() => document.querySelector('#hx-threads > .hx-question .hx-entry[data-thread] .hx-receipt')?.textContent === 'Sent');
   await shell.frame.waitForFunction(sel => document.querySelector(sel).getAttribute('aria-pressed') === 'true', csv);
   // #shell-fields-pick, -marks: the answer's pick names its words; the marks name it chosen.
   const log = await shell.tab.evaluate(() => window.shellLog);
@@ -600,7 +618,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
 
 // threads #acceptance-box-picture, #box-picture-what, -show; shell #shell-fields-pick, #shell-fields-spot: Comment
 // in the comment UI page, then a box dragged across the native page: its pick carries the box as fractions of the page's
-// view and a picture of the boxed spot, the box drawn on it. Saved, the comment keeps the picture beside it in its spool,
+// view and a picture of the boxed spot, the box drawn on it. Sent, the comment keeps the picture beside it in its spool,
 // naming its file, and the focused thread shows it under the comment, as the accepted mockup draws it: the stage tag by
 // its author, the chip reading the thing's label then Box, the picture captioned, the receipt under it. No read of the
 // threads fetches it: only the focused thread loads it, by its file, also after a reload. The chip pressed shows the
@@ -633,8 +651,10 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.ui.waitForFunction(text => [...document.querySelectorAll('#hx-threads .hx-text')].some(t => t.textContent === text), TEXT);
   // Kept: the comment in the scope's hosted threads names the picture's file, kept beside it with the pick's bytes.
   const hosted = join(qaRoot, 'serve', 'comments', 'shell-box-picture');
-  const kept = () => { try { return readdirSync(join(hosted, 'human')).filter(n => n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(hosted, 'human', n), 'utf8'))); } catch { return []; } };
-  const [comment] = await listed(kept, events => events.length === 1, 'the comment');
+  const kept = () => { try { return readdirSync(join(hosted, 'human')).filter(n => !n.startsWith('.') && n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(hosted, 'human', n), 'utf8'))); } catch { return []; } };
+  const sent = await listed(kept, events => events.some(e => e.event === 'handoff'), 'the comment and its hand-off');
+  const comment = sent.find(e => e.event === 'comment');
+  assert.deepEqual(sent.filter(e => e.event === 'handoff').map(e => e.events), [[comment.id]], 'sent with its own hand-off');
   assert.match(comment.picture, /^[0-9a-f]{64}\.png$/);
   assert.deepEqual([comment.subject, comment.box, comment.lane, comment.stage], [CARD, pick.box, 'qa-20', 'QA']);
   assert.equal(readFileSync(join(hosted, 'pictures', comment.picture)).toString('base64'), pick.picture.data);
@@ -669,7 +689,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   assert.deepEqual(shown.parts.filter(part => drawn.includes(part)), drawn);
   assert.deepEqual(shown.parts.filter(part => !drawn.includes(part)), ['hx-host-from', 'hx-msg-actions']);
   assert.match(shown.who, / · QA$/, 'the stage tag beside its author');
-  assert.deepEqual([shown.chip, shown.caption, shown.receipt, shown.side], ['QA-1514 card on the floor · Box', 'What you saw when you wrote', 'Draft', 'right']);
+  assert.deepEqual([shown.chip, shown.caption, shown.receipt, shown.side], ['QA-1514 card on the floor · Box', 'What you saw when you wrote', 'Sent', 'right']);
   assert.deepEqual(shown.stroke, [176, 84, 14], 'the box drawn on the picture');
   assert.ok(shown.width <= 220, 'the picture at the mockup\'s width');
   // #root-chip-box: the chip pressed sends show with the box; the page draws it on its view.
@@ -697,7 +717,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   assert.deepEqual(shown.stroke, [176, 84, 14]);
   await shell.tab.close();
   // On a phone, as the mockup draws it: the comment UI page under the page, its focused thread showing the picture in
-  // view, also after a live read draws the thread again. The same browser, so its draft shows.
+  // view, also after a live read draws the thread again. The same browser, so its comment shows.
   shell = await openNative('shell-box-picture', { size: { width: 390, height: 844 } });
   const phoneControl = await shell.place('control', CARD);
   const phonePress = shell.at(phoneControl.x + phoneControl.w / 2, phoneControl.y + phoneControl.h / 2);
@@ -725,8 +745,9 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.tab.close();
 }
 
-// #shell-roles-late: a hello after the page drew its own comment UI: text typed in its composer is saved as a draft,
-// read by the comment UI page, and the page's comment UI is gone.
+// #shell-roles-late: a hello after the page drew its own comment UI: text typed in its composer is kept as this
+// browser's draft, kept where the page keeps its unsent changes, sending nothing, so the comment UI page reads no
+// thread of it; and the page's comment UI is gone.
 {
   const shell = await openShell('shell-pick', REPORT, { variant: 'late', held: false });
   await shell.frame.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
@@ -736,13 +757,19 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   await shell.tab.click('#hold');
   await shell.frame.waitForFunction(() => document.body.classList.contains('hx-held'));
   assert.deepEqual(await ownComments(shell.frame), NONE);
-  await shell.ui.waitForFunction(() => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].some(e =>
-    e.querySelector('.hx-text')?.textContent === 'Typed before the hello.' && e.querySelector('.hx-receipt')?.textContent === 'Draft'));
+  await sleep(2500); // the comment UI page's next read
+  assert.equal(await shell.ui.evaluate(() => [...document.querySelectorAll('#hx-threads .hx-text')].some(e => e.textContent === 'Typed before the hello.')), false,
+    'sent nothing');
+  // Kept in this browser: the spec opened directly at the same service origin shows it in its comment box.
+  const direct = await desktop.newPage();
+  await direct.goto(shell.frame.url());
+  await direct.waitForFunction(() => document.querySelector('.hx-compose .hx-composer textarea')?.value === 'Typed before the hello.', null, { timeout: 5000 });
+  await direct.close();
   await shell.tab.close();
 }
 
 // #acceptance-shell-phone, #mobile-held: on a phone the comment UI page is a sheet over the lower part of the screen,
-// within its width, the comment's bubble a draft in it, and the one Hand off under it.
+// within its width, the comment's bubble in it with the receipt Sent, and the one hand-off control under it.
 {
   const shell = await openShell('shell-pick-key', REPORT, { on: phone }); // its desktop criterion saved nothing
   assert.ok(await shell.frame.$eval(STORY, el => el.getBoundingClientRect().bottom) + 40 < await shell.tab.$eval('#comments', el => el.getBoundingClientRect().top));
@@ -752,12 +779,13 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   assert.ok(sheet.top > 300 && sheet.top < 600, 'over the lower part of the screen');
   const ui = await shell.ui.evaluate(() => {
     const bar = document.querySelector('.hx-handoff').getBoundingClientRect(), stream = document.getElementById('hx-threads').getBoundingClientRect();
-    const draft = [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].find(e => e.querySelector('.hx-text')?.textContent === 'Saved on a phone.');
-    return { width: document.documentElement.scrollWidth, inner: innerWidth, handoffs: document.querySelectorAll('#hx-handoff').length,
-      under: bar.top >= stream.bottom - 1, draft: Boolean(draft && draft.querySelector('.hx-bubble[data-draft]')),
-      touch: [...document.querySelectorAll('.hx-handoff button')].every(b => b.getBoundingClientRect().height >= 44) };
+    const sent = [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].find(e => e.querySelector('.hx-text')?.textContent === 'Saved on a phone.');
+    const buttons = [...document.querySelectorAll('.hx-handoff button')].filter(b => b.checkVisibility());
+    return { width: document.documentElement.scrollWidth, inner: innerWidth, handoffs: document.querySelectorAll('.hx-handoff').length,
+      under: bar.top >= stream.bottom - 1, receipt: sent?.querySelector('.hx-receipt')?.textContent, buttons: buttons.map(b => b.textContent),
+      touch: buttons.every(b => b.getBoundingClientRect().height >= 44) };
   });
-  assert.deepEqual(ui, { width: ui.inner, inner: 390, handoffs: 1, under: true, draft: true, touch: true });
+  assert.deepEqual(ui, { width: ui.inner, inner: 390, handoffs: 1, under: true, receipt: 'Sent', buttons: ['Comment', 'Next TBD (2)'], touch: true });
   assert.deepEqual(await ownComments(shell.frame), NONE, 'no hand-off control on the held page');
   await shell.tab.close();
 }
@@ -791,6 +819,58 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   const shown = sharing.indexOf(saved[0].browser) ? `${saved[0].author} ${sharing.indexOf(saved[0].browser) + 1}` : saved[0].author;
   assert.deepEqual(await ui.$$eval('.hx-focused .hx-who', whos => whos.map(w => w.textContent)), [shown], 'shown as one author');
   await shell.tab.close();
+}
+
+// review-state #acceptance-name, #model-author-assign: a page with no storage that takes its browser id from its address
+// takes the name that browser's earlier events carry, from its first event by file name; a page with storage keeps its
+// own. Events of the shell's browser id seeded in shell-close's spool as the service stores them (spool.py).
+{
+  const human = join(qaRoot, 'site', 'shell-close', REPORT + '.review', 'human');
+  const { version } = stored('shell-close').find(b => b.id === 'qa-shell');
+  const seed = (stamp, id, author, text) => writeFileSync(join(human, `${stamp}-reply-${id}.json`), JSON.stringify({
+    id, event: 'reply', actor: 'human', browser: 'qa-browser-named', author, respondsTo: 'qa-shell', threadId: 'qa-shell',
+    anchorId: 'report-totals', target: null, text, version, createdAt: '2026-01-01T00:00:30Z', schemaVersion: 1 }));
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => { try { localStorage.setItem('test-shell:browser', 'qa-browser-named'); } catch {} });
+  // The author the comment UI page shows on its comment's bubble, and the one it stored.
+  const authorOf = async (ui, text) => {
+    await ui.tap(`#hx-threads .hx-entry[data-thread] .hx-bubble >> text=${text}`);
+    await ui.waitForSelector('.hx-focused .hx-who');
+    const [event] = await listed(() => stored('shell-close').filter(b => b.text === text), 1, text);
+    return { shown: await ui.$$eval('.hx-focused .hx-who', whos => whos.map(w => w.textContent)), stored: event.author, browser: event.browser };
+  };
+  seed('1767225699000000000', 'qa-named-feijoa', 'Feijoa', 'Feijoa wrote this.');
+  const shell = await openShell('shell-close', REPORT, { on: context, variant: 'bare' });
+  assert.equal(await shell.ui.evaluate(() => location.hash), '#browser=qa-browser-named');
+  await commentFromShell(shell, STORY, 'Sent while Feijoa.', true);
+  assert.deepEqual(await authorOf(shell.ui, 'Sent while Feijoa.'), { shown: ['Feijoa'], stored: 'Feijoa', browser: 'qa-browser-named' },
+    'the name its events carry so far');
+  // An earlier event of that browser, by file name, then the shell reloaded: the name of its first event.
+  seed('1767225600500000000', 'qa-named-guava', 'Guava', 'Guava wrote this first.');
+  await shell.tab.close();
+  const again = await openShell('shell-close', REPORT, { on: context, variant: 'bare' });
+  await commentFromShell(again, STORY, 'Sent while Guava.', true);
+  assert.deepEqual(await authorOf(again.ui, 'Sent while Guava.'), { shown: ['Guava'], stored: 'Guava', browser: 'qa-browser-named' },
+    'after a reload, the name of its first event');
+  await again.tab.close();
+  await context.close();
+  // A page with storage, its address passing that browser id: its own reviewer and name.
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const tab = await own.newPage();
+  tab.on('pageerror', e => errors.push(String(e)));
+  await tab.goto(`${service}/`);
+  await tab.evaluate(() => localStorage.setItem('spec-chat:reviewer', JSON.stringify({ browser: 'qa-browser-kept', author: 'Salak' })));
+  await tab.goto(`${service}/shell-close/${REPORT}#browser=qa-browser-named`);
+  await tab.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await tab.click('#hx-mode');
+  await tab.click(TOTALS);
+  await tab.fill('.hx-compose .hx-composer textarea', 'Sent while Salak.');
+  await tab.click('.hx-compose .hx-composer [data-act=save]');
+  const [event] = await listed(() => stored('shell-close').filter(b => b.text === 'Sent while Salak.'), 1, 'the kept page\'s comment');
+  assert.deepEqual([event.author, event.browser], ['Salak', 'qa-browser-kept'], 'a page keeping its own reviewer keeps its own name');
+  await tab.waitForFunction(() => [...document.querySelectorAll('.hx-msg')].some(m => m.querySelector('.hx-text')?.textContent === 'Sent while Salak.'
+    && m.querySelector('.hx-who')?.textContent === 'Salak'), null, { timeout: 5000 });
+  await own.close();
 }
 
 assert.deepEqual(errors, [], 'no page errors');

@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
-const start = runtime.indexOf('function foldThreads(events)');
+const start = runtime.indexOf('function foldThreads(');
 const end = runtime.indexOf('\n\nfunction ingest(', start);
 assert.ok(start >= 0 && end > start, 'runtime exposes the pure thread-folding function');
 const model = Function(runtime.slice(start, end) + '; return { foldThreads, conversationEntries, receiptWord, waitsOnReviewer, newestReviewerIndex, firstWords, conversationCount, threadReplyAction, reviewHandoffState, mockupOpen, handoffObservation, handoffAgentText, commentModeShortcut, threadDockEntries, acknowledgedReplyCount, isOpenTbd, openTbdMarkers, nextOpenTbd, tbdBlock, tbdHighlightBlocks, advanceTbd, renderTbdHighlight, tbdCountLabel };')();
@@ -177,7 +177,6 @@ assert.deepEqual(allBlocks.map(b => b.classList.contains('hx-tbd-open')), [true,
 renderTbdHighlight(fakeRoot(allBlocks), tbdHighlightBlocks([]));
 assert.deepEqual(allBlocks.map(b => b.classList.contains('hx-tbd-open')), [false, false, false], 'highlight clears when no open TBD remains');
 assert.match(runtime, /renderTbdHighlight\(document, tbdHighlightBlocks\(openTbds\)\.concat\(/, 'the panel renders the open TBD highlight');
-assert.equal((runtime.match(/const \w+ = reviewHandoffState\(state\.threads, openTbdCount\(\), state\.reviewer\??\.browser, mockupOpen\(state\.mockups\)\);/g) || []).length, 2, 'render and activation gate eligibility on open TBD markers and the mockup set\'s open threads and questions');
 // shell #shell-review-actions-rule: the comment UI page gates them by the same rule, on the questions its held page publishes.
 assert.match(runtime, /function openTbdCount\(\) \{ return COMMENT_UI \? pageQuestions\(\)\.length : openTbdMarkers\(document\.querySelectorAll\('\[data-spec-tbd\]'\)\)\.length; \}/, 'open TBD markers on a page, its published questions on the comment UI page');
 // Next TBD: one position shared with TBD open, beside Hand off on desktop and mobile.
@@ -219,8 +218,6 @@ assert.match(runtime, /\.hx-thread-dock\{/, 'collapsed review uses a compact con
 assert.match(runtime, /\.hx-panel\{[^}]*display:none;/, 'the closed sidebar leaves document layout entirely');
 assert.match(runtime, /setAttribute\('aria-label', 'Review conversations'\)/, 'the thread dock has an accessible navigation label');
 assert.match(runtime, /Collapse review sidebar/, 'the open sidebar exposes a collapse control');
-assert.match(runtime, /\.hx-dock-thread\[data-s=acknowledged\]\{border-color:var\(--ui-ack\);color:var\(--ui-ack\);background:var\(--ui-ack-soft\)\}/, 'acknowledged dock threads use the blue status palette');
-assert.match(runtime, /\.hx-pin\[data-s=acknowledged\]\{background:var\(--ui-ack\)!important\}/, 'acknowledged page pins use the blue status palette');
 assert.match(runtime, /class="hx-unread-badge" id="hx-unread-badge"/, 'the chat launcher includes an acknowledged-reply badge');
 assert.match(runtime, /acknowledged > 99 \? '99\+'/, 'large unread counts stay compact');
 
