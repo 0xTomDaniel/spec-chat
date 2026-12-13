@@ -158,7 +158,7 @@ Every mockup at production fidelity: kept, its mockups are drawn from the runtim
 </div>
 
 <p data-modular-boundary data-anchor="boundary-css-const">
-<span data-boundary-responsibility>The chrome styles in runtime.js own all spec page chrome styling: layout, color, typography, and responsive rules for the annotation overlay (toolbar, panel, dock, pins, pills, popovers, toasts, banners, badges, error overlay, range bar, index link, Screens index, Jev notes, orphan hints, composer, settings).</span>
+<span data-boundary-responsibility>The chrome styles in runtime.js own all spec page chrome styling: layout, color, typography, and responsive rules for the annotation overlay (toolbar, panel, dock, pins, pills, popovers, toasts, badges, error overlay, range bar, index link, Screens index, Jev notes, orphan hints, composer, settings).</span>
 <span data-boundary-seam>The caller-facing seam is the chrome the runtime draws on every spec page, in the design set&rsquo;s token names, and the appearance a host passes to the frame as its preferred color scheme (<a href="#token-dark-mode">dark mode</a>); the top line holds the range bar and the index link in one line.</span>
 <span data-boundary-dependency>External package, pinned: the <a href="#design-set">shared design set</a> at the version Spec Chat pins, built into runtime.js, the review index, and the shared spec stylesheet; nothing is fetched at run time and no peer is named.</span>
 <span data-boundary-scope>Observable scope: every chrome element on a spec page uses the unified token set, and the shared spec stylesheet sets the document's look from the same set (<a href="#document">the document</a>).</span>
@@ -249,7 +249,6 @@ The table below is the complete mapping; no chrome rule uses a value outside it.
 <tr data-anchor="map-resolved"><td>Resolved status foreground</td><td><code>--ui-resolved</code></td></tr>
 <tr data-anchor="map-resolved-soft"><td>Resolved status background</td><td><code>--ui-resolved-soft</code></td></tr>
 <tr data-anchor="map-error"><td>Error overlay, error text</td><td><code>--ui-error</code></td></tr>
-<tr data-anchor="map-banner"><td>Banner (spec updated)</td><td><code>--ui-pass</code></td></tr>
 <tr data-anchor="map-marker"><td>Neutral marker</td><td><code>--ui-marker</code></td></tr>
 <tr data-anchor="map-marker-imp"><td>Important marker</td><td><code>--ui-marker-important</code></td></tr>
 <tr data-anchor="map-marker-pass"><td>Passed marker</td><td><code>--ui-marker-pass</code></td></tr>
@@ -494,10 +493,6 @@ Button sizes conflict with the range bar spec.
 
 <!-- Dark inverted -->
 <div style="margin-bottom:16px;font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--ui-muted);font-family:var(--ui-mono)">Inverted surfaces</div>
-<div style="background:var(--ui-pass);color:var(--ui-page);padding:8px 12px;display:flex;align-items:center;justify-content:space-between;font-size:var(--ui-text-xs);font-weight:600;margin-bottom:8px">
-<span>Spec updated</span>
-<button style="font-family:var(--ui-font);font-size:11px;font-weight:600;border-radius:6px;min-height:26px;padding:2px 8px;background:transparent;color:var(--ui-page);border:1px solid var(--ui-page);cursor:pointer">Reload</button>
-</div>
 <div style="display:inline-block;background:var(--ui-ink);color:var(--ui-page);border-radius:var(--ui-radius);padding:8px 12px;font-size:var(--ui-text-xs);font-weight:600;margin-bottom:8px">Thread resolved</div>
 <div style="background:var(--ui-error);color:var(--ui-page);padding:12px;font-size:var(--ui-text-xs);font-family:var(--ui-mono)">Error: runtime.js failed to load</div>
 </div>
@@ -508,7 +503,7 @@ Right: dark mode.
 All values from the token block.
 Button system: one shape (6px radius, 12px/600, 32px min-height), four variants (primary, secondary, icon, text-link).
 Status colors: draft amber, acknowledged blue, resolved green.
-Inverted surfaces: toast (dark), banner (green), error (red).</figcaption>
+Inverted surfaces: toast (dark), error (red).</figcaption>
 </figure>
 
 </section>
@@ -537,7 +532,6 @@ The table below assigns tokens to each element; no two rows share a domain.</p>
 <tr data-anchor="surface-popover"><td>Jev popover</td><td><code>--ui-surface</code></td><td><code>--ui-ink</code></td><td><code>--ui-ink</code>; attention <code>--ui-fail</code>; meta <code>--ui-muted</code></td><td><code>--ui-radius</code></td><td>Shadow <code>--ui-shadow</code>. Links: <code>--ui-ack</code> underlined. Action buttons: secondary with <code>--ui-ack</code> border/text.</td></tr>
 <tr data-anchor="surface-jev-note"><td>Jev note</td><td><code>--ui-surface-soft</code></td><td><code>--ui-border</code></td><td><code>--ui-muted</code></td><td><code>--ui-radius</code></td><td><code>--ui-text-xs</code> 600. Reconcile/offer: secondary variant.</td></tr>
 <tr data-anchor="surface-toast"><td>Toast (transient notification)</td><td><code>--ui-ink</code> (dark inverted)</td><td>none</td><td><code>--ui-page</code></td><td><code>--ui-radius</code></td><td><code>--ui-text-xs</code> 600.</td></tr>
-<tr data-anchor="surface-banner"><td>Banner (spec-updated alert)</td><td><code>--ui-pass</code> (green inverted)</td><td>none</td><td><code>--ui-page</code></td><td>none</td><td>Button: secondary with <code>--ui-page</code> border/text (inverted for contrast on green).</td></tr>
 <tr data-anchor="surface-error"><td><a href="#error-overlay">Error overlay</a> (blocking error)</td><td><code>--ui-error</code> (red inverted)</td><td>none</td><td><code>--ui-page</code></td><td>none</td><td><code>--ui-text-xs</code> monospace.</td></tr>
 <tr data-anchor="surface-index-link"><td>Index link, in the top line</td><td><code>--ui-page</code></td><td>none</td><td><code>--ui-ink</code> 500</td><td>none</td><td>Chevron icon, then Review index. Hover: underline. <code>--ui-text-xs</code>.</td></tr>
 <tr data-anchor="surface-screen-index"><td>Screens index, under the header (<a href="./mockups.spec.html#screen-index">screens</a>)</td><td><code>--ui-page</code>; row hover <code>--ui-surface-soft</code></td><td><code>--ui-border</code> hairlines between rows and around the list</td><td>Name <code>--ui-ink</code> 500 <code>--ui-text-sm</code>; kind, route, viewports, and open counts <code>--ui-muted</code> <code>--ui-text-xs</code>, an open count <code>--ui-attention</code></td><td><code>--ui-radius</code></td><td>Each row one link, the design set&rsquo;s status mark first and the chevron last. Focus: the focus ring. Phone: rows at least 44px, meta under the name.</td></tr>

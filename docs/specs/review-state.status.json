@@ -1,6 +1,6 @@
 {
   "spec": "review-state.spec.html",
-  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
   "criteria": {
     "acceptance-live-comment": {
       "status": "built",
@@ -160,6 +160,38 @@
       "tests": []
     },
     "acceptance-agent-edit-banner": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-text-place": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-text-thread": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-text-held": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-text-lands": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-reply": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-done": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reply-changes": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-reply-changes-go": {
       "status": "planned",
       "pr": null
     },
