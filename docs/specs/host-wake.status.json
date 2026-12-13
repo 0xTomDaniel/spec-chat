@@ -1,6 +1,6 @@
 {
   "spec": "host-wake.spec.html",
-  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
   "criteria": {
     "acceptance-wake-once": {
       "status": "planned",
@@ -50,6 +50,30 @@
       "pr": null
     },
     "acceptance-no-provider": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-watch-box": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-watch-phone": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-watch-unregistered": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-no-watch-sent": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-watch-loop": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-watch-loop-sent": {
       "status": "planned",
       "pr": null
     },

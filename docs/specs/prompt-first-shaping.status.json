@@ -1,6 +1,6 @@
 {
   "spec": "prompt-first-shaping.spec.html",
-  "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
   "criteria": {
     "acceptance-tbd-later": {
       "status": "planned",
@@ -211,6 +211,10 @@
       "record": "20261209T000659Z-f02ce4cd",
       "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
       "tests": []
+    },
+    "acceptance-accept-follows": {
+      "status": "planned",
+      "pr": null
     },
     "acceptance-accept-uncommitted": {
       "status": "built",
