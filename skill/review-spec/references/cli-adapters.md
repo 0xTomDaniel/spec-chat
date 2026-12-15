@@ -48,7 +48,7 @@ The host watches the default cursor, `.cursor-owner`.
 
 Registration prints `wake=verified owner=<pane>` only when the box's wake provider's `check` (`providers/wake.toml` in the default session's service state, plugged in once for every session) exits 0 for that pane, and `wake=unavailable owner=<pane>` otherwise; registration never fails on wake.
 `wake=verified` selects `host-wake` and allows a final response.
-`wake=unavailable` selects `manual-resume`.
+`wake=unavailable` leaves `turn-yielded` or `manual-resume`, as `SKILL.md`'s loop, step 8, states.
 The owner is the pane id, never an agent or tab name, registered from the owner's own Herdr session; only the wake provider knows how to reach it.
 The host runs `check` and `send` in its own session, the one its service belongs to, so a wake reaches only a pane of that session.
 
@@ -65,7 +65,7 @@ Use when neither a verified same-turn yield nor verified host wake exists.
 scripts/review-control.sh manual
 ```
 
-Return a final response that says automatic wake is not active and a new human chat message is required. Keep the existing public server, captured URL, and checker alive. On that message, resume the checker against the same URL; do not start a second server or treat the empty spool as review completion.
+Say what `SKILL.md`'s loop, step 8, `manual-resume` has the message giving the review link say. Keep the existing public server, captured URL, and checker alive. On that message, resume the checker against the same URL; do not start a second server or treat the empty spool as review completion.
 On that message, discard any old watcher or tool session, run the zero-wait collection scan, and drain every complete batch before new work.
 
 The browser independently changes an unacknowledged handoff to: automatic wake did not occur; send a new chat message to resume.
