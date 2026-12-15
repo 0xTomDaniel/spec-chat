@@ -2862,7 +2862,7 @@ listenHost();
         # host-wake #wake-watching: the scope's hosted threads wake its owner; a waiting loop on any of its rows watches.
         scoped = [row for row in rows if row.get("slug") == scope]
         claims = [(row.get("narrow_root") or os.path.join(hosting, "comments", scope), row["cursor_name"])
-                  for row in scoped if row.get("narrow_root") or hosting]
+                  for row in scoped if row.get("cursor_name") and (row.get("narrow_root") or hosting)]
         watching = agent_watching(self.server.state_dir, self.server.wake_controller.status("comments:" + scope),
                                   any(row.get("owner") for row in scoped), claims)
         return self._json({"events": result, "stores": named},
