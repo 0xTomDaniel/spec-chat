@@ -1,6 +1,7 @@
 {
   "spec": "comment-layer.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-host-draft": {
       "status": "built",
@@ -10,7 +11,7 @@
       "tests": []
     },
     "acceptance-host-starters": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-handoff": {
@@ -28,15 +29,15 @@
       "tests": []
     },
     "acceptance-host-reply": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-live": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-same-subject": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-quote": {
@@ -47,7 +48,7 @@
       "tests": []
     },
     "acceptance-host-quote-gone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-only-comments": {
@@ -79,31 +80,31 @@
       "tests": []
     },
     "acceptance-one-thread-host": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-place-scrolled": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-place-grows": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-scope": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-service": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-private-other-origin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-other-origin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-wake": {
@@ -114,15 +115,15 @@
       "tests": []
     },
     "acceptance-host-scan": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-host-scan-spec": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-scope-row": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-scope-row-wake": {
@@ -133,11 +134,11 @@
       "tests": []
     },
     "acceptance-scope-row-index": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-teardown": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }
