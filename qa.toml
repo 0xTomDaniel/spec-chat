@@ -584,10 +584,13 @@ path = "{review}/"
 #   the review sidebar with its "Open review sidebar" button, and press Resolve on the thread's bubble. Without
 #   reloading the first browser, wait 5 s and read its QA-7 row: "1 resolved · Changed", no open count.
 # - index-live-find, on review-sections: type QA-12 into Find; only the QA-12 lane shows. Then register a new spec on
-#   another lane, as a lane's registration does: append to $QA_ROOT/serve-sections/registry.toml a copy of the main
-#   collection's later-only.spec.html row with its slug qa-20 and its id spec:qa-20::docs/specs/later-only.spec.html,
-#   written whole (to a temporary file, then renamed). Wait 5 s with no reload: Find still holds QA-12 and only the
-#   QA-12 lane shows; Escape shows QA-20 under Needs you.
+#   another lane through the lane command, from the spec-chat repo root, with any free loopback port as PORT:
+#   SPEC_CHAT_APPROVED_INGRESS_PORTS=PORT python3 skill/review-spec/scripts/review-host.py register --state-dir
+#   "$QA_ROOT/serve-sections" --slug qa-20 --owner qa --resource
+#   "qa-live=$QA_ROOT/site/main:docs/specs/later-only.spec.html@$(git -C "$QA_ROOT/site/main" rev-list --max-parents=0 HEAD)"
+#   (it adds the row to review-sections' registry, which that service follows). Wait 5 s with no reload: Find still
+#   holds QA-12 and only the QA-12 lane shows; Escape shows QA-20 under Needs you. Then end the service the command
+#   started: python3 skill/review-spec/scripts/review-host.py stop --state-dir "$QA_ROOT/serve-sections".
 [nav.acceptance-index-live]
 path = "{review}/"
 [nav.acceptance-index-live-find]
