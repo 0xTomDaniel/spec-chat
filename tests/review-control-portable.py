@@ -3,6 +3,7 @@
 """The waiting loop (review-control.sh yielded) on what stock macOS has: no flock command, a stat refusing -c.
 
 A reviewer's comment and its hand-off are posted to a review server on a plain folder, as its page sends them."""
+import contextlib
 import json
 import os
 import shutil
@@ -48,18 +49,24 @@ class Served:
     def __init__(self, root, env, log):
         self.port = free_port()
         with open(log, "wb") as out:
-            self.process = subprocess.Popen((sys.executable, str(SERVER), str(root), str(self.port)), env=env,
-                                            stdout=out, stderr=subprocess.STDOUT)
+            # A server stuck before it listens dumps its threads' stacks on SIGABRT (faulthandler).
+            self.process = subprocess.Popen((sys.executable, "-X", "faulthandler", str(SERVER), str(root),
+                                             str(self.port)), env=env, stdout=out, stderr=subprocess.STDOUT)
 
         # It prints its address once it listens; on a failure, what it printed is the reason.
         def listening():
             assert self.process.poll() is None, "review server exited:\n" + log.read_text()
             return "review-serve on http://" in log.read_text()
         try:
-            until(listening, 30, "the review server to listen; it printed:")
+            until(listening, 30, "the review server to listen")
         except AssertionError as error:
+            if self.process.poll() is None:
+                self.process.send_signal(signal.SIGABRT)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.process.wait(timeout=5)
             self.stop()
-            raise AssertionError("%s\n%s" % (error, log.read_text())) from None
+            raise AssertionError("%s\n%s %s; it printed:\n%s" % (error, sys.executable, sys.version,
+                                                                 log.read_text())) from None
         except BaseException:
             self.stop()
             raise
