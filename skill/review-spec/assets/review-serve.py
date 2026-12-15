@@ -72,6 +72,13 @@ except ModuleNotFoundError:
     _spool_spec = importlib.util.spec_from_file_location("review_serve_spool", os.path.join(os.path.dirname(__file__), "spool.py"))
     spool = importlib.util.module_from_spec(_spool_spec)
     _spool_spec.loader.exec_module(spool)
+try:
+    import control
+except ModuleNotFoundError:
+    import importlib.util
+    _control_spec = importlib.util.spec_from_file_location("review_serve_control", os.path.join(os.path.dirname(__file__), "control.py"))
+    control = importlib.util.module_from_spec(_control_spec)
+    _control_spec.loader.exec_module(control)
 
 
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
@@ -106,6 +113,8 @@ SCOPE_ROW_FIELDS = ("id", "slug", "owner", "checker", "cursor_name")
 # A criterion ID, project/<project-id>::<spec path>#<anchor> (criterion-evidence #read-spec-id).
 SPEC_SUBJECT_RE = re.compile(r"project/([^/:]+)::([^#]+\.spec\.html)#(.+)")
 STAGES_HEADER = "X-Spec-Chat-Stages"  # an events answer's lanes' stages (threads #stage-tag-source)
+WATCHING_HEADER = "X-Spec-Chat-Watching"  # an events answer's yes or no: whether an agent is watching (host-wake #wake-watching)
+LOOP_CURSOR = ".cursor-owner"  # the waiting loop's cursor where no row names one (watch-specs.sh's default)
 LANES_ASKED = 8  # the most lanes a page's read names for their stages; its items and threads name one or two
 # How long one review facts ask for a lane set's stages serves every events read of those lanes, every page's: pages read
 # every 2 s, and a lane's stage moves at its gates, far apart (threads #stage-tag-source).
@@ -2044,6 +2053,24 @@ def wake_reason(step, code, error):
     return reason if len(reason) <= WAKE_REASON_CHARS else reason[:WAKE_REASON_CHARS - 1] + "\u2026"
 
 
+def loop_holds(root, cursor):
+    """Whether a waiting loop holds the control claim on its review root and cursor, read by trying the claim, never
+    taking it from its owner (portable-handoffs #wake-ownership)."""
+    try:
+        return control.held(root, cursor)
+    except OSError:  # no claim can be tried here: none is held
+        return False
+
+
+def agent_watching(state_dir, wake, owner, claims):
+    """host-wake #wake-watching: an agent watches a page when its wake state, the X-Spec-Chat-Wake value or None while no
+    batch waits, is other than unavailable (a row with an owner, under a wake provider), or a waiting loop holds one of
+    its claims, each a (review root, cursor). Read at each ask; nothing is stored."""
+    if owner and (wake.split(";")[0] != "unavailable" if wake else wake_provider(state_dir) is not None):
+        return True
+    return any(loop_holds(root, cursor) for root, cursor in claims)
+
+
 class WakeController:
     """Wake each registry row's owner pane once per unchanged hand-off batch, retrying while it fails."""
 
@@ -2142,6 +2169,10 @@ class WakeController:
         commands = wake_provider(self.server.state_dir)
         if commands is None:
             row["failures"] = 0
+            # host-wake #wake-watch-delivered: a batch waiting while a waiting loop holds the claim reached that loop.
+            if loop_holds(resource.get("narrow_root") or resource["review"], resource["cursor_name"]):
+                row["sent"] = True
+                return "sent", ""
             return "unavailable", ""
         if row["failures"] >= WAKE_FAILED_ATTEMPTS and now < row["due"]:  # failed, backing off: no attempt this poll
             return "failed", row["last"][2]
@@ -2329,7 +2360,7 @@ class MountHandler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", self.cross_origin)
             self.send_header("Access-Control-Expose-Headers",
                              "ETag, X-Spec-Chat-Wake, X-Spec-Chat-Shells, X-Spec-Chat-Commit, X-Spec-Chat-Prototype, "
-                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER)
+                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER + ", " + WATCHING_HEADER)
             self.send_header("Vary", "Origin")
         super().end_headers()
 
@@ -2727,7 +2758,14 @@ listenHost();
                           if event["actor"] == "human" and isinstance(event["body"], dict)
                           and event["body"].get("event") == "handoff")
         result.sort(key=lambda event: event["name"])
-        return self._json({"events": result, "stores": named}, headers=_stages_header(lane, wait_stages()))
+        # host-wake #wake-watching: the scope's hosted threads wake its owner; a waiting loop on any of its rows watches.
+        scoped = [row for row in rows if row.get("slug") == scope]
+        claims = [(row.get("narrow_root") or os.path.join(hosting, "comments", scope), row["cursor_name"])
+                  for row in scoped if row.get("narrow_root") or hosting]
+        watching = agent_watching(self.server.state_dir, self.server.wake_controller.status("comments:" + scope),
+                                  any(row.get("owner") for row in scoped), claims)
+        return self._json({"events": result, "stores": named},
+                          headers={**_stages_header(lane, wait_stages()), WATCHING_HEADER: "yes" if watching else "no"})
 
     def _events(self, query):
         if "scope" in query:
@@ -2747,6 +2785,10 @@ listenHost();
         target = mockup_target_id(mount["id"], page) if mount.get("spec") and page != mount["spec"] else mount.get("id")
         wake = self.server.wake_controller.status(target)
         headers = {"X-Spec-Chat-Wake": wake} if wake else {}
+        # host-wake #wake-watching: a page served with no registered owner has no wake, so only a waiting loop watches it.
+        claim = (mount["narrow_root"], mount.get("cursor_name") or LOOP_CURSOR)
+        watching = agent_watching(self.server.state_dir, wake, mount.get("owner"), [claim])
+        headers[WATCHING_HEADER] = "yes" if watching else "no"
         headers.update(_stages_header(lane, wait_stages()))
         return self._json(events, headers=headers)
 

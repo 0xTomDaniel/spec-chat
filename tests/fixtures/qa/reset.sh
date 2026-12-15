@@ -75,6 +75,11 @@
 # while its thread is open (spools.py). accept-follows is accept-uncommitted's lane, whose uncommitted edit the caller
 # commits while the review panel is open (prompt-first-shaping #finish-live).
 #
+# The serve-unwatched registry has no wake provider (host-wake #wake-watching): no-watch's owner runs no waiting loop, so
+# its pages read the no-agent notice; watch-loop's owner is the caller's waiting loop (review-control.sh yielded on
+# watch-loop/docs and .cursor-qa, its row's), and while it holds the claim an agent is watching. no-owner is registered
+# nowhere: a review server serving its docs folder has no registered owner, so only a waiting loop watches it.
+#
 # The registry records a public base address, so the service, though on loopback, is public
 # and answers a page with no origin (served-pages #served-private): the test host (host.py)
 # serves the served-* collections' pages at its own address, in a frame with no origin. The review-second service's
@@ -178,6 +183,8 @@ mockups="mockup-view mockup-comment-element mockup-comment-region mockup-comment
 prototypes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.PROTOTYPES)' "$QA_FIXTURE")"
 sections="main"
 live_loop="live-loop"
+unwatched="no-watch watch-loop"
+unregistered="no-owner"
 lanes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.LANES)' "$QA_FIXTURE")"
 second="served-storage-return served-storage-stored"
 second_own="served-storage-service"
@@ -189,10 +196,11 @@ serve_sections="$QA_ROOT/serve-sections"
 serve_second="$QA_ROOT/serve-second"
 serve_prototype="$QA_ROOT/serve-prototype"
 serve_ports="$QA_ROOT/serve-ports"
+serve_unwatched="$QA_ROOT/serve-unwatched"
 evidence="$QA_ROOT/evidence"
 repo="$site/.repo"
 rm -rf "$site" "$site_second" "$QA_ROOT/prototype-checkouts" "$evidence" "$serve_plugged/providers" "$QA_ROOT/wakes.log"
-mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype" "$serve_ports"
+mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype" "$serve_ports" "$serve_unwatched"
 # Fixed identity and dates: every reset yields the same commits.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
   GIT_AUTHOR_NAME=qa GIT_AUTHOR_EMAIL=qa@example.invalid GIT_AUTHOR_DATE=2026-01-01T00:00:00Z \
@@ -211,7 +219,7 @@ cp -R "$QA_FIXTURE/head/." "$repo/"
 git -C "$repo" add -A
 git -C "$repo" commit -qm head
 head="$(git -C "$repo" rev-parse HEAD)"
-for collection in $collections $mockups $prototypes $lanes $sections $live_loop; do
+for collection in $collections $mockups $prototypes $lanes $sections $live_loop $unwatched $unregistered; do
   cp -R "$repo" "$site/$collection"
 done
 for collection in $second_own; do
@@ -231,9 +239,9 @@ project="qa-$(date +%s%N)"
 python3 "$QA_FIXTURE/spools.py" "$site" "$project"
 # Registry: every spec of every collection, in this reset's projects. Python writes it
 # so paths are escaped as TOML strings.
-python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$second" "$site_second" "$second_own" "$mockups" $collections <<'PY'
+python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$second" "$site_second" "$second_own" "$mockups" "$unwatched" $collections <<'PY'
 import json, os, sys
-qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, *collections = sys.argv[1:]
+qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, unwatched, *collections = sys.argv[1:]
 sys.path.insert(0, fixture)
 from spools import (FOUR, LANES, LIVE_LOOP, NO_CHANNEL, OWN_CHROME, PROTOTYPE_LIVE, PROTOTYPE_ROOTS, PROTOTYPES, SHELL,
                     SPEC_OF, THREADS, prototype_checkout)
@@ -286,7 +294,8 @@ def rows_of(slugs, at=site):
 
 # Each service's registry folder: the review service's and review-second's records a public base address.
 served = {"serve": collections + mockups.split(), "serve-plugged": [], "serve-sections": sections.split(),
-          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES), "serve-ports": list(LIVE_LOOP)}
+          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES), "serve-ports": list(LIVE_LOOP),
+          "serve-unwatched": unwatched.split()}
 for lane, (folder, _, _) in LANES.items():
     served[folder].append(lane)
 for folder, slugs in served.items():

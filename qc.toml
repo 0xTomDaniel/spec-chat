@@ -453,6 +453,14 @@ covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py
 command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_the_owner_is_prompted_once_per_unchanged_batch_and_no_second_processor_starts"
 covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
 
+[demo."portable-handoffs#acceptance-loop-macos"]
+command = "python3 tests/review-control-portable.py StockMacLoopTest.test_a_parked_loop_ends_within_5_s_of_a_comment_with_its_batch"
+covers = ["skill/review-spec/scripts/review-control.sh", "skill/review-spec/scripts/watch-specs.sh", "skill/review-spec/assets/control.py", "tests/review-control-portable.py"]
+
+[demo."portable-handoffs#acceptance-loop-macos-second"]
+command = "python3 tests/review-control-portable.py StockMacLoopTest.test_a_second_loop_is_refused_naming_the_owner_and_the_first_keeps_waiting"
+covers = ["skill/review-spec/scripts/review-control.sh", "skill/review-spec/scripts/watch-specs.sh", "skill/review-spec/assets/control.py", "tests/review-control-portable.py"]
+
 [demo."criterion-evidence#acceptance-reproof-owner"]
 command = "python3 tests/review-host-wake.py SentCommentWakeTest.test_a_sent_reproof_request_wakes_the_lane_owner"
 covers = ["skill/review-spec/assets/review-serve.py", "tests/review-host-wake.py"]
@@ -872,3 +880,38 @@ covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/
 [demo."review-index#acceptance-index-find-title"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml",
   "tests/fixtures/qa", "tests/runtime-review-index.mjs"]
+
+[demo."host-wake#acceptance-no-provider"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-box"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-phone"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-unregistered"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-sent"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-watch-loop"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-watch-loop-sent"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]

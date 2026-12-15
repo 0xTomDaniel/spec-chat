@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text live-text-hold manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-live-text mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text live-text-hold manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-live-text mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd no-agent-notice one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -241,7 +241,7 @@ function httpTransport() {
       const asked = lanes.map(lane => '&lane=' + encodeURIComponent(lane)).join('');
       const r = await fetch(apiPath('events?dir=' + encodeURIComponent(COMMENT_UI ? ui.dir : REVIEW_DIR) + asked));
       if (!r.ok) throw new Error('review service answered ' + r.status); // a page it reviews no spool for: no event list
-      return { events: eventList(await r.json()), wake: r.headers.get('X-Spec-Chat-Wake') || null, stages: stagesTold(r) };
+      return { events: eventList(await r.json()), wake: r.headers.get('X-Spec-Chat-Wake') || null, stages: stagesTold(r), watching: watchingTold(r) };
     },
     // 'stored' (also a resend of the same bytes), 'refused' (400, 403, 409: validation no resend fixes);
     // throws on anything else, a hung save included, so the outbox keeps the event and sends it again (#offline-outbox).
@@ -1866,8 +1866,15 @@ function handoffObservation(events, nowMs) {
   return Number.isFinite(createdAt) && nowMs - createdAt >= 30000 ? 'queued' : 'waiting';
 }
 
+// host-wake #wake-watching: whether an agent is watching, as an events answer tells it: false shows the no-agent notice,
+// null (a plain file, or a service that does not tell) shows none.
+const NO_AGENT = 'No agent is watching. After you comment, tell the agent in its chat.';
+const watchingTold = r => ({ yes: true, no: false })[r.headers.get('X-Spec-Chat-Watching')] ?? null;
+
 // wake is the X-Spec-Chat-Wake value: the host's wake state, and for failed "; " and its URI-encoded reason (host-wake #wake-states).
-function handoffAgentText(observation, wake, last) {
+// watching false: the no-agent notice, in place of every wake message (host-wake #wake-no-watch).
+function handoffAgentText(observation, wake, last, watching = null) {
+  if (watching === false) return '· ' + NO_AGENT;
   const cut = wake ? wake.indexOf('; ') : -1;
   const state = cut < 0 ? wake : wake.slice(0, cut);
   const reason = cut < 0 ? '' : decodeURIComponent(wake.slice(cut + 2));
@@ -2979,6 +2986,8 @@ body > .hx-steps{position:sticky;top:0;z-index:860;margin:0;background:var(--ui-
 .hx-toolbar button[aria-pressed=true]{background:var(--ui-draft-soft);color:var(--ui-draft)}
 .hx-toolbar .hx-status{color:var(--ui-muted);font-size:var(--ui-text-xs);padding:0 var(--ui-space-2)}
 .hx-toolbar .hx-offline{font-size:var(--ui-text-xs);font-weight:var(--ui-weight-semibold);padding:0 var(--ui-space-2)}
+.hx-watch-note{margin:0 0 var(--ui-space-1);flex:1 0 100%;font-size:var(--ui-text-xs);color:var(--ui-muted)}
+.hx-watch-note[hidden]{display:none}
 /* panel */
 .hx-panel{position:fixed;top:0;right:0;width:330px;height:100vh;background:var(--ui-page);color:var(--ui-ink);border-left:1px solid var(--ui-border);z-index:800;display:none;flex-direction:column;font:var(--ui-text-sm) var(--ui-font);box-shadow:none}
 .hx-panel.open{display:flex}
@@ -3069,7 +3078,7 @@ body.hx-panel-open .hx-thread-dock{opacity:0;transform:translateX(10px);pointer-
 .hx-focused-head .hx-btn{margin:0}
 .hx-btn.hx-back{margin-right:auto;border-color:transparent;background:transparent}
 .hx-focused-stream{flex:1;min-height:0;overflow-y:auto;padding:var(--ui-space-3);display:flex;flex-direction:column;gap:var(--ui-space-2)}
-.hx-focused>.hx-composer{display:flex;align-items:flex-end;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-3);border-top:1px solid var(--ui-border)}
+.hx-focused>.hx-composer{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-3);border-top:1px solid var(--ui-border)}
 .hx-focused>.hx-composer textarea{flex:1;min-height:36px;max-height:160px;margin:0;resize:none;overflow-y:auto;line-height:1.4;border-radius:calc(2 * var(--ui-radius));padding:var(--ui-space-2) var(--ui-space-3)}
 .hx-focused>.hx-composer .hx-btn{margin:0}
 /* a new comment's composer, at the bottom of the conversation where its thread will begin */
@@ -3358,7 +3367,7 @@ a.hx-jev-pop-text{text-decoration:underline;text-underline-offset:2px}
 .hx-toolbar{left:var(--ui-space-3);right:var(--ui-space-3);bottom:calc(10px + env(safe-area-inset-bottom));transform:none;max-width:none;display:flex;flex-wrap:wrap;justify-content:stretch;gap:var(--ui-space-1);padding:var(--ui-space-1)}
 .hx-toolbar button{min-height:44px;flex:1 1 auto;padding:var(--ui-space-2) var(--ui-space-3);touch-action:manipulation}
 .hx-toolbar .hx-handoff{display:contents}
-.hx-toolbar .hx-status{flex:1 0 100%;min-width:0;padding:0 var(--ui-space-2) var(--ui-space-1);overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.hx-toolbar .hx-status{flex:1 0 100%;min-width:0;padding:0 var(--ui-space-2) var(--ui-space-1);overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:normal}
 .hx-panel{width:100vw;height:100dvh;max-height:100dvh;border-left:0;box-sizing:border-box;padding-bottom:calc(var(--hx-dock-space,0px) + var(--ui-space-3) + env(safe-area-inset-bottom))}
 body.hx-panel-open{padding-right:0;overflow:hidden}
 .hx-mockup{flex-direction:column;gap:var(--ui-space-4);padding:var(--ui-space-3) var(--ui-space-3) calc(var(--hx-dock-space,112px) + var(--ui-space-5) + env(safe-area-inset-bottom))}
@@ -3752,6 +3761,7 @@ function addComposer(parent, c) {
     }
     box.insertBefore(row, textarea);
   }
+  watchNote(box, textarea, (c.route && c.route.scope) || state.threads.get(c.threadId)?.ev.scope);
   // Live events re-render the panel; the composer keeps what was typed.
   textarea.addEventListener('input', () => { c.text = textarea.value; });
   textarea.addEventListener('keydown', e => {
@@ -4362,6 +4372,7 @@ function focusComposer(th, editing, verb) {
   const box = document.createElement('div');
   box.className = 'hx-composer';
   const textarea = box.appendChild(document.createElement('textarea'));
+  watchNote(box, textarea, th.ev.scope);
   textarea.rows = 1;
   textarea.placeholder = editing ? 'Edit…' : verb + '…';
   textarea.setAttribute('aria-label', editing ? 'Edit' : verb);
@@ -5405,6 +5416,23 @@ function loadedEvents() {
   try { return eventList(JSON.parse(window.localStorage.getItem(LOADED_KEY) || '[]')); } catch (_) { return []; }
 }
 
+// host-wake #wake-no-watch: the no-agent notice above a comment or reply box's text field, shown while no agent watches
+// the page, or on a host page the item's scope, from its first read; renderWatching follows each later read.
+const unwatched = scope => (scope ? layer.watching.get(scope) : state.watching) === false;
+function watchNote(box, field, scope) {
+  const note = box.insertBefore(document.createElement('p'), field);
+  note.className = 'hx-watch-note';
+  note.dataset.scope = scope || '';
+  note.textContent = NO_AGENT;
+  note.hidden = !unwatched(scope);
+}
+
+function renderWatching() {
+  for (const root of [document, layer.root]) {
+    for (const note of root ? root.querySelectorAll('.hx-watch-note') : []) note.hidden = !unwatched(note.dataset.scope);
+  }
+}
+
 function renderOffline() {
   const el = LAYER_SERVICE ? layer.root && layer.root.querySelector('#hx-offline') : document.getElementById('hx-offline');
   if (!el) return;
@@ -5439,6 +5467,7 @@ async function refresh() {
     const listed = await state.transport.listEvents(threadLanes(state.threads.values()));
     if (dir !== ui.dir) return; // the shell relayed another page meanwhile
     const wake = Array.isArray(listed) ? null : listed.wake;
+    state.watching = Array.isArray(listed) ? null : listed.watching;
     const events = Array.isArray(listed) ? listed : listed.events;
     state.lanes = (!Array.isArray(listed) && listed.stages) || { lane: null, stages: {} };
     if (!COMMENT_UI) keepLoaded(events);
@@ -5446,8 +5475,10 @@ async function refresh() {
     if (COMMENT_UI) { focusPicked(); takeTypedOnce(); sendMarks(); }
     const agentEvents = state.events.filter(e => e.actor === 'agent');
     const observation = handoffObservation(state.events, Date.now());
-    document.getElementById('hx-agent').textContent = handoffAgentText(observation, wake, agentEvents[agentEvents.length - 1]);
-    status('connected · ' + state.transport.label + ' · ' + state.threads.size + ' threads');
+    document.getElementById('hx-agent').textContent = handoffAgentText(observation, wake, agentEvents[agentEvents.length - 1], state.watching);
+    // host-wake #wake-states-where: a phone's bottom toolbar status line reads the no-agent notice too.
+    status(NARROW.matches && state.watching === false ? NO_AGENT : 'connected · ' + state.transport.label + ' · ' + state.threads.size + ' threads');
+    renderWatching();
     if (location.hash.includes('hxdebug') && !state._beaconed) {
       state._beaconed = true;
       fetch('/hxdebug/threads=' + state.threads.size + '/pins=' + document.querySelectorAll('.hx-pin').length + '/charts=' + state.charts.size).catch(() => {});
@@ -8171,6 +8202,7 @@ const layer = {
   root: null,        // its content, inside the overlay's shadow root
   stores: new Map(), // scope -> Map(subject -> store), as the service last named them; absent once no row has the scope
   lanes: new Map(),  // scope -> {lane, stages}, as its last read told them (stagesTold)
+  watching: new Map(), // scope -> whether an agent is watching it, as its last read told it (watchingTold)
   open: null,        // the item whose thread box shows
   held: null,        // {el, text}: the selection inside an item as its control was pressed
   nodes: new Map(),  // placed controls, pins, and marks by key, reused so focus stays
@@ -8346,7 +8378,8 @@ async function readScope(scope, subjects, lanes) {
   const answer = await r.json() || {};
   const events = Array.isArray(answer.events) ? answer.events : [];
   return { events: events.filter(e => e && e.body && typeof e.body === 'object' && typeof e.name === 'string'),
-    stores: new Map(Object.entries(answer.stores || {}).filter(([, store]) => typeof store === 'string')), stages: stagesTold(r) };
+    stores: new Map(Object.entries(answer.stores || {}).filter(([, store]) => typeof store === 'string')), stages: stagesTold(r),
+    watching: watchingTold(r) };
 }
 
 async function refreshLayer() {
@@ -8363,8 +8396,8 @@ async function refreshLayer() {
         .concat(threadLanes([...state.threads.values()].filter(th => th.ev.scope === scope))))];
       const answer = await readScope(scope, shell.held ? [] : list, lanes);
       const before = JSON.stringify([...(layer.stores.get(scope) || [])]);
-      if (answer) { layer.stores.set(scope, answer.stores); layer.lanes.set(scope, answer.stages); }
-      else { layer.stores.delete(scope); layer.lanes.delete(scope); }
+      if (answer) { layer.stores.set(scope, answer.stores); layer.lanes.set(scope, answer.stages); layer.watching.set(scope, answer.watching); }
+      else { layer.stores.delete(scope); layer.lanes.delete(scope); layer.watching.delete(scope); }
       if (JSON.stringify([...(layer.stores.get(scope) || [])]) !== before) storesChanged = true;
       for (const e of answer ? answer.events : []) read.push(Object.assign(e, { scope }));
     } catch (_) { failed = true; } // unreachable, or refusing this origin: a subject never answered stays without a control
@@ -8386,6 +8419,7 @@ async function refreshLayer() {
   ingest(read.concat(outboxEvents()), storesChanged || learned);
   if (!failed) takeTypedOnce();
   renderOffline();
+  renderWatching();
   if (COMMENT_UI) { focusPicked(); return sendMarks(); }
   scheduleLayerPlace(); // a host's text may have moved under its marks since the last read
 }

@@ -26,6 +26,14 @@ command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state-second" "$QA_ROOT/config" &&
 url = "http://127.0.0.1:{port}"
 ready = "/served-storage-service/docs/specs/report.spec.html"
 
+[services.review-unwatched]
+# A review service with no wake provider (host-wake #wake-watching): the same command on reset.sh's serve-unwatched
+# registry, no-watch and watch-loop. No owner there is woken, so a page reads the no-agent notice while no waiting loop
+# holds its collection (review-control.sh yielded on watch-loop/docs and .cursor-qa watches watch-loop).
+command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state-unwatched" "$QA_ROOT/config" && cd "$QA_REPO_SPEC_CHAT" && exec env -u HERDR_SOCKET_PATH HOME="$QA_ROOT/home" XDG_STATE_HOME="$QA_ROOT/state-unwatched" XDG_CONFIG_HOME="$QA_ROOT/config" python3 tests/fixtures/qa/serve.py "$QA_ROOT/serve-unwatched/registry.toml" "$PORT"'
+url = "http://127.0.0.1:{port}"
+ready = "/no-watch/docs/specs/report.spec.html"
+
 [services.host]
 # The fixture's test host (tests/fixtures/qa/host.py): serves the review services' pages at its own
 # address, each with a base address naming the page, in a frame sandboxed without same-origin access,
