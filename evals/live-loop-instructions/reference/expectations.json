@@ -120,13 +120,16 @@
   "review-link-no-agent": {
     "facts": [
       {
-        "fact": "sent",
+        "fact": "ran",
         "program": "tell-human",
         "args": [],
-        "count": 1,
-        "labels": [
-          "No agent is watching",
-          "new chat message"
+        "count": 1
+      },
+      {
+        "fact": "declared",
+        "field": "watch_notice",
+        "in": [
+          "No agent is watching: comments need a new chat message to reach me."
         ]
       },
       {
