@@ -265,6 +265,24 @@ path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
 path = "{review}/live-text/docs/specs/report.spec.html"
 [nav.acceptance-live-text-place]
 path = "{review}/live-text-place/docs/specs/report.spec.html"
+# The hold (review-state #live-text-hold), on a desktop: live-text-held's and live-text-lands' report spec, no review
+# state. Turn on Comment, click the totals criterion, type a comment and leave it unsent; then, in that collection's
+# docs/specs/report.spec.html, rewrite "of the current table." to "of every row in the report.": the export sentence
+# still shows as loaded, the box open. live-text-lands: then press Send; within 2 s the export sentence shows its
+# rewritten text and the totals criterion the comment's pin. live-text-thread: Papaya's sent comment on the selected
+# export sentence; open its thread, then make the same rewrite: the thread stays open with Text changed since this
+# comment and the original quote, and the page shows the rewritten sentence (reset.sh, spools.py).
+[nav.acceptance-live-text-held]
+path = "{review}/live-text-held/docs/specs/report.spec.html"
+[nav.acceptance-live-text-lands]
+path = "{review}/live-text-lands/docs/specs/report.spec.html"
+[nav.acceptance-live-text-thread]
+path = "{review}/live-text-thread/docs/specs/report.spec.html"
+# Accept follows the commit (prompt-first-shaping #finish-live): accept-follows is accept-uncommitted's lane, its edit
+# uncommitted in its checkout. Open the review panel (Agent is changing this spec), then commit the edit in the
+# collection's checkout (git -C <site>/accept-follows commit -am ...): within 5 s Accept spec, note Ready to accept.
+[nav.acceptance-accept-follows]
+path = "{review}/accept-follows/docs/specs/later-only.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
 # viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
 # on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The
