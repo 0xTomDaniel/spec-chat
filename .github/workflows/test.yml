@@ -33,7 +33,7 @@ jobs:
   # the runner's own python3 and sh, no just, no flock, BSD stat.
   loop-macos:
     name: waiting loop (macOS)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Waiting loop tests
