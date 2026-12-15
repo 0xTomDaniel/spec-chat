@@ -145,7 +145,7 @@ try {
       && ![...document.querySelectorAll('button')].some(b => b.checkVisibility() && b.textContent === 'Accept spec'));
     console.log(`Accept spec held ${took} ms after the edit`);
     assert.deepEqual(await bar(), { note: 'Agent is changing this spec', controls: [] }, 'an uncommitted edit holds Accept spec');
-    assert.equal(await page.locator('p[data-anchor="filter-edit"]').count(), 1, 'the page shows the edit');
+    await within(page, since, 2000, () => document.querySelectorAll('p[data-anchor="filter-edit"]').length === 1); // the page shows the edit
     assert.deepEqual(await notices(page), NONE, 'no notice, no Reload button');
     await close();
   }

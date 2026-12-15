@@ -125,7 +125,8 @@ const open = async (collection, { on = desktop, query = '', held = true, mockup 
   const page = await on.newPage();
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${service}/${collection}/${mockup}${query}`);
-  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  // connected, or on a phone the no-agent notice in its place (no wake provider on this registry)
+  await page.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   if (held) await until(async () => {
     for (const viewport of VIEWPORTS) {
       const frame = await frameOf(page, viewport).catch(() => null);

@@ -164,8 +164,8 @@ const keptOne = async (name, text, folder = set) => (await keptWith(name, text, 
 const browser = await chromium.launch();
 const errors = [];
 // A page once its first read of the threads answers: it reads `connected` as its loops start, and counts its threads
-// only once that read answers.
-const firstRead = page => page.waitForFunction(() => / threads/.test(document.getElementById('hx-status')?.textContent || ''));
+// only once that read answers, or, on a phone with no agent watching, reads the no-agent notice in its place.
+const firstRead = page => page.waitForFunction(() => / threads|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
 const open = async (context, url) => {
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(String(e)));

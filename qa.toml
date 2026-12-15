@@ -288,6 +288,12 @@ path = "{review}/reply-changes/docs/specs/report.spec.html"
 path = "{review}/live-reply/docs/specs/report.spec.html"
 [nav.acceptance-live-done]
 path = "{review}/live-done/docs/specs/report.spec.html"
+# No agent watching (host-wake #wake-watching), on review-unwatched: no-watch's report spec reads the no-agent notice in
+# the panel head; watch-loop's reads none once review-control.sh yielded holds watch-loop/docs and .cursor-qa.
+[nav.acceptance-no-provider]
+path = "{review-unwatched}/no-watch/docs/specs/report.spec.html"
+[nav.acceptance-watch-loop]
+path = "{review-unwatched}/watch-loop/docs/specs/report.spec.html"
 # The hold (review-state #live-text-hold), on a desktop: live-text-held's and live-text-lands' report spec, no review
 # state. Turn on Comment, click the totals criterion, type a comment and leave it unsent; then, in that collection's
 # docs/specs/report.spec.html, rewrite "of the current table." to "of every row in the report.": the export sentence

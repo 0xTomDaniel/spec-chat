@@ -135,13 +135,14 @@ class ReviewStateCollections(unittest.TestCase):
         service's review index, and a comment-layer collection may be proven by its browser test instead (below). So is
         the live loop's (spools.py LIVE_LOOP), driven only by tests/runtime-prototype.mjs: its front forwards the review
         service's port and a prototype port the registry names from a second loopback address with a certificate of its
-        own, which no qa.toml service can be (one port each, and the front and the service each need the other's)."""
+        own, which no qa.toml service can be (one port each, and the front and the service each need the other's). So is
+        no-owner, registered nowhere, its folder served by tests/runtime-no-agent.mjs's own review server (reset.sh)."""
         hinted = started()
         lanes = set(spools.LANES)
         for folder in ("serve-plugged", "serve-sections"):
             lanes |= {row["slug"] for row in tomllib.loads((self.site.root / folder / "registry.toml").read_text())["resource"]}
         for collection in os.listdir(self.site.root / "site"):
-            if collection not in lanes and collection not in panes.COLLECTIONS and collection not in spools.LIVE_LOOP:
+            if collection not in lanes and collection not in panes.COLLECTIONS and collection not in spools.LIVE_LOOP and collection != "no-owner":
                 self.assertIn(collection, hinted)
 
     def test_a_resets_wake_log_holds_only_its_own_wakes(self):
