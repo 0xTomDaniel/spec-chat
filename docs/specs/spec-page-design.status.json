@@ -85,8 +85,8 @@
     "acceptance-error-phone": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000708Z-d54b77df",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T215449Z-f23709fa",
+      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
       "tests": []
     }
   }

@@ -21,8 +21,8 @@
     "acceptance-index-gate-done": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000649Z-70d43187",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T215430Z-f84d4af5",
+      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
       "tests": []
     },
     "acceptance-index-gate-agent": {
