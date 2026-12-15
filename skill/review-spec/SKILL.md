@@ -73,6 +73,7 @@ By the box owner, once, outside any lane: `--public <host>` (listen there on an 
    ```
 
    In a scope's hosted threads, the first argument is the hosted threads path and `anchorId` is `''`.
+   Run it only once the edits that answer that message are written: it records on the reply `version`, the page beside the spool as it reads then (none in hosted threads or a prototype mockup's spool), and the reviewer's page lists and highlights each passage changed between the message's version and the reply's.
    `respondsTo-id` must be the exact newest human `comment`, `reply`, or `edit` id, not automatically the root comment id. Field exactness matters: the browser runtime renders `respondsTo`, `text`, `status`, and `change`; a missing or renamed field means the user sees nothing. End replies that made an edit with an offer to resolve ("OK to resolve?").
 
    A decision you need from the human is never a question in a reply: write it into the spec as an open TBD block at the clause it decides, offering each option as an answer button, the recommended option's button text ending in `(recommended)` (`spec-chat-shape` Review shaping; markup in its `references/authoring.md`), commit it before the reply, and let the reply point to that TBD. The human answers with one press, or with an ordinary comment on that block for an answer no button offers.

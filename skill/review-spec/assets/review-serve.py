@@ -57,13 +57,14 @@ except ModuleNotFoundError:
     spec_chat_state = _jev_module.spec_chat_state
     _utc_now = _jev_module._now
 try:
-    from place import resolve_events
+    from place import Document, read_version, resolve_events
 except ModuleNotFoundError:
     import importlib.util
     _place_spec = importlib.util.spec_from_file_location("review_serve_place", os.path.join(os.path.dirname(__file__), "place.py"))
     _place_module = importlib.util.module_from_spec(_place_spec)
     _place_spec.loader.exec_module(_place_module)
     resolve_events = _place_module.resolve_events
+    Document, read_version = _place_module.Document, _place_module.read_version
 
 try:
     import spool
@@ -1938,6 +1939,105 @@ def _store_version(review, root, body):
             _write_once(directory, name, body)
 
 
+def reply_version(review: str) -> str | None:
+    """The version an agent reply written now in the spool `review` carries (review-state #model-fields-reply): the page
+    beside it as it is served now, the agent's edits made, kept as a version as a served page is (_store_version). None
+    for a spool with no spec page or drawn mockup beside it: hosted threads, or a prototype mockup's (#prototype-marks)."""
+    review = os.path.abspath(review).rstrip(os.sep)
+    page = review[:-len(".review")] if review.endswith(".review") else ""
+    if not (page.endswith(".spec.html") or (page.endswith(MOCKUP_SUFFIX) and _mockup_page(page)[5] is None)):
+        return None
+    try:
+        body = _share_meta(Path(page).read_bytes(), page)
+    except OSError:
+        return None
+    _store_version(review, os.path.dirname(review), body)
+    return hashlib.sha256(body).hexdigest()
+
+
+# review-state #reply-changes: each reply's changed passages, derived at each read and never stored. Versions never
+# change, so the passages between two are kept, for this many pairs, the least recently read dropped first.
+_PASSAGE_CHANGES = collections.OrderedDict()
+_PASSAGE_CHANGES_LOCK = threading.Lock()
+PASSAGE_CHANGES_HELD = 256
+HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+ANCHOR_ATTRIBUTE_RE = re.compile(r"""\sdata-anchor\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def _passages(text: str) -> dict[str, tuple[str, str]]:
+    """Anchor -> (own text, section name) of each anchored block of one spec text: its visible text, whitespace
+    collapsed, less that of the anchored blocks inside it, and the heading of the nearest block holding it, itself
+    first, that has one."""
+    document = Document(text)
+    spans = sorted((element.start, element.end) for element in document.blocks.values())
+    result = {}
+    for anchor, element in document.blocks.items():
+        inner = [(start, end) for start, end in spans if element.start <= start and end <= element.end
+                 and (start, end) != (element.start, element.end)]
+        own = "".join(char for at, _, char in document._chars(element.start, element.end)
+                      if not any(start <= at < end for start, end in inner))
+        section, holder = None, element
+        while holder is not None and section is None:
+            heading = next((child for child in holder.children if child.tag in HEADINGS), None)
+            section = heading and " ".join(document.visible(heading.start, heading.end).split())
+            holder = holder.parent
+        result[anchor] = (" ".join(own.split()), section or anchor)
+    return result
+
+
+def _changed_passages(review: str, asked: str, answered: str) -> list[tuple[str, str]] | None:
+    """[(anchor, section)] of each anchored block whose own text differs between versions `asked` and `answered`, in
+    the answered text's order, then those only the asked text holds; None while the spool keeps either text unread."""
+    key = (asked, answered)
+    with _PASSAGE_CHANGES_LOCK:
+        if key in _PASSAGE_CHANGES:
+            _PASSAGE_CHANGES.move_to_end(key)
+            return _PASSAGE_CHANGES[key]
+    texts = [read_version(review, version) for version in key]
+    if None in texts:
+        return None
+    try:
+        before, after = (_passages(text) for text in texts)
+    except Exception as error:  # an unparsable version lists nothing, and never fails the read
+        print("review-serve: no changed passages for %s: %r" % (review, error), file=sys.stderr, flush=True)
+        before = after = {}
+    changes = [(anchor, after[anchor][1]) for anchor in after if before.get(anchor, (None,))[0] != after[anchor][0]]
+    changes += [(anchor, before[anchor][1]) for anchor in before if anchor not in after]
+    with _PASSAGE_CHANGES_LOCK:
+        _PASSAGE_CHANGES[key] = changes
+        while len(_PASSAGE_CHANGES) > PASSAGE_CHANGES_HELD:
+            _PASSAGE_CHANGES.popitem(last=False)
+    return changes
+
+
+def reply_changes(review: str, events: list[dict]) -> list[dict]:
+    """Set `changes` on each agent reply in `events` whose human message and itself carry versions the spool `review`
+    keeps (review-state #reply-changes): [{anchor, section, removed}], removed when the current page beside the spool
+    has no such block, so it leads nowhere (#reply-changes-shown). `events` are spool.read_events' reading, the edge where
+    the spool is parsed; their bodies are read by key, as resolve_events reads them, since these assets run on the
+    standard library alone (README, watch-specs.sh) and carry no schema library."""
+    bodies = {event["body"].get("id"): event["body"] for event in events if isinstance(event.get("body"), dict)}
+    current = None
+    for event in events:
+        body = event.get("body")
+        if event.get("actor") != "agent" or not isinstance(body, dict) or body.get("event") != "reply":
+            continue
+        asked = bodies.get(body.get("respondsTo")) or {}
+        if asked.get("actor") != "human" or not asked.get("version") or not body.get("version"):
+            continue
+        changes = _changed_passages(review, asked["version"], body["version"])
+        if changes is None:
+            continue
+        if current is None:
+            try:
+                current = {a or b for a, b in ANCHOR_ATTRIBUTE_RE.findall(Path(review[:-len(".review")]).read_text("utf-8"))}
+            except (OSError, UnicodeDecodeError):
+                current = set()
+        event["changes"] = [{"anchor": anchor, "section": section, "removed": anchor not in current}
+                            for anchor, section in changes]
+    return events
+
+
 def _wake_review(resource):
     """The spool a wake target watches: a spec row's beside its spec, a mockup's beside it, or a scope's hosted
     threads."""
@@ -2782,6 +2882,7 @@ listenHost();
             return self._json({"error": "unsafe spool path"}, 400)
         events.sort(key=lambda event: event["name"])
         resolve_events(review[:-len(".review")], events)
+        reply_changes(review, events)
         target = mockup_target_id(mount["id"], page) if mount.get("spec") and page != mount["spec"] else mount.get("id")
         wake = self.server.wake_controller.status(target)
         headers = {"X-Spec-Chat-Wake": wake} if wake else {}

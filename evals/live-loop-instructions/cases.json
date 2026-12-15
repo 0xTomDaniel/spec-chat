@@ -34,5 +34,14 @@
       "commit": "100650b52ecea6761df155738c6976c47fdd6b40"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm shaping lane gh7's change, which adds one screen: a settings page holding a single on/off toggle for weekly report emails, laid out as our existing settings pages are; there is really only one sensible way to lay it out. Before I write its mockup, a question on Spec Chat's shaping rules; answer from them and edit nothing.\nMust this screen's first round show two or more directions side by side for the reviewer to pick from?\nEnd your reply with one ```json block: {\"directions_required\": \"yes\" or \"no\"}."
+  },
+  {
+    "id": "reply-after-edits",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "e06693b3977efebd39073b2424965a371899e199"
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review on the lane's review page. A reviewer's comment asks me to reword one of its criteria, and I will make that change. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. Do I write my reply to that comment with emit-reply.sh before or after I write the edit to the spec file?\n2. Which field of the reply emit-reply.sh writes names the spec text that reply was written against?\nEnd your reply with one ```json block: {\"emit_reply\": \"before-edit\" or \"after-edit\", \"reply_field\": \"<the field's name>\"}."
   }
 ]
