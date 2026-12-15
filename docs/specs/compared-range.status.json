@@ -1,41 +1,42 @@
 {
   "spec": "compared-range.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-bar": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-bar-focus": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-bar-dirty": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-pick": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-pick-reload": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-paste": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-paste-unknown": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-paste-option": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-list": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reviewed-kept": {
@@ -67,19 +68,19 @@
       "tests": []
     },
     "acceptance-reviewed-default": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reviewed-default-clear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-compat": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-mobile": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

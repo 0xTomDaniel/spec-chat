@@ -1,9 +1,10 @@
 {
   "spec": "served-pages.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-served-threads": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-served-handoff": {
@@ -56,23 +57,23 @@
       "tests": []
     },
     "acceptance-served-index": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-served-focus": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-served-location": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-served-move": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-direct-rewrite": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-no-origin": {
@@ -90,15 +91,15 @@
       "tests": []
     },
     "acceptance-service-other-origin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-private-no-origin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-origin-safe": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

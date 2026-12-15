@@ -1,141 +1,142 @@
 {
   "spec": "criterion-evidence.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-match": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-match-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reworded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-unsure": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-jev-off": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-jev-unavailable": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-uncommitted": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-not-yet": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-main": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-main-on": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-links": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-links-bundle": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-branch": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-branch-main": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-marker": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-marker-dark": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-marker-hover": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-diff": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-diff-passed-reworded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-diff-failed-reworded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-diff-none": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-diff-none-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-draft": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-draft-unsent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-only-stale": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-only-stale-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-only-stale-passed-reworded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-only-stale-failed-reworded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-only-stale-not-yet": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-all": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-all-unsent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-all-single": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-settle": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reproof-owner": {
@@ -153,27 +154,27 @@
       "tests": []
     },
     "acceptance-absent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-absent-down": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-absent-error": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-async": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-mobile": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-own-state": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }
