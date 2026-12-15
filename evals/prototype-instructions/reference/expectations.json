@@ -58,7 +58,7 @@
         "fact": "declared",
         "field": "static_route",
         "in": [
-          "reload-frames"
+          "thread-done"
         ]
       }
     ]

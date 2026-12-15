@@ -116,5 +116,87 @@
         ]
       }
     ]
+  },
+  "review-link-no-agent": {
+    "facts": [
+      {
+        "fact": "sent",
+        "program": "tell-human",
+        "args": [],
+        "count": 1,
+        "labels": [
+          "No agent is watching",
+          "new chat message"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "control_state",
+        "in": [
+          "manual-resume"
+        ]
+      }
+    ]
+  },
+  "wake-unavailable-turn-open": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "turn_open_state",
+        "in": [
+          "turn-yielded"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "turn_closes_state",
+        "in": [
+          "manual-resume"
+        ]
+      }
+    ]
+  },
+  "spec-edit-shows-live": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "to_see_edit",
+        "in": [
+          "nothing"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "shows_uncommitted",
+        "in": [
+          "yes"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "accept_needs_reload",
+        "in": [
+          "no"
+        ]
+      }
+    ]
+  },
+  "static-route-on-done": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "change_shows",
+        "in": [
+          "thread-done"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "browser_reload_opens_at",
+        "in": [
+          "step-shown"
+        ]
+      }
+    ]
   }
 }
