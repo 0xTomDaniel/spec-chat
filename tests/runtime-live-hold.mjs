@@ -182,9 +182,12 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {
-  if (browser) await browser.close();
-  try { if (server) process.kill(-server.pid); } catch {}
-  rmSync(qaRoot, { recursive: true, force: true });
+  try {
+    if (browser) await browser.close();
+  } finally {
+    try { if (server) process.kill(-server.pid); } catch {}
+    rmSync(qaRoot, { recursive: true, force: true });
+  }
 }
 
 console.log('runtime live hold tests passed');
