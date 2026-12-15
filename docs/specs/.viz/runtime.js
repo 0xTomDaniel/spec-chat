@@ -1793,12 +1793,6 @@ function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 
   return { drafts, openTbds, finish, tbd, nextTbd: openTbds > 0 && !tbd, enabled: drafts > 0 || finish || tbd };
 }
 
-// prompt-first-shaping #finish-current: the agent is changing the spec while the lane's checkout holds an uncommitted
-// change, or while its newer text waits on a comment being placed (review-state #live-text-hold).
-function agentChanging() {
-  return state.uncommitted || Boolean(state.specHeld);
-}
-
 // The open threads and open questions of a mockup set as the service tells it (#chip-source); null while the set is not
 // yet known or a mockup's spool or file is unreadable, so Accept spec waits rather than accept what it cannot see.
 function mockupOpen(mockups) {
@@ -5580,6 +5574,12 @@ function holdSpec(read) {
   const moved = Boolean(state.specHeld) !== Boolean(read);
   state.specHeld = read;
   if (moved) renderPanel();
+}
+
+// prompt-first-shaping #finish-current: the agent is changing the spec while the lane's checkout holds an uncommitted
+// change, or while its newer text waits on a comment being placed (review-state #live-text-hold).
+function agentChanging() {
+  return state.uncommitted || Boolean(state.specHeld);
 }
 
 // review-state #live-text, #live-text-place: `text`, the spec's current text, in place of the spec the page shows, under
