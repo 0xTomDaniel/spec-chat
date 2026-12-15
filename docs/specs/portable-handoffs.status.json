@@ -1,6 +1,7 @@
 {
   "spec": "portable-handoffs.spec.html",
   "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-agent-wake": {
       "status": "built",
@@ -10,23 +11,23 @@
       "tests": []
     },
     "acceptance-agent-cold": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-agent-cold-fail": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-material-no-shaping": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-material-no-shaping-report": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-accept-no-status": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-loop-macos": {

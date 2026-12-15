@@ -1,21 +1,22 @@
 {
   "spec": "review-index.spec.html",
   "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-review-index": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-sections": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-decision": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-reply": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-done": {
@@ -26,79 +27,79 @@
       "tests": []
     },
     "acceptance-index-gate-agent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-ready": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-sent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-sent-new-mockup": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-gate-accepted": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-proof": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-no-provider": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-design": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-design-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-tokens": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-stale": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-stale-unreadable": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-query": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-link-panel": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-link-panel-closed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-link-wide": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-threads": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-threads-none": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-threads-refresh": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-live": {
@@ -110,55 +111,55 @@
       "pr": null
     },
     "acceptance-index-threads-fold": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-dark": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-title-column": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-marks": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-focus": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-title": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-name": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-none": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-clear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-reload": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-index-find-shared": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }
