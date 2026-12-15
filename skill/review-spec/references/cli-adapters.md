@@ -48,7 +48,7 @@ The host watches the default cursor, `.cursor-owner`.
 
 Registration prints `wake=verified owner=<pane>` only when the box's wake provider's `check` (`providers/wake.toml` in the default session's service state, plugged in once for every session) exits 0 for that pane, and `wake=unavailable owner=<pane>` otherwise; registration never fails on wake.
 `wake=verified` selects `host-wake` and allows a final response.
-`wake=unavailable` leaves `turn-yielded` or `manual-resume`, as `SKILL.md`'s loop, step 8, states.
+What `wake=unavailable` selects: `SKILL.md`, The loop, step 8.
 The owner is the pane id, never an agent or tab name, registered from the owner's own Herdr session; only the wake provider knows how to reach it.
 The host runs `check` and `send` in its own session, the one its service belongs to, so a wake reaches only a pane of that session.
 
