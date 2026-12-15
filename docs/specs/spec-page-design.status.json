@@ -1,85 +1,86 @@
 {
   "spec": "spec-page-design.spec.html",
   "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-token-block": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-button-system": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-button-system-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-color-consistency": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-mark-levels": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-mark-warning": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-contrast": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-content-change": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-content-change-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-dark-mode": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-one-surface": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-one-surface-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-dark-document": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-key-tooltip": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-key-phone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-icons": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-receipt-case": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-icons-dock": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-focus-set": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-error-repeat": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-error-phone": {

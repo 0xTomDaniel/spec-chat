@@ -1,6 +1,7 @@
 {
   "spec": "shell.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-shell-held": {
       "status": "built",
@@ -31,19 +32,19 @@
       "tests": []
     },
     "acceptance-shell-publish": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-pick-key": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-show": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-pin-focus": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-handoff": {
@@ -61,11 +62,11 @@
       "tests": []
     },
     "acceptance-shell-accept": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-accept-waits": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-answer": {
@@ -76,23 +77,23 @@
       "tests": []
     },
     "acceptance-shell-page-tools": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-mockup-step": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-native": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-host-item": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-close": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-shell-phone": {
