@@ -758,7 +758,7 @@ LANES = {
 SPEC_OF = {lane: page for lane, (_, _, page) in LANES.items() if page}
 SPEC_OF.update({collection: THREADS_ON.get(collection, LATER) for collection in THREADS})
 SPEC_OF.update({collection: spec for collection, (_, spec) in SHELL.items()})
-SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread")})
+SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread", "accept-follows")})
 
 # collection -> seeds the spool, returns the agent edit applied now (or None)
 COLLECTIONS = {
@@ -789,6 +789,8 @@ COLLECTIONS = {
     "bar-dirty": uncommitted,
     "accept-stale": all_resolved,
     "accept-uncommitted": resolved_uncommitted,
+    "accept-follows": resolved_uncommitted,  # the caller commits the edit while the page is open
+    "live-text-thread": on_sentence(None),  # the caller rewrites the sentence while its thread is open
     "accept-open-thread": agent_done,
     "reply-changes": changes_asked,
     "live-reply": live_asked,

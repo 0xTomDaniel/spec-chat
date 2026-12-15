@@ -1,6 +1,7 @@
 {
   "spec": "review-state.spec.html",
   "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-live-comment": {
       "status": "built",
@@ -80,15 +81,15 @@
       "tests": []
     },
     "acceptance-anchor-moved": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-anchor-changed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-anchor-gone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-anchor-stale-page": {
@@ -99,15 +100,15 @@
       "tests": []
     },
     "acceptance-agent-scan": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-agent-cursor": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-agent-cursor-scan": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-offline-save": {
@@ -220,7 +221,7 @@
       "tests": []
     },
     "acceptance-legacy-author": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-changes reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text live-text-hold manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-changes reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -116,6 +116,7 @@ const state = {
   uncommitted: false,    // the service read an uncommitted change in the lane's checkout with the set (#finish-committed)
   specShown: null,       // the version of the spec text this page shows, as its transport names it (specRead)
   specNodes: [],         // the body's nodes holding the spec text this page shows, the chrome aside (showSpec)
+  specHeld: null,        // {text, version}: the spec's newer text, read while a comment is being placed (placingComment)
   mockupChips: '',       // what the drawn chips show, so a read that changes only open counts redraws none
   screenIndex: '[]',     // what the drawn Screens index shows (mockups #screen-index-live)
 };
@@ -1845,7 +1846,7 @@ function advanceTbd(st, open) {
 
 // Open TBDs and the addressed anchor share one highlight; the addressed one keeps it while it is the address.
 function renderHighlight() {
-  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), state.uncommitted);
+  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), agentChanging());
   if (COMMENT_UI) return handoffState; // the comment UI page draws on no page (shell #shell-review-actions)
   const openTbds = openTbdMarkers(document.querySelectorAll('[data-spec-tbd]'));
   const addressed = addressPlace();
@@ -3881,6 +3882,7 @@ function renderThreadDock() {
 
 function renderPanel() {
   if (LAYER_SERVICE) return renderLayer(true);
+  if (state.specHeld && !placingComment()) followSpec(); // review-state #live-text-hold: sent or closed, the text lands
   const wrap = document.getElementById('hx-threads');
   if (!wrap) return;
   // threads #stream-context: the open conversation stays where the reviewer left it, and at its bottom when it was there.
@@ -5254,7 +5256,7 @@ const sendsAsWritten = () => true;
 
 function handoff() {
   if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
-  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), state.uncommitted);
+  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), agentChanging());
   const action = pageHandoffState(reviewed);
   if (action.tbd) return nextTbd();
   if (state.handoffPosting || !action.enabled) return;
@@ -5554,6 +5556,8 @@ async function followSpec() {
   try {
     const shown = state.specShown || (state.transport.mode === 'http' ? state.version : null);
     const read = await state.transport.specRead(shown);
+    if (shown && read && placingComment()) return holdSpec(read); // review-state #live-text-hold
+    holdSpec(null);
     if (!read) return;
     if (shown) await showSpec(read.text);
     state.specShown = read.version;
@@ -5563,6 +5567,25 @@ async function followSpec() {
     state.specFollowing = false;
   }
 }
+
+// review-state #live-text-hold: a comment is being placed: a new comment's box is open, or, in comment mode, a selection
+// is held in the spec's text for one. The spec's newer text waits meanwhile, and Accept spec with it (agentChanging).
+function placingComment() {
+  if (state.composer && state.composer.kind === 'comment') return true;
+  const selection = state.commentMode && window.getSelection();
+  return Boolean(selection && !selection.isCollapsed && state.specNodes.some(node => node.contains(selection.anchorNode)));
+}
+
+// `read`, the newer text waiting, or null; the panel's bar follows (specHandoffState).
+function holdSpec(read) {
+  const moved = Boolean(state.specHeld) !== Boolean(read);
+  state.specHeld = read;
+  if (moved) renderPanel();
+}
+
+// prompt-first-shaping #finish-current: the agent is changing the spec while the lane's checkout holds an uncommitted
+// change, or while its newer text waits on a comment being placed (review-state #live-text-hold).
+const agentChanging = () => state.uncommitted || Boolean(state.specHeld);
 
 // review-state #live-text, #live-text-place: `text`, the spec's current text, in place of the spec the page shows, under
 // the reader (keepReading), its figures and charts drawn again and every mark following it; the chrome, an open
@@ -5925,7 +5948,7 @@ function specHandoffState(action) {
   const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
     + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
   const note = open ? open + ' open thread' + (open === 1 ? '' : 's')
-    : state.uncommitted ? 'Agent is changing this spec' : action.finish ? 'Ready to accept' : 'No open threads';
+    : agentChanging() ? 'Agent is changing this spec' : action.finish ? 'Ready to accept' : 'No open threads';
   return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }
 

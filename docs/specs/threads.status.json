@@ -1,29 +1,30 @@
 {
   "spec": "threads.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-stream-rule": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stream-order": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-sides": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-replies-folded": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-replies-open": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-focus": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-focus-reply": {
@@ -34,7 +35,7 @@
       "tests": []
     },
     "acceptance-focus-pin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-focus-phone": {
@@ -45,7 +46,7 @@
       "tests": []
     },
     "acceptance-chip-jump": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-receipt-sent": {
@@ -63,7 +64,7 @@
       "tests": []
     },
     "acceptance-receipt-seen": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-receipt-done": {
@@ -95,23 +96,23 @@
       "tests": []
     },
     "acceptance-receipt-orphaned": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-receipt-resolved": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-waiting-root": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-waiting-pin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-question-bubble": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-question-answer": {
@@ -122,11 +123,11 @@
       "tests": []
     },
     "acceptance-question-same": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-supersede": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-video-moment": {
@@ -144,7 +145,7 @@
       "tests": []
     },
     "acceptance-video-chip": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-video-layer": {
@@ -155,7 +156,7 @@
       "tests": []
     },
     "acceptance-layer-stream": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-box-picture": {
@@ -166,7 +167,7 @@
       "tests": []
     },
     "acceptance-scan-picture": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stage-tag": {
@@ -177,11 +178,11 @@
       "tests": []
     },
     "acceptance-stage-kept": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stage-reply": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stage-lane": {
@@ -192,7 +193,7 @@
       "tests": []
     },
     "acceptance-stage-reply-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stage-none": {
@@ -203,7 +204,7 @@
       "tests": []
     },
     "acceptance-scan-spot": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

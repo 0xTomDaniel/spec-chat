@@ -42,10 +42,13 @@ const start = argv => spawn('python3', argv, {
   stdio: 'ignore', detached: true,
   env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
 });
+// The services' window, from their start, chosen as runtime-mockup-settle's from its measured starts: 60 s. Here the
+// review server answered 1.3 s after its start on an idle box and 1.9 s loaded (SHOWN's load), measured.
+const deadline = Date.now() + 60_000;
 const ready = async url => {
-  for (let i = 0; ; i++) {
+  for (;;) {
     try { if ((await fetch(url)).ok) return; } catch {}
-    if (i > 150) throw new Error('not ready: ' + url);
+    if (Date.now() > deadline) throw new Error('not ready: ' + url);
     await new Promise(r => setTimeout(r, 100));
   }
 };
@@ -57,8 +60,14 @@ await ready(`${service}/qa-fixture/${REPORT}`);
 await ready(`${shellAt}/`);
 await ready(`${otherAt}/`);
 
+// The window for what a page shows after a send or a load. Measured over this file's waits: 1.9 s at most on an idle box
+// (a live read while held, one 2 s read cycle) and 1.8 s with eight busy loops on its four cores beside another browser
+// test (load 13.7), every other wait under 0.2 s; yet a CI runner once missed a 5 s window on a wait taking 32 ms here
+// loaded, so a runner can stall a page past 5 s. A page reads again every 2 s (runtime.js refresh), so 30 s spans many
+// reads; it is the window every other wait here takes (Playwright's default), and a page that never shows it fails.
+const SHOWN = 30_000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const until = async (check, what, ms = 5000) => {
+const until = async (check, what, ms = SHOWN) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await check()) return;
   assert.fail('timed out: ' + what);
 };
@@ -177,7 +186,7 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   const marked = async (status, drawn) => {
     await shell.tab.evaluate(status => document.getElementById('held').contentWindow.postMessage({ type: 'spec-chat-marks', frame: 'page-1', answers: [],
       threads: [{ id: 'qa-shell', number: 1, state: 'waiting', status, anchor: 'report-totals', target: null, quote: null }] }, '*'), status);
-    await shell.frame.waitForFunction(drawn => document.querySelector('.hx-pin[data-waiting]')?.dataset.s === drawn, drawn, { timeout: 5000 });
+    await shell.frame.waitForFunction(drawn => document.querySelector('.hx-pin[data-waiting]')?.dataset.s === drawn, drawn, { timeout: SHOWN });
   };
   await marked('done', 'done');
   await marked('a-later-status', 'pending');
@@ -501,7 +510,7 @@ const STORY = 'p[data-anchor="story-totals"]'; // on a phone, above the comment 
   await until(async () => !(await controls()).includes('Comment on Agent turn 43'), 'no control in a scope no row has');
   const reads = [];
   shell.tab.on('request', r => { if (r.frame() === shell.frame && /\/api\/events\?/.test(r.url())) reads.push(new URL(r.url())); });
-  await until(() => reads.length > 0, 'a live read while held', 6000);
+  await until(() => reads.length > 0, 'a live read while held');
   assert.deepEqual(await controls(), ['Comment on Agent turn 42', 'Comment on Totals per week']);
   assert.deepEqual(reads.map(url => [url.searchParams.get('scope') !== null, url.searchParams.getAll('subject')]),
     reads.map(() => [true, []]), 'the held page reads rows by scope alone, no subject, so no thread');
@@ -763,7 +772,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   // Kept in this browser: the spec opened directly at the same service origin shows it in its comment box.
   const direct = await desktop.newPage();
   await direct.goto(shell.frame.url());
-  await direct.waitForFunction(() => document.querySelector('.hx-compose .hx-composer textarea')?.value === 'Typed before the hello.', null, { timeout: 5000 });
+  await direct.waitForFunction(() => document.querySelector('.hx-compose .hx-composer textarea')?.value === 'Typed before the hello.', null, { timeout: SHOWN });
   await direct.close();
   await shell.tab.close();
 }
@@ -869,7 +878,7 @@ const pixel = (frame, x, y) => frame.evaluate(([x, y]) => {
   const [event] = await listed(() => stored('shell-close').filter(b => b.text === 'Sent while Salak.'), 1, 'the kept page\'s comment');
   assert.deepEqual([event.author, event.browser], ['Salak', 'qa-browser-kept'], 'a page keeping its own reviewer keeps its own name');
   await tab.waitForFunction(() => [...document.querySelectorAll('.hx-msg')].some(m => m.querySelector('.hx-text')?.textContent === 'Sent while Salak.'
-    && m.querySelector('.hx-who')?.textContent === 'Salak'), null, { timeout: 5000 });
+    && m.querySelector('.hx-who')?.textContent === 'Salak'), null, { timeout: SHOWN });
   await own.close();
 }
 

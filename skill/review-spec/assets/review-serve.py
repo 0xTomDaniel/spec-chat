@@ -1474,6 +1474,94 @@ _ROW_CACHE = {}
 INDEX_ROW_READERS = 8
 # A ref base can move under an unchanged key; only a full commit id is cacheable.
 _COMMIT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# How often the open index asks for itself again: a change shows within 5 seconds (review-index #index-threads-refresh).
+INDEX_FOLLOW_MS = 2000
+# The open index's own script (review-index #index-threads-refresh): it follows what it lists with no reload. While shown, it
+# asks the index's own address again, with the ETag of the answer it last took, and once the listing moves shows the new
+# one in place: Find's text, an open Settled, the row at the screen's top where it was, and keyboard focus all kept.
+# Find is the design set's script, the one before it, run again over the new listing, its field the listing's one input;
+# its pageshow listener is the latest run's alone.
+_INDEX_FOLLOW = r"""(() => {
+  const main = document.querySelector("main");
+  const find = document.currentScript.previousElementSibling;  // the set's Find, just before
+  let shown = main.innerHTML;
+  let etag = null;
+  let asking = false;
+  let pageshow = null;
+  addEventListener("pageshow", (event) => pageshow && pageshow(event));
+  const runFind = () => new Function("addEventListener", find.textContent)((type, listener) => {
+    if (type === "pageshow") pageshow = listener;
+    else addEventListener(type, listener);
+  });
+  // What an element is across two listings: a row, a lane, a part, Settled, a link, Find.
+  const lane = (el) => el.closest("section.lane")?.getAttribute("aria-label") || "";
+  const name = (el) => {
+    if (el.matches("li.spec")) return "row " + lane(el) + " " + (el.querySelector("a.title")?.getAttribute("href") || el.querySelector(".title").textContent);
+    if (el.matches("a.title")) return "title " + lane(el) + " " + el.getAttribute("href");
+    if (el.matches("a.proof")) return "proof " + lane(el);
+    if (el.matches("section.lane, nav.part")) return el.tagName + " " + el.getAttribute("aria-label");
+    if (el.matches("details.settled")) return "settled";
+    if (el.matches("details.settled > summary")) return "summary";
+    if (el.matches("input")) return "find";
+    return el.matches("header") ? "header" : null;
+  };
+  const named = (selector, key) => key && [...main.querySelectorAll(selector)].find((el) => name(el) === key);
+  const PLACES = "header, nav.part, section.lane, li.spec, details.settled";
+  const FOCUSES = "a, summary, input";
+  const show = (fresh) => {
+    const field = main.querySelector("input");
+    const typed = field ? field.value : "";
+    const active = main.contains(document.activeElement) ? document.activeElement : null;
+    const focus = active && name(active);
+    const range = active && active === field ? [field.selectionStart, field.selectionEnd, field.selectionDirection] : null;
+    // Find emptied first, so Settled reads as the reader left it, not as Find opened it.
+    if (typed) {
+      field.value = "";
+      field.dispatchEvent(new Event("input"));
+    }
+    const open = main.querySelector("details.settled")?.open;
+    const place = [...main.querySelectorAll(PLACES)].reverse().find((el) => el.checkVisibility() && el.getBoundingClientRect().top <= 0)
+      || main.querySelector("header");
+    const at = place && [name(place), place.getBoundingClientRect().top];
+    main.replaceChildren(...fresh.childNodes);
+    const settled = main.querySelector("details.settled");
+    if (settled && open) settled.open = true;
+    if (main.querySelector("input")) runFind();
+    const input = main.querySelector("input");
+    if (input && typed) {
+      input.value = typed;
+      input.dispatchEvent(new Event("input"));
+    }
+    const again = at && named(PLACES, at[0]);
+    if (again) scrollBy(0, again.getBoundingClientRect().top - at[1]);
+    const target = named(FOCUSES, focus);
+    if (target) {
+      target.focus({ preventScroll: true });
+      if (range && target === input) input.setSelectionRange(...range);
+    }
+  };
+  const ask = async () => {
+    if (document.hidden || asking) return;
+    asking = true;
+    try {
+      const answer = await fetch(location.href.split("#")[0], { cache: "no-store", headers: etag ? { "If-None-Match": etag } : {} });
+      if (answer.status !== 200) return;
+      const text = await answer.text();
+      etag = answer.headers.get("ETag");
+      const fresh = new DOMParser().parseFromString(text, "text/html").querySelector("main");
+      if (fresh && fresh.innerHTML !== shown) {
+        shown = fresh.innerHTML;
+        show(fresh);
+      }
+    } catch {
+      // Offline or the service restarting: the next ask tries again.
+    } finally {
+      asking = false;
+    }
+  };
+  setInterval(ask, INDEX_FOLLOW_MS);
+  document.addEventListener("visibilitychange", ask);
+})();""".replace("INDEX_FOLLOW_MS", str(INDEX_FOLLOW_MS))
 
 
 _HOST_BRIDGE_END = "/* ---------------- end host bridge ---------------- */"
@@ -2565,8 +2653,9 @@ main { padding: var(--ui-space-5) var(--ui-space-4); }
 }
 %s</style></head><body><main>%s%s</main><script>%s
 listenHost();
-</script><script>%s</script></body></html>''' % (tokens, ui_find.get("find.css", ""), top, listing, _host_bridge(runtime),
-                                                 ui_find.get("find.js", ""))).encode("utf-8")
+</script><script>%s</script><script>%s</script></body></html>''' % (
+            tokens, ui_find.get("find.css", ""), top, listing, _host_bridge(runtime), ui_find.get("find.js", ""),
+            _INDEX_FOLLOW)).encode("utf-8")
         self._send_body(body, "text/html; charset=utf-8")
 
     def _resolve_path(self, path, *, spec_only=False, mockups=False):
