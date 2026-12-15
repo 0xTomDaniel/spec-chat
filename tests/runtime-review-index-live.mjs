@@ -2,7 +2,7 @@
 // Criterion: review-index#acceptance-index-live-find
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -11,61 +11,79 @@ import { dirname, join, resolve } from 'node:path';
 
 // The open review index follows what it lists without a reload (review-index #index-threads-refresh):
 // within 5 seconds of a change it shows what a fresh load would, keeping Find's text, an open Settled, the reader's
-// scroll place, and keyboard focus. The QA fixture's review service (QA-7: one thread the agent answered as done) and
-// review-sections (QA-11, QA-12, and the main collection settled), as qa.toml declares them, in headless Chromium: a
-// second browser resolves QA-7's thread on its spec page; a lane registers a new spec on review-sections' registry, as
-// the lane command's registration writes its row.
+// scroll place, and keyboard focus. In headless Chromium: the QA fixture's review service, as qa.toml declares it
+// (QA-7: one thread the agent answered as done), where a second browser resolves QA-7's thread on its spec page; and a
+// lanes service the lane command (review-host.py register) starts and joins over the fixture's checkouts: QA-11 and
+// QA-12 as on review-sections, and the main collection settled, where another lane registers a new spec.
 // Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const fixture = resolve(root, 'tests/fixtures/qa');
+const host = resolve(root, 'skill/review-spec/scripts/review-host.py');
 const qaRoot = mkdtempSync(join(tmpdir(), 'review-index-live-'));
-const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
-execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
-const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const [reviewPort, sectionsPort] = [await freePort(), await freePort()];
-const servers = [];
-const start = (registry, port, state) => servers.push(spawn('python3', [join(fixture, 'serve.py'), registry, String(port)], {
-  stdio: 'ignore', detached: true,
-  env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, state), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
-}));
-const stop = () => { for (const server of servers) try { process.kill(-server.pid); } catch {} };
-// Stop the servers on any exit, also when a step throws before the finally below.
-process.on('exit', stop);
-const sectionsRegistry = join(qaRoot, 'serve-sections/registry.toml');
-start(join(qaRoot, 'serve/registry.toml'), reviewPort, 'state');
-start(sectionsRegistry, sectionsPort, 'state-sections');
-const review = `http://127.0.0.1:${reviewPort}`;
-const sections = `http://127.0.0.1:${sectionsPort}`;
+const lanesState = join(qaRoot, 'lanes');
 const LATER = 'docs/specs/later-only.spec.html';
-// The services' registry check under load (runtime-review-index.mjs).
-const deadline = Date.now() + 60_000;
-for (const ready of [`${review}/qa-7/${LATER}`, `${sections}/qa-12/${LATER}`]) {
-  for (;;) {
-    try { if ((await fetch(ready)).ok) break; } catch {}
-    if (Date.now() > deadline) throw new Error('fixture service did not start: ' + ready);
-    await new Promise(r => setTimeout(r, 100));
-  }
-}
-
-// A lane's registration of a spec: its row in the service's registry, written whole as registration writes it; the
-// main collection's Report filters under the lane's key.
-const register = slug => {
-  const registry = readFileSync(sectionsRegistry, 'utf8');
-  const main = registry.split('[[resource]]').find(block => block.includes('slug = "main"') && block.includes(LATER));
-  assert.ok(main, 'review-sections registers the main collection\'s Report filters');
-  const row = main.replace('slug = "main"', `slug = "${slug}"`).replace('id = "spec:main::', `id = "spec:${slug}::`);
-  writeFileSync(sectionsRegistry + '.tmp', registry.trimEnd() + '\n\n[[resource]]' + row);
-  renameSync(sectionsRegistry + '.tmp', sectionsRegistry);
+const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
+const isolated = { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' };
+const servers = [];
+let hostStarted = false;
+let stopped = false;
+// Stops every server this test started: the fixture service's process group and the lanes service, by its command.
+const stop = () => {
+  if (stopped) return;
+  stopped = true;
+  for (const server of servers) try { process.kill(-server.pid); } catch {}
+  if (hostStarted) try { execFileSync('python3', [host, 'stop', '--state-dir', lanesState], { env: isolated, stdio: 'ignore' }); } catch {}
+};
+// Also on an exit before the finally below runs.
+process.on('exit', stop);
+let browser;
+let lanesPort;
+let review;
+let lanes;
+// A lane's registration, as the lane command makes it: `specs` of the fixture collection `collection` under `slug`,
+// on the lanes service, started by the first and joined by every later one.
+const register = (slug, collection, specs) => {
+  const checkout = join(qaRoot, 'site', collection);
+  const base = execFileSync('git', ['-C', checkout, 'rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).trim();
+  hostStarted = true;
+  execFileSync('python3', [host, 'register', '--state-dir', lanesState, '--owner', 'qa', '--slug', slug,
+    ...specs.flatMap(spec => ['--resource', `qa-live=${checkout}:docs/specs/${spec}.spec.html@${base}`])],
+  { env: { ...isolated, SPEC_CHAT_APPROVED_INGRESS_PORTS: String(lanesPort) }, stdio: 'ignore' });
 };
 
-const browser = await chromium.launch();
+try {
+  execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
+  const reviewPort = await freePort();
+  lanesPort = await freePort();
+  servers.push(spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(reviewPort)],
+    { stdio: 'ignore', detached: true, env: isolated }));
+  review = `http://127.0.0.1:${reviewPort}`;
+  lanes = `http://127.0.0.1:${lanesPort}`;
+  register('qa-11', 'qa-11', ['report']);
+  register('qa-12', 'qa-12', ['later-only']);
+  register('main', 'main', ['report', 'later-only', 'onboarding', 'one-open']);
+  // The fixture service's registry check under load (runtime-review-index.mjs).
+  const deadline = Date.now() + 60_000;
+  for (const ready of [`${review}/qa-7/${LATER}`, `${lanes}/qa-12/${LATER}`]) {
+    for (;;) {
+      try { if ((await fetch(ready)).ok) break; } catch {}
+      if (Date.now() > deadline) throw new Error('service did not start: ' + ready);
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+  browser = await chromium.launch();
+} catch (error) {
+  await browser?.close().catch(() => {});
+  stop();
+  rmSync(qaRoot, { recursive: true, force: true });
+  throw error;
+}
 const errors = [];
-const contexts = [];
 const open = async (url, viewport = { width: 1280, height: 600 }) => {
   const context = await browser.newContext({ viewport });
-  contexts.push(context);
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(url + ': ' + e));
   await page.goto(url);
@@ -119,7 +137,7 @@ try {
   // #acceptance-index-live-find: Find holds QA-12's key; another lane, QA-20, registers a new spec. The index takes it
   // in, Find still holds the key, its field keeps focus, and only QA-12 shows; emptying Find shows QA-20 too.
   {
-    const index = await open(`${sections}/`, { width: 1280, height: 400 });
+    const index = await open(`${lanes}/`, { width: 1280, height: 400 });
     await markLoad(index);
     await index.fill('.ui-find input', 'qa-12');
     const found = () => index.evaluate(() => ({
@@ -130,9 +148,8 @@ try {
         .map(li => (li.closest('section.lane')?.getAttribute('aria-label') || 'Settled') + ' ' + li.querySelector('.title').textContent),
     }));
     assert.deepEqual(await found(), { field: 'qa-12', focused: true, lanes: ['QA-12'], rows: ['QA-12 Report filters'] });
-    // The lane's registration: its row in the service's registry, written whole as registration writes it; QA-20's
-    // Report filters from the main collection's checkout.
-    register('qa-20');
+    // Another lane, QA-20, registers the main collection's Report filters through the lane command.
+    register('qa-20', 'main', ['later-only']);
     const registered = Date.now();
     await index.waitForSelector('section.lane[aria-label="QA-20"]', { state: 'attached', timeout: 5000 });
     console.log(`index takes in a new lane: ${Date.now() - registered} ms`);
@@ -154,7 +171,7 @@ try {
     const top = () => index.evaluate(selector => Math.round(document.querySelector(selector).getBoundingClientRect().top), last);
     const before = await top();
     assert.ok(await index.evaluate(() => scrollY > 0), 'the index is scrolled');
-    register('qa-22');
+    register('qa-22', 'main', ['later-only']);
     await index.waitForSelector('section.lane[aria-label="QA-22"]', { state: 'attached', timeout: 5000 });
     assert.equal(await top(), before, 'the row on screen stays where it was');
     assert.ok(await index.evaluate(() => document.querySelector('details.settled').open), 'Settled stays open');
@@ -163,8 +180,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {
-  for (const context of contexts) await context.close().catch(() => {});
-  await browser.close();
+  await browser.close().catch(() => {});
   stop();
   rmSync(qaRoot, { recursive: true, force: true });
 }
