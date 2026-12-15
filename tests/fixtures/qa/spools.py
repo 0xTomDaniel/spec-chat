@@ -76,6 +76,7 @@ WALKTHROUGHS = {
     "mockup-step-thread": (TEAM + ((),),),
     "mockup-step-pin": (TEAM + ((),),),
     "shell-mockup-step": (TEAM + ((),),),
+    "mockup-live-step": (TEAM + ((),),),  # the agent's edit to Team panel is the caller's (mockups #review-banner)
     "mockup-questions": (TEAM + ((QUESTION_EDGE, QUESTION_FILE),),),
     **{collection: (TEAM + ((QUESTION_EDGE,),),) for collection in (
         "mockup-question-answer", "mockup-question-words", "mockup-question-phone", "mockup-question-accept")},
