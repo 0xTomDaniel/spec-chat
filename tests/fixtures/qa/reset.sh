@@ -111,10 +111,12 @@
 # and 03 Export dialog, new since it; their cards, avatars, and totals are the repo's fixture data,
 # fixtures/weekly-totals.json. The repo pins the shared design set (spec-chat's design-set.toml, copied into its base),
 # and each mockup's styles are that set's tokens by name and value. spools.py seeds their threads on the spec's and the
-# Report page mockup's spools; in mockup-agent-edit and mockup-mark-follows the agent's edit to that mockup lands once the
+# Report page mockup's spools; in mockup-mark-follows the agent's edit to that mockup lands once the
 # open page first checks its file (serve.py). qa-13 to qa-15 are lanes, so the review index shows them as lanes.
 # The walkthrough collections (mockup-step*, mockup-question*) add screens with walkthroughs to that set, new since the
-# base, and mockup-questions and mockup-question-* their questions (spools.py WALKTHROUGHS). In next-screen-one the set
+# base, and mockup-questions and mockup-question-* their questions (spools.py WALKTHROUGHS); mockup-live-step holds no
+# review state: the agent's edit to its Team panel is the caller's, made while the page is open at a step (mockups
+# #review-banner), so the frames show it there. In next-screen-one the set
 # holds 01 Report page alone (spools.py ONE_SCREEN).
 #
 # Prototype collections (prototypes: prototype-*) register Report page alone too, its set also holding Weekly report, a
@@ -169,9 +171,9 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   shell-answer shell-show shell-pin-focus shell-handoff shell-accept shell-accept-waits shell-host-item shell-host-box
   shell-native shell-box-picture shell-phone shell-phone-id"
 mockups="mockup-view mockup-comment-element mockup-comment-region mockup-comment-phone mockup-handoff mockup-one-control
-  mockup-one-control-phone mockup-reply mockup-agent-edit mockup-mark-follows mockup-after mockup-accept-waits
+  mockup-one-control-phone mockup-reply mockup-mark-follows mockup-after mockup-accept-waits
   mockup-accept-offered mockup-steps mockup-step-thread mockup-step-pin mockup-questions mockup-question-answer
-  mockup-question-words mockup-question-phone mockup-question-accept shell-mockup-step next-screen-one
+  mockup-question-words mockup-question-phone mockup-question-accept shell-mockup-step mockup-live-step next-screen-one
   directions-drawn"
 prototypes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.PROTOTYPES)' "$QA_FIXTURE")"
 sections="main"

@@ -76,6 +76,7 @@ WALKTHROUGHS = {
     "mockup-step-thread": (TEAM + ((),),),
     "mockup-step-pin": (TEAM + ((),),),
     "shell-mockup-step": (TEAM + ((),),),
+    "mockup-live-step": (TEAM + ((),),),  # the agent's edit to Team panel is the caller's (mockups #review-banner)
     "mockup-questions": (TEAM + ((QUESTION_EDGE, QUESTION_FILE),),),
     **{collection: (TEAM + ((QUESTION_EDGE,),),) for collection in (
         "mockup-question-answer", "mockup-question-words", "mockup-question-phone", "mockup-question-accept")},
@@ -804,7 +805,7 @@ SET_COLLECTIONS = {
 # collection -> agent edit that lands when the page next saves (land_pending_edit)
 PENDING = {"stale-page": insert_above}
 # collection -> (page, agent edit that lands once the open page first checks its file: land_watched_edit)
-WATCHED = {collection: (REPORT_MOCKUP, rule_above_export) for collection in ("mockup-agent-edit", "mockup-mark-follows")}
+WATCHED = {"mockup-mark-follows": (REPORT_MOCKUP, rule_above_export)}
 # collections whose agent answers each saved comment (answer_comment), so the page offers a reply
 ANSWERING = {"name-reply"}
 

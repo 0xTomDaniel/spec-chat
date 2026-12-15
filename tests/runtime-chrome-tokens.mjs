@@ -115,7 +115,7 @@ for (const rule of rules) {
 assert.deepEqual(problems, [], 'chrome rules use only tokens');
 
 // #button-system-rule: every button shares the size; no rule shrinks one below it.
-const BUTTONS = ['.hx-btn', '.hx-toolbar button', '.hx-range-change', '.hx-range-form button', '.hx-banner button',
+const BUTTONS = ['.hx-btn', '.hx-toolbar button', '.hx-range-change', '.hx-range-form button',
   '.hx-choice', '.hx-rule-card-reject', '.hx-jev-pop-more'];
 const SQUARE = ['.hx-panel-toggle', '.hx-panel-gear', '.hx-dock-open', '.hx-dock-thread'];
 const desktop = rules.filter(rule => !rule.media);

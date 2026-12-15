@@ -795,11 +795,13 @@ selectors = ['a[data-spec-chat-navigation="index"]']
 # - one-control, one-control-phone: turn on Comment, click the Export CSV button in the desktop frame, type the value,
 #   send, then open the review panel.
 # - reply: open the thread on the Payments card in the desktop frame with its pin.
-# - agent-edit: nothing to click. The fixture agent edits the mockup once the open page has first checked its file
-#   (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
+# - agent-edit: the page is Team panel's, in mockup-live-step, which holds no review state (reset.sh). Press step 2 Team
+#   open in the step bar and wait for both frames to show the team panel; then make the agent's edit in that collection's
+#   docs/specs/mockups/report-page/04-team-panel.mockup.html: rewrite every "<td>2025-W51</td>" to "<td>Week 51</td>";
+#   within 2 s both frames show Week 51 in the team panel, at step 2, with no notice and no Reload button.
 # - mark-follows: Papaya's handed-off comment is on the Export CSV button in the desktop frame. The fixture agent's edit,
-#   a new rule above that button, lands once the open page has first checked its file (serve.py); wait 6 seconds, reload
-#   the page (browser reload), then open that thread with its pin.
+#   a new rule above that button, lands once the open page has first checked its file (serve.py) and shows in the frames
+#   by itself; wait 3 seconds, then open that thread with its pin.
 # - before: press Before in the top line. after: press Before, then After; Papaya's handed-off thread is on the Search
 #   card in the desktop frame.
 # - layout-explains: the change adds each card's avatar and the Export CSV button; press Before in the top line to see
@@ -832,7 +834,7 @@ path = "{review}/mockup-one-control-phone/docs/specs/mockups/report-page/01-repo
 [nav.acceptance-reply]
 path = "{review}/mockup-reply/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-agent-edit]
-path = "{review}/mockup-agent-edit/docs/specs/mockups/report-page/01-report-page.mockup.html"
+path = "{review}/mockup-live-step/docs/specs/mockups/report-page/04-team-panel.mockup.html"
 [nav.acceptance-mark-follows]
 path = "{review}/mockup-mark-follows/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-before]
@@ -968,8 +970,8 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 #   dialog names the file; wait 15 seconds on the page.
 # - accept-uncommitted-prototype: open Report page's spec page, then its review panel. Its one thread is resolved and its
 #   Weekly report asks no question; its row names a checkout of its own for the prototype, holding an uncommitted change.
-# - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then press Reload
-#   frames in the top line.
+# - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then reload the page
+#   in the browser.
 # - prototype-unreachable: the page is behind the login front ({front}); press Log in on the front's page, which returns
 #   to the mockup page, wait 6 seconds, then open the review panel. prototype-unreachable's mockup holds Mango's thread
 #   on the team panel at step 2, as prototype-down's does.

@@ -673,6 +673,11 @@ command = "node tests/runtime-live-text.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-live-text.mjs", "tests/fixtures/qa"]
 
+[demo."mockups#acceptance-agent-edit"]
+command = "node tests/runtime-mockup-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-mockup-live.mjs", "tests/fixtures/qa"]
+
 [demo."review-state#acceptance-live-text-place"]
 command = "node tests/runtime-live-text.mjs"
 browser = true
@@ -793,7 +798,7 @@ command = "PYTHONDONTWRITEBYTECODE=1 python3 tests/review-host.py ReviewHostTest
 covers = ["skill/review-spec/scripts/review-host.py", "skill/review-spec/assets/review-serve.py", "tests/review-host.py"]
 
 # The live reload, unreachable, and no round video criteria (mockups #prototype-reload-control, #prototype-unreachable,
-# #round-video-none) are driven by the same test: Reload frames at the second step on prototype-frames;
+# #round-video-none) are driven by the same test: the browser's reload at the second step on prototype-frames;
 # prototype-unreachable behind the fixture's login front (tests/fixtures/qa/front.py), which the test starts before its
 # review service, then Open prototype and its tab's login; prototype-no-video, whose spool holds no video.
 

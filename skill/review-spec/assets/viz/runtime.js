@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text live-text-hold manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text live-text-hold manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-live-text mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -80,7 +80,7 @@ function overlay(kind, msg) {
 
 /* ---------------- state ---------------- */
 const state = {
-  transport: null,       // {mode, ready, listEvents, postEvent, specModified, specRead, label}
+  transport: null,       // {mode, ready, listEvents, postEvent, specRead, label}
   events: [],            // [{actor, name, body}] sorted by name
   seenNames: new Set(),
   threads: new Map(),    // root comment id -> {id, ev, messages:[], status, latestHumanId}
@@ -93,7 +93,6 @@ const state = {
   activeThread: null,
   composer: null,        // {anchorId, target, quote, holder}
   charts: new Map(),     // sectionAnchor -> {chart, config, el}
-  specMtime: null,
   loopsStarted: false,
   eventsRendered: false,
   lastTbd: null,         // open TBD marker focused by the last TBD open or Next TBD activation
@@ -256,11 +255,6 @@ function httpTransport() {
       if (r.ok) return 'stored';
       if (r.status === 400 || r.status === 403 || r.status === 409) return 'refused';
       throw new Error('review service answered ' + r.status);
-    },
-    async specModified() {
-      if (EMBED_REVIEW_DIR) return null; // no spec file behind a live app; watchSpec stays quiet
-      const r = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' });
-      return new Date(r.headers.get('Last-Modified') || 0).getTime();
     },
     // review-state #live-text: the spec's current text and its version, its ETag, unless it is the version `shown`;
     // a HEAD asks first, so an unchanged spec sends no body.
@@ -1085,10 +1079,6 @@ function fsaTransport() {
       await w.write(JSON.stringify(entry.body));
       await w.close();
       return 'stored';
-    },
-    async specModified() {
-      if (!t.connected) return null;
-      try { return (await (await root.getFileHandle(SPEC_FILE)).getFile()).lastModified; } catch { return null; }
     },
     // review-state #live-text: the spec file's text and its version, its time and size, unless it is the version `shown`.
     async specRead(shown) {
@@ -2629,7 +2619,7 @@ function placeJevPopover() {
   if (NARROW.matches) return;
   const anchor = marker.getBoundingClientRect();
   if (!marker.isConnected || anchor.bottom < 0 || anchor.top > innerHeight) { closeJevPopover(); return; }
-  const controls = [...document.querySelectorAll('.hx-toolbar,.hx-thread-dock,.hx-panel.open,.hx-top-line,.hx-banner')]
+  const controls = [...document.querySelectorAll('.hx-toolbar,.hx-thread-dock,.hx-panel.open,.hx-top-line')]
     .filter(control => getComputedStyle(control).visibility !== 'hidden' && getComputedStyle(control).opacity !== '0')
     .map(control => control.getBoundingClientRect()).filter(rect => rect.width && rect.height);
   pop.dataset.measure = '';
@@ -2885,7 +2875,7 @@ const CSS = `
 :root{--ui-pin-ring:rgba(229,135,58,0.25);--ui-shadow:rgba(0,0,0,0.4);--ui-veil:rgba(0,0,0,0.6)}
 }
 /* focus ring: the set's, on every chrome control (spec-page-design #button-system-rule, #acceptance-focus-set) */
-:is(.hx-top-line,.hx-toolbar,.hx-thread-dock,.hx-panel,.hx-jev-pop,.hx-jev-note,.hx-banner,.hx-layer) :focus-visible,:is(.hx-jev-marker,.hx-mockup-chip,.hx-screen,.hx-video-mark):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
+:is(.hx-top-line,.hx-toolbar,.hx-thread-dock,.hx-panel,.hx-jev-pop,.hx-jev-note,.hx-layer) :focus-visible,:is(.hx-jev-marker,.hx-mockup-chip,.hx-screen,.hx-video-mark):focus-visible{outline:var(--ui-focus-width) solid var(--ui-focus);outline-offset:var(--ui-focus-offset)}
 /* top line (spec-page-design #top-line, compared-range #bar-flow): one fixed line on the page color over a hairline,
    holding the index link and the range bar; the body starts under it */
 .hx-top-line{position:fixed;top:0;left:0;right:0;z-index:860;box-sizing:border-box;max-height:100vh;overflow-y:auto;display:flex;align-items:flex-start;gap:var(--ui-space-3);padding:var(--ui-space-1) var(--ui-space-4);background:var(--ui-page);border-bottom:1px solid var(--ui-border);color:var(--ui-ink);font:var(--ui-text-sm)/1.4 var(--ui-font)}
@@ -3171,13 +3161,9 @@ body.hx-mockup-before .hx-directions .hx-mockup-label{display:block}
 .hx-proto-down{display:flex;flex-direction:column;gap:var(--ui-space-2);padding:var(--ui-space-5);border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-ink);font:var(--ui-text-sm)/1.4 var(--ui-font)}
 .hx-proto-down strong{font-weight:var(--ui-weight-semibold)}
 .hx-proto-down code{font:var(--ui-weight-medium) var(--ui-text-xs) var(--ui-mono);color:var(--ui-muted)}
-/* Open prototype under Prototype not reachable (#prototype-unreachable), and Reload frames in the top line
-   (#prototype-reload-control) */
+/* Open prototype under Prototype not reachable (#prototype-unreachable) */
 .hx-proto-down a{align-self:flex-start;padding:var(--ui-space-2) var(--ui-space-3);border:1px solid var(--ui-ink);border-radius:var(--ui-radius-sm);background:var(--ui-ink);color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);text-decoration:none}
 .hx-proto-lost>:not(.hx-proto-down){display:none}
-.hx-proto-reload{flex:0 0 auto;min-height:var(--ui-space-6);padding:var(--ui-space-2) var(--ui-space-3);border:none;border-radius:var(--ui-radius-sm);background:transparent;color:var(--ui-ink);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);white-space:nowrap;cursor:pointer}
-.hx-proto-reload:hover{background:var(--ui-surface-soft)}
-@media(max-width:640px){.hx-proto-reload{order:1;min-height:44px}}
 /* a held prototype route's question marks, each at its region's corner (mockups #mockup-questions-show) */
 .hx-proto-box{position:fixed;pointer-events:none;z-index:701}
 /* each round's video under the frames (mockups #round-video-show): the player, then its title, commit, and captions */
@@ -3319,8 +3305,6 @@ a.hx-jev-pop-text{text-decoration:underline;text-underline-offset:2px}
 .hx-place-notice{margin:var(--ui-space-2) 0;padding:var(--ui-space-2);border-left:3px solid var(--ui-draft);background:var(--ui-draft-soft);color:var(--ui-draft);font-size:var(--ui-text-xs);line-height:1.35}
 .hx-orphan-hint .hx-btn{margin:0}
 .hx-pin-jev{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);width:max-content;max-width:120px;color:var(--ui-resolved);background:var(--ui-resolved-soft);border:1px solid var(--ui-resolved);border-radius:var(--ui-radius-pill);padding:0 var(--ui-space-1);font:var(--ui-weight-semibold) var(--ui-text-xs)/1.4 var(--ui-font);white-space:nowrap;pointer-events:none}
-/* banner */
-.hx-banner{position:fixed;top:0;left:0;right:0;background:var(--ui-pass);color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-sm) var(--ui-font);padding:var(--ui-space-2) var(--ui-space-4);z-index:950;display:flex;gap:var(--ui-space-3);align-items:center;justify-content:center}
 /* error overlay (#error-overlay): under the top line, at most a fifth of the screen, its lines scrolling within it */
 .hx-errors{position:fixed;top:var(--hx-line-space,0px);left:0;right:0;z-index:870;box-sizing:border-box;max-height:20vh;overflow:auto;padding:var(--ui-space-2) var(--ui-space-3);background:var(--ui-error);color:var(--ui-page);font:var(--ui-text-xs)/1.4 var(--ui-mono);white-space:pre-wrap}
 .hx-errors p{margin:0;max-width:none;font:inherit;color:inherit}
@@ -3330,7 +3314,6 @@ a.hx-jev-pop-text{text-decoration:underline;text-underline-offset:2px}
 /* toast */
 .hx-toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:var(--ui-ink);color:var(--ui-page);font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);border-radius:var(--ui-radius);padding:var(--ui-space-2) var(--ui-space-4);box-shadow:0 8px 28px var(--ui-shadow);z-index:960;opacity:0;transition:opacity .25s;pointer-events:none}
 .hx-toast.show{opacity:1}
-.hx-banner button{font:var(--ui-weight-semibold) var(--ui-text-xs) var(--ui-font);border:1px solid var(--ui-page);background:transparent;color:var(--ui-page);border-radius:var(--ui-radius-sm);min-height:var(--ui-space-6);padding:var(--ui-space-2) var(--ui-space-3);cursor:pointer}
 /* host source (comment-layer #ui-from) */
 .hx-host-from{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--ui-space-1);margin-top:var(--ui-space-1);font-size:var(--ui-text-xs);color:var(--ui-muted);min-width:0}
 .hx-host-kind{font-weight:var(--ui-weight-semibold);color:var(--ui-ink)}
@@ -3424,8 +3407,6 @@ tr[data-anchor]:has(> .hx-pin[data-column]) > :has(> .hx-jev-marker){padding-rig
 .hx-jev-pop-actions .hx-btn,.hx-jev-pop-more{min-height:44px}
 .hx-rule-card-reject{min-height:44px;padding:var(--ui-space-2) 0}
 .hx-jev-pop:has(.hx-rule-card){max-width:none;padding:var(--ui-space-3)}
-.hx-banner{align-items:flex-start;flex-wrap:wrap;padding:calc(var(--ui-space-2) + env(safe-area-inset-top)) var(--ui-space-3) var(--ui-space-2);text-align:center}
-.hx-banner button{min-height:44px;padding:var(--ui-space-2) var(--ui-space-3);touch-action:manipulation}
 .hx-toast{bottom:calc(112px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px);box-sizing:border-box;text-align:center}
 .hx-layer-control{width:44px;height:44px;touch-action:manipulation}
 .hx-layer-close{width:44px;height:44px;touch-action:manipulation}
@@ -5478,28 +5459,9 @@ async function refresh() {
   renderOffline();
 }
 
-async function watchSpec() {
-  let m;
-  try {
-    if (PROTOTYPE_ROUTE) { // a prototype shows a change to its code by itself, so only the mockup file is watched
-      const answer = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' }); // (mockups #prototype-updated)
-      m = new Date(answer.headers.get('Last-Modified') || 0).getTime();
-    } else m = await state.transport.specModified();
-  } catch (_) { return; } // offline: the next poll checks
-  if (m && state.specMtime && m > state.specMtime && !document.getElementById('hx-banner')) {
-    const b = document.createElement('div');
-    b.className = 'hx-banner';
-    b.id = 'hx-banner';
-    // mockups #review-banner: the page keeps what it loaded until Reload.
-    b.innerHTML = 'Mockup updated by agent <button>Reload</button>';
-    b.querySelector('button').addEventListener('click', () => location.reload());
-    document.body.appendChild(b);
-  }
-  if (m) state.specMtime = state.specMtime || m;
-}
-
 // review-state #live-text: a spec page shows its spec's current text, read again once its version moves, with no notice
-// and nothing to press. The first read of a page that knows no version it shows names the one it loaded.
+// and nothing to press, and a mockup page its mockup's (mockups #review-banner). The first read of a page that knows no
+// version it shows names the one it loaded.
 async function followSpec() {
   if (state.specFollowing) return; // a slow read is not asked twice
   state.specFollowing = true;
@@ -5556,6 +5518,7 @@ async function showSpec(text) {
   for (const node of nodes) document.body.insertBefore(node, at);
   for (const node of state.specNodes) node.remove();
   state.specNodes = nodes;
+  if (MOCKUP_SPEC) showMockupText(fresh, nodes, text);
   if (fresh.title) document.title = fresh.title;
   for (const [key, info] of state.charts) if (!info.el.isConnected) { try { info.chart.dispose(); } catch {} state.charts.delete(key); }
   if (state.range.loaded) state.range.loaded = anchorSignatures(fresh);
@@ -5797,12 +5760,11 @@ function startLoops() {
   state.loopsStarted = true;
   status(state.transport.mode === 'fsa' ? 'connected · local folder' : 'connected · review-serve');
   refresh();
-  // review-state #live-text: a spec page follows its spec within 2 seconds of an edit; a mockup page notices one
-  const watch = MOCKUP_SPEC ? watchSpec : followSpec;
-  watch();
+  // review-state #live-text: a page follows its spec or mockup within 2 seconds of an edit (mockups #review-banner)
+  followSpec();
   setInterval(refresh, 2000);
   window.addEventListener('online', refresh);
-  setInterval(watch, MOCKUP_SPEC ? 5000 : 1000);
+  setInterval(followSpec, 1000);
   // Pins live inside anchored holders; a host framework re-rendering a holder (React
   // remounts, spec scripts rebuilding DOM) silently drops them. Redraw is idempotent.
   setInterval(() => { renderPins(); renderThreadHighlight(); }, 2000);
@@ -6264,7 +6226,7 @@ function pickDirection(d) {
  * shows, and Next TBD steps through them (#mockup-questions). Both lists show in the chrome, never as the page's own.
  */
 function mountWalkthrough() {
-  document.querySelectorAll('[data-mockup-steps],[data-mockup-questions],[data-mockup-regions],[data-mockup-directions]').forEach(el => el.classList.add('hx-mockup-markup'));
+  hideMockupMarkup();
   mockup.steps = walkthroughOf(document);
   renderStepBar();
   // #walkthrough-address: the page opens at the step its address names, else at the first.
@@ -6276,6 +6238,57 @@ function mountWalkthrough() {
   };
   mockup.stage.addEventListener('transitionend', settle);
   mockup.stage.addEventListener('animationend', settle);
+}
+
+// The mockup's lists show in the chrome, never as the page's own.
+function hideMockupMarkup() {
+  document.querySelectorAll('[data-mockup-steps],[data-mockup-questions],[data-mockup-regions],[data-mockup-directions]').forEach(el => el.classList.add('hx-mockup-markup'));
+}
+
+// #review-banner: the mockup's current text, `fresh`, shown in place once showSpec has put its body's `nodes` where the
+// page's were: its style sheets its own now, both drawn frames and each other direction's drawn again at the step showing,
+// and the walkthrough, Before and After, and Pick following it; a prototype's frames show its route as they did, at the
+// step showing (#prototype-updated). While Before shows, the frames keep the base until After.
+function showMockupText(fresh, nodes, text) {
+  const within = selector => nodes.flatMap(node => node.nodeType !== 1 ? [] : [...(node.matches(selector) ? [node] : []), ...node.querySelectorAll(selector)]);
+  const chrome = document.querySelector('style[data-hx-chrome]');
+  for (const sheet of mockup.styles) if (sheet.parentNode === document.head) sheet.remove();
+  const sheets = [...fresh.head.querySelectorAll('style, link[rel~="stylesheet"]')].map(sheet => document.head.insertBefore(document.importNode(sheet, true), chrome));
+  mockup.styles = [...sheets, ...within('style, link[rel~="stylesheet"]').filter(sheet => !sheet.closest('[data-mockup-frame]'))];
+  mockup.styles.forEach(sheet => { sheet.disabled = mockup.before; });
+  if (!PROTOTYPE_ROUTE) {
+    for (const s of mockup.slots) {
+      s.frame = within('[data-mockup-frame="' + s.viewport + '"]:not([data-direction])')[0] || null;
+      if (!mockup.before) s.fit.replaceChildren(...(s.frame ? [s.frame] : []));
+      else s.frame?.remove(); // back with After (showMockupBefore)
+    }
+    const told = directionsOf(document);
+    for (const d of mockup.dirs || []) {
+      const now = told.find(t => t.key === d.key);
+      if (now) Object.assign(d, { item: now.item, target: now.target });
+      for (const s of d.slots || []) {
+        s.fit.replaceChildren();
+        s.frame = directionFrame(d, s.viewport, '');
+        if (s.frame) s.fit.appendChild(s.frame);
+      }
+    }
+  }
+  hideMockupMarkup();
+  const showing = showingStep();
+  if (PROTOTYPE_ROUTE || !mockup.before) mockup.steps = walkthroughOf(document); // Before shows the base's walkthrough
+  renderStepBar();
+  const index = Math.max(0, stepIndex(showing && showing.name));
+  const same = Boolean(showing) && mockup.steps[index]?.name === showing.name;
+  if (PROTOTYPE_ROUTE && same) updateStepBar(); // the route is at that step already
+  else showStep(index, { still: true, keepAddress: same });
+  mockup.shown = Promise.resolve(text);
+  if (mockup.base && !PROTOTYPE_ROUTE) {
+    mockup.differs = mockupSignature(fresh) !== mockupSignature(mockup.base);
+    if (mockup.before && !mockup.differs) showMockupBefore(false);
+    renderMockupView();
+  }
+  renderPicks();
+  fitMockup();
 }
 
 // #markup-steps: a version's walkthrough in order, each step's name, its caption, the parts whose press reaches it, and
@@ -6630,7 +6643,6 @@ async function mountPrototype() {
   const at = ((answer && answer.headers.get('X-Spec-Chat-Prototype-Commit')) || '').split(' ');
   proto.at = /^[0-9a-f]{7,64}$/.test(at[0]) ? { id: at[0], working: at[1] === 'working' } : null;
   try { proto.base = /^https?:\/\//.test(named) ? new URL(named) : null; } catch (_) { proto.base = null; }
-  renderReloadFrames();
   if (!proto.base) return prototypeDown(); // none: no prototype origin, no address names it, or it does not answer
   const route = new URL(PROTOTYPE_ROUTE.replace(/^\/+/, ''), proto.base);
   for (const s of mockup.slots) {
@@ -6686,7 +6698,7 @@ async function prototypeLost() {
 }
 
 // Spec Chat holds no login: the hidden frames load the route again as the reviewer returns to the page, every few seconds
-// once Open prototype is pressed, and as Reload frames is, until one says hello (prototypeFound), as once the reviewer's
+// once Open prototype is pressed, until one says hello (prototypeFound), as once the reviewer's
 // own tab has loaded the origin it does.
 function retryFrames() {
   if (!proto.lost || document.visibilityState === 'hidden' && !proto.retry) return;
@@ -6707,25 +6719,8 @@ function prototypeFound() {
   if (mockup.step >= 0) mockup.reaching = reachStep(mockup.step);
 }
 
-// #prototype-reload-control, #prototype-reload-state: the top line's Reload frames, beside the compared range, loads both
-// frames again at the step showing, each by its own element, and does that step's actions again (#prototype-steps);
-// with the prototype not running, the page itself.
-function renderReloadFrames() {
-  const row = document.querySelector('#hx-range-bar .hx-range-row');
-  if (!row || document.getElementById('hx-proto-reload')) return;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'hx-proto-reload';
-  button.id = 'hx-proto-reload';
-  button.textContent = 'Reload frames';
-  button.addEventListener('click', () => {
-    if (proto.down) return location.reload();
-    if (proto.lost) return retryFrames();
-    reloadFrames();
-  });
-  row.insertBefore(button, document.getElementById('hx-range-change'));
-}
-
+// #prototype-reload-state: both frames loaded again at the step showing, each by its own element, that step's actions
+// done again (#prototype-steps). No control offers it (#prototype-reload-control).
 function reloadFrames() {
   for (const s of mockup.slots) if (s.frame) s.at = null;
   if (mockup.step >= 0) return void (mockup.reaching = reachStep(mockup.step));
@@ -6733,7 +6728,7 @@ function reloadFrames() {
 }
 
 // #prototype-reload-done: a thread of the mockup turned done, which the page saw happen, loads both frames again at the
-// step showing, as Reload frames does, when the route keeps no connection open through the proxy, as the page's answer
+// step showing (reloadFrames), when the route keeps no connection open through the proxy, as the page's answer
 // names now (X-Spec-Chat-Prototype-Open); a route keeping one reloads itself as its code changes (#prototype-updated).
 async function reloadOnDone() {
   if (!proto.base || proto.down || proto.lost) return;

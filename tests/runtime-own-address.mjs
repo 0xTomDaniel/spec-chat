@@ -51,7 +51,7 @@ function page({ href, base = null }) {
   assert.equal(p.SPEC_FILE, 'b.spec.html');
   assert.equal(p.REVIEW_DIR, 'docs/specs/b.spec.html.review');
   await p.transport.listEvents();
-  await p.transport.specModified();
+  await p.transport.specRead(null);
   assert.deepEqual(p.fetched, [
     'GET /api/events?dir=' + encodeURIComponent('docs/specs/b.spec.html.review'),
     'HEAD /docs/specs/b.spec.html',
@@ -192,10 +192,10 @@ function movePage({ href, base = null }) {
   assert.deepEqual(p.location.assigned, []);
 }
 
-// No location read decides what the page addresses (#served-own-address); its fragment, rewrite check, and reload stay.
+// No location read decides what the page addresses (#served-own-address); its fragment and rewrite check stay.
 {
   const reads = [...runtime.matchAll(/\blocation\.(\w+)/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(reads)].sort(), ['hash', 'href', 'reload'], 'location gives only its fragment, its href to rewrite, and reload');
+  assert.deepEqual([...new Set(reads)].sort(), ['hash', 'href'], 'location gives only its fragment and its href to rewrite');
   assert.doesNotMatch(runtime, /location\.href\s*=[^=]/, 'no script move sets the location');
 }
 
