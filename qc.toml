@@ -213,6 +213,18 @@ command = "node tests/runtime-review-index.mjs"
 browser = true
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/spool.py", "tests/runtime-review-index.mjs", "tests/fixtures/qa"]
 
+# The open index follows what it lists with no reload (review-index #index-threads-refresh): a second browser resolves QA-7's
+# thread, and a lane registers a new spec on review-sections while Find holds QA-12.
+[demo."review-index#acceptance-index-live"]
+command = "node tests/runtime-review-index-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "tests/runtime-review-index-live.mjs", "tests/fixtures/qa"]
+
+[demo."review-index#acceptance-index-live-find"]
+command = "node tests/runtime-review-index-live.mjs"
+browser = true
+covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml", "tests/runtime-review-index-live.mjs", "tests/fixtures/qa"]
+
 # The mockup page sends as written (mockups #review-chrome, #comment, #mockup-questions, #directions-pick, #prototype,
 # #round-video): drawn mockup pages, prototype mockup pages on the QA fixture, the wake on POST /api/events, and the scan.
 [demo."mockups#acceptance-comment-element"]

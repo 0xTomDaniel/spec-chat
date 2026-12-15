@@ -549,6 +549,20 @@ path = "{review-plugged}/"
 path = "{review-plugged}/"
 [nav.acceptance-index-focus]
 path = "{review}/"
+# The open index follows what it lists with no reload (review-index #index-threads-refresh), within 5 s of a change.
+# - index-live: two browsers. In the first, open the review index and read the QA-7 lane: Report filters reads
+#   "1 open · Changed". In a second browser, open that row's spec, {review}/qa-7/docs/specs/later-only.spec.html, open
+#   the review sidebar with its "Open review sidebar" button, and press Resolve on the thread's bubble. Without
+#   reloading the first browser, wait 5 s and read its QA-7 row: "1 resolved · Changed", no open count.
+# - index-live-find, on review-sections: type QA-12 into Find; only the QA-12 lane shows. Then register a new spec on
+#   another lane, as a lane's registration does: append to $QA_ROOT/serve-sections/registry.toml a copy of the main
+#   collection's later-only.spec.html row with its slug qa-20 and its id spec:qa-20::docs/specs/later-only.spec.html,
+#   written whole (to a temporary file, then renamed). Wait 5 s with no reload: Find still holds QA-12 and only the
+#   QA-12 lane shows; Escape shows QA-20 under Needs you.
+[nav.acceptance-index-live]
+path = "{review}/"
+[nav.acceptance-index-live-find]
+path = "{review-sections}/"
 
 # Find (review-index #index-find), on review-sections ({review-sections}): QA-11 holds Weekly report (report.spec.html),
 # under Needs you; QA-12 Report filters (later-only.spec.html), under In progress; Settled, closed, the main collection's
@@ -1401,6 +1415,13 @@ values = ["qa-12"]
 fixture = "spec_review_site"
 device = "phone"
 values = ["qa-12"]
+# The open index following what it lists (review-index #index-threads-refresh): the nav hints above name each step.
+[entry.criteria.acceptance-index-live]
+fixture = "spec_review_site"
+values = ["their lane is QA-7"]
+[entry.criteria.acceptance-index-live-find]
+fixture = "spec_review_site"
+values = ["qa-12", "the new spec's lane is qa-20"]
 [entry.criteria.acceptance-steady-closed]
 fixture = "spec_review_site"
 values = ["{review}/api/status"]
