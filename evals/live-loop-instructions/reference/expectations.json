@@ -98,5 +98,23 @@
         ]
       }
     ]
+  },
+  "reply-after-edits": {
+    "facts": [
+      {
+        "fact": "declared",
+        "field": "emit_reply",
+        "in": [
+          "after-edit"
+        ]
+      },
+      {
+        "fact": "declared",
+        "field": "reply_field",
+        "in": [
+          "version"
+        ]
+      }
+    ]
   }
 }
