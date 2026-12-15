@@ -1,133 +1,134 @@
 {
   "spec": "review-service.spec.html",
   "accepted_commit": "7be40b7d35f6460ba27b1a109b6ae236b2a892b5",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-join": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-lane-args": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-path": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-path-base": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-path-combined": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-restart": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-restart-port-taken": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-share-meta": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-share-meta-register": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-standalone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-standalone-public": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-standalone-no-providers": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-standalone-no-providers-wake": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-published": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-published-join": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-published-unit": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-public-base": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-https-base-loopback": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-https-base-start": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-https-base-restart": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-https-base-clear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-base-keeps": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-base-keeps-private": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-boot": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-died": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-stop": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-service-undo": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-provider-live": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-provider-unplug": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-provider-no-restart": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-env": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-env-jev": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-wake": {
@@ -138,83 +139,83 @@
       "tests": []
     },
     "acceptance-wake-none": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-wake-only": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-onboarding": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-onboarding-pending": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-onboarding-rerun": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-onboarding-one-file": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-ci-alone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-remove-stale": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-remove-stale-report": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-skip": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stale-start": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-registry-duplicate-id": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-registry-duplicate-path": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-registry-duplicate-register": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-ports-firewall": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-ports-list": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-path-docs": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-plain-path-docs-index": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-slug-reserved": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-slug-reserved-index": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-local-server": {
@@ -225,19 +226,19 @@
       "tests": []
     },
     "acceptance-local-server-alone": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-local-server-broad-root": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-session-own": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-session-default": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-session-wake": {
@@ -248,123 +249,123 @@
       "tests": []
     },
     "acceptance-session-providers": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-session-remove": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-session-onboarding": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-kept": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-unit": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-jev-read": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-jev-left": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-steady-memory": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-steady-idle": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-steady-closed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-status": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-status-paused": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull-session": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull-stopped": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull-no-answer": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull-publishes": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-published": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-commit-published": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-after-pull-commit": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-commit": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-clean": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-skill": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-onboarding": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-older-code": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-unit": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-check-every": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-prototype-origin": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-prototype-runtime-once": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-prototype-host-ask": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-prototype-write": {
@@ -410,11 +411,11 @@
       "tests": []
     },
     "acceptance-stores": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-video-seek": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

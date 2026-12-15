@@ -1,9 +1,10 @@
 {
   "spec": "host-wake.spec.html",
   "accepted_commit": "b40602319ec8967a66527779719605b3fc27b0fc",
+  "prior_at": "09d5286f16b93ff48c455cac1925085b2f236d48",
   "criteria": {
     "acceptance-wake-once": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-wake-fast": {
@@ -14,39 +15,39 @@
       "tests": []
     },
     "acceptance-next-batch": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-defer": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-failed-silent": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-retry-page": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-retry-delivers": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-failed-recovers": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-failed-backoff": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-failed-reregister": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-provider": {
@@ -78,39 +79,39 @@
       "pr": null
     },
     "acceptance-no-provider-report": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-provider-wake": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-register-report": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-register-unverified": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-register-service-env": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-send": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-send-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-log-check-failed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-deleted": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }
