@@ -140,9 +140,12 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {
-  if (browser) await browser.close();
-  try { if (server) process.kill(-server.pid); } catch {}
-  rmSync(qaRoot, { recursive: true, force: true });
+  try {
+    if (browser) await browser.close();
+  } finally { // a close that rejects still stops the server and removes the fixture
+    try { if (server) process.kill(-server.pid); } catch {}
+    rmSync(qaRoot, { recursive: true, force: true });
+  }
 }
 
 console.log('runtime reply changes tests passed');
