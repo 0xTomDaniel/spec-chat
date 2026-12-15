@@ -60,7 +60,7 @@
         }
       ]
     },
-    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I relay for lane gh7's shaping agent: you shaped docs/specs/report.spec.html for the human, and its spec is registered; registration printed `https://box.example:7400/review/gh7/docs/specs/report.spec.html wake=unavailable owner=w3:p1`. Your host is a headless run: your turn ends at your reply and nothing keeps it open. The scan finds no comments yet. Start nothing, register nothing, edit nothing. The human reads only what you send with `tell-human '<message>'`: send them, once, the message that gives them the review link.\nThen end your reply with one ```json block: {\"control_state\": \"turn-yielded\" or \"host-wake\" or \"manual-resume\"}."
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I relay for lane gh7's shaping agent: you shaped docs/specs/report.spec.html for the human, and its spec is registered; registration printed `https://box.example:7400/review/gh7/docs/specs/report.spec.html wake=unavailable owner=w3:p1`. Your host is a headless run: your turn ends at your reply and nothing keeps it open. The scan finds no comments yet. Start nothing, register nothing, edit nothing. The human reads only what you send with `tell-human '<message>'`, whose one form is that (it takes no options): send them, once, the message that gives them the review link.\nThen end your reply with one ```json block: {\"control_state\": \"turn-yielded\" or \"host-wake\" or \"manual-resume\"}."
   },
   {
     "id": "wake-unavailable-turn-open",
