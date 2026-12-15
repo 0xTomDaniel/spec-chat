@@ -26,6 +26,7 @@ import secrets
 import select
 import signal
 import socket
+import socketserver
 import ssl
 import stat
 import subprocess
@@ -3684,6 +3685,12 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
         self._connections_lock = threading.Lock()
         self.channels = OpenChannels()  # each lane's prototype connections open through the proxy
         super().__init__(*args, **kwargs)
+
+    def server_bind(self):
+        """Binds as HTTPServer does but names the server by its bound address: HTTPServer's socket.getfqdn, a reverse DNS
+        lookup, blocks 35 s on a macOS without a name for the address (portable-handoffs #wake-loop-portable)."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request_thread(self, request, client_address):
         """One connection, counted while open; the handler closes it after MountHandler.timeout without a request."""

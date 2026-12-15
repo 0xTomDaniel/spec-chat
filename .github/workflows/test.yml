@@ -33,7 +33,7 @@ jobs:
   # the runner's own python3 and sh, no just, no flock, BSD stat.
   loop-macos:
     name: waiting loop (macOS)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Waiting loop tests
@@ -41,4 +41,4 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           unset XDG_STATE_HOME XDG_CONFIG_HOME
           mkdir -p "$HOME"
-          scripts/run-tests tests/review-control-portable.py tests/review-wake-control.sh
+          scripts/run-tests tests/review-serve-bind.py tests/review-control-portable.py tests/review-wake-control.sh

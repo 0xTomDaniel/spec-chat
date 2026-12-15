@@ -3,6 +3,7 @@
 """The waiting loop (review-control.sh yielded) on what stock macOS has: no flock command, a stat refusing -c.
 
 A reviewer's comment and its hand-off are posted to a review server on a plain folder, as its page sends them."""
+import contextlib
 import json
 import os
 import shutil
@@ -45,20 +46,27 @@ def until(condition, seconds, what):
 class Served:
     """review-serve on the plain folder the reviewer's page is served from."""
 
-    def __init__(self, root, env):
+    def __init__(self, root, env, log):
         self.port = free_port()
-        self.process = subprocess.Popen((sys.executable, str(SERVER), str(root), str(self.port)), env=env,
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(log, "wb") as out:
+            # A server stuck before it listens dumps its threads' stacks on SIGABRT (faulthandler).
+            self.process = subprocess.Popen((sys.executable, "-X", "faulthandler", str(SERVER), str(root),
+                                             str(self.port)), env=env, stdout=out, stderr=subprocess.STDOUT)
 
-        def answers():
-            assert self.process.poll() is None, "review server exited"
-            try:
-                urllib.request.urlopen(self.url("/"), timeout=0.2).close()
-                return True
-            except OSError:
-                return False
+        # It prints its address once it listens; on a failure, what it printed is the reason.
+        def listening():
+            assert self.process.poll() is None, "review server exited:\n" + log.read_text()
+            return "review-serve on http://" in log.read_text()
         try:
-            until(answers, 10, "the review server")
+            until(listening, 30, "the review server to listen")
+        except AssertionError as error:
+            if self.process.poll() is None:
+                self.process.send_signal(signal.SIGABRT)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.process.wait(timeout=5)
+            self.stop()
+            raise AssertionError("%s\n%s %s; it printed:\n%s" % (error, sys.executable, sys.version,
+                                                                 log.read_text())) from None
         except BaseException:
             self.stop()
             raise
@@ -127,7 +135,7 @@ class StockMacLoopTest(unittest.TestCase):
         env = {key: value for key, value in os.environ.items() if not key.startswith("XDG_")}
         self.env = dict(env, PATH=str(stock), HOME=str(home))
         self.assertIsNone(shutil.which("flock", path=self.env["PATH"]))
-        self.server = Served(self.docs, self.env)
+        self.server = Served(self.docs, self.env, self.base / "server.log")
         self.addCleanup(self.server.stop)
 
     def loop(self, label):
