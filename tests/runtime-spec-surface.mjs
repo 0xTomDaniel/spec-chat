@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -406,21 +406,7 @@ try {
       assert.deepEqual(await bar(page), { note: 'Agent is changing this spec', controls: [] }, 'an uncommitted change holds Accept spec');
       await close();
     }
-    // #acceptance-accept-stale: every thread resolved, Accept spec offered; the agent edits the spec while the panel is
-    // open: no Accept spec, Reload to see the newest version (first, though the edit is also uncommitted).
-    {
-      const { page, close } = await visit('accept-stale', 'later-only', DESKTOP);
-      await openPanel(page);
-      await settles(page, 'Ready to accept');
-      assert.deepEqual(await bar(page), { note: 'Ready to accept', controls: ['Accept spec'] });
-      const spec = join(qaRoot, 'site/accept-stale/docs/specs/later-only.spec.html');
-      writeFileSync(spec, readFileSync(spec, 'utf8').replace('</article>', '<p data-anchor="filter-edit">The agent edits.</p>\n</article>'));
-      const later = Date.now() / 1000 + 2;
-      utimesSync(spec, later, later);
-      await settles(page, 'Reload to see the newest version');
-      assert.deepEqual(await bar(page), { note: 'Reload to see the newest version', controls: [] }, 'a newer version holds Accept spec');
-      await close();
-    }
+    // #acceptance-accept-stale, the agent editing the spec while the panel is open: runtime-live-text.mjs.
   }
 
   // reading-place #acceptance-place-restore: scrolled to a later section, a reader returns there at the same offset

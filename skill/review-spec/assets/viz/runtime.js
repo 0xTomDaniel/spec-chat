@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -80,7 +80,7 @@ function overlay(kind, msg) {
 
 /* ---------------- state ---------------- */
 const state = {
-  transport: null,       // {mode, ready, listEvents, postEvent, specModified, label}
+  transport: null,       // {mode, ready, listEvents, postEvent, specModified, specRead, label}
   events: [],            // [{actor, name, body}] sorted by name
   seenNames: new Set(),
   threads: new Map(),    // root comment id -> {id, ev, messages:[], status, latestHumanId}
@@ -114,7 +114,8 @@ const state = {
   mockupAsk: false,      // an HTTP page asks for its set, a mockup page its spec's, with each read; a page that is no spec is told so and stops
   mockupAsking: false,
   uncommitted: false,    // the service read an uncommitted change in the lane's checkout with the set (#finish-committed)
-  stale: false,          // the agent edited the spec since this page loaded: it shows no longer the newest version
+  specShown: null,       // the version of the spec text this page shows, as its transport names it (specRead)
+  specNodes: [],         // the body's nodes holding the spec text this page shows, the chrome aside (showSpec)
   mockupChips: '',       // what the drawn chips show, so a read that changes only open counts redraws none
   screenIndex: '[]',     // what the drawn Screens index shows (mockups #screen-index-live)
 };
@@ -259,6 +260,16 @@ function httpTransport() {
       if (EMBED_REVIEW_DIR) return null; // no spec file behind a live app; watchSpec stays quiet
       const r = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD' });
       return new Date(r.headers.get('Last-Modified') || 0).getTime();
+    },
+    // review-state #live-text: the spec's current text and its version, its ETag, unless it is the version `shown`;
+    // a HEAD asks first, so an unchanged spec sends no body.
+    async specRead(shown) {
+      if (EMBED_REVIEW_DIR) return null; // no spec file behind a live app
+      const tag = r => (r.headers.get('ETag') || '').replace(/^W\//, '').replace(/"/g, '') || null;
+      const head = await fetch(OWN_ADDRESS.pathname, { method: 'HEAD', cache: 'no-cache' });
+      if (!head.ok || tag(head) === shown) return null;
+      const r = await fetch(OWN_ADDRESS.pathname, { cache: 'no-cache' });
+      return r.ok ? { text: await r.text(), version: tag(r) } : null;
     },
   };
 }
@@ -648,9 +659,26 @@ function renderScreenIndex() {
 // The reader's place (currentPlace) through `change`: the block at the screen's top stays there as the page above it
 // grows or shrinks, in a browser that anchors no scroll of its own too.
 function keepReading(change) {
-  const place = currentPlace();
+  const back = holdReading();
   change();
-  goToPlace(place);
+  back();
+}
+
+// The reader's place as it stands, and the step that puts it back once the page has changed: the block at the screen's
+// top at the same offset, or, once that block is gone, the nearest surviving anchored block where it stood
+// (review-state #live-text-place).
+function holdReading() {
+  const place = currentPlace();
+  const top = pageTop();
+  const near = place ? [...document.querySelectorAll('[data-anchor]')].filter(el => el.getClientRects().length && !offView(el))
+    .map(el => ({ anchor: el.dataset.anchor, offset: Math.round(top - el.getBoundingClientRect().top) })) : [];
+  return () => {
+    if (!place || findAnchor(place.anchor)) return goToPlace(place);
+    const at = near.findIndex(p => p.anchor === place.anchor);
+    const left = near.map((p, i) => ({ p, d: Math.abs(i - at) })).filter(({ p }) => findAnchor(p.anchor));
+    left.sort((a, b) => a.d - b.d);
+    if (left.length) goToPlace(left[0].p);
+  };
 }
 
 function markIssueFocus(current, baseline) {
@@ -1060,6 +1088,13 @@ function fsaTransport() {
     async specModified() {
       if (!t.connected) return null;
       try { return (await (await root.getFileHandle(SPEC_FILE)).getFile()).lastModified; } catch { return null; }
+    },
+    // review-state #live-text: the spec file's text and its version, its time and size, unless it is the version `shown`.
+    async specRead(shown) {
+      if (!t.connected) return null;
+      const file = await (await root.getFileHandle(SPEC_FILE)).getFile();
+      const version = file.lastModified + ':' + file.size;
+      return version === shown ? null : { text: await file.text(), version };
     },
   };
   return t;
@@ -1755,7 +1790,7 @@ function acknowledgedReplyCount(threads) {
 // With open TBDs the action is TBD open once settled; until then Next TBD sits beside Hand off.
 // `browser` counts only that browser's draft threads: its Hand off hands off only its own drafts.
 // `mockupOpen`, the open threads and questions of the spec's mockups (mockupOpen): the review settles only at 0 (mockups #accept-gate).
-// `changing`, a newer version than the page shows or an uncommitted change in the lane: it settles only without
+// `changing`, an uncommitted change in the lane: it settles only without
 // (prompt-first-shaping #finish-ready).
 function reviewHandoffState(threads, openTbds = 0, browser = null, mockupOpen = 0, changing = false) {
   const values = [...threads.values()];
@@ -1810,7 +1845,7 @@ function advanceTbd(st, open) {
 
 // Open TBDs and the addressed anchor share one highlight; the addressed one keeps it while it is the address.
 function renderHighlight() {
-  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
+  const handoffState = reviewHandoffState(state.threads, openTbdCount(), state.reviewer?.browser, mockupOpen(state.mockups), state.uncommitted);
   if (COMMENT_UI) return handoffState; // the comment UI page draws on no page (shell #shell-review-actions)
   const openTbds = openTbdMarkers(document.querySelectorAll('[data-spec-tbd]'));
   const addressed = addressPlace();
@@ -1854,7 +1889,12 @@ function handoffAgentText(observation, wake, last) {
 function ingest(events, force = false) {
   let changed = force;
   for (const e of events) {
-    if (state.seenNames.has(e.actor + '/' + e.name)) continue;
+    if (state.seenNames.has(e.actor + '/' + e.name)) {
+      // review-state #live-text-place: the service places each mark on the spec's current text, so a mark follows an edit
+      const seen = e.place === undefined ? null : state.events.find(s => s.actor === e.actor && s.name === e.name);
+      if (seen && JSON.stringify(seen.place) !== JSON.stringify(e.place)) { seen.place = e.place; changed = true; }
+      continue;
+    }
     state.seenNames.add(e.actor + '/' + e.name);
     state.events.push(e);
     changed = true;
@@ -5167,7 +5207,7 @@ const sendsAsWritten = () => true;
 
 function handoff() {
   if (uiHost()) return; // a host page sends each comment as written: no Accept spec, no Hand off (comment-layer #ui-same)
-  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), state.stale || state.uncommitted);
+  const reviewed = reviewHandoffState(state.threads, openTbdCount(), state.reviewer.browser, mockupOpen(state.mockups), state.uncommitted);
   const action = pageHandoffState(reviewed);
   if (action.tbd) return nextTbd();
   if (state.handoffPosting || !action.enabled) return;
@@ -5449,17 +5489,72 @@ async function watchSpec() {
     b.className = 'hx-banner';
     b.id = 'hx-banner';
     // mockups #review-banner: the page keeps what it loaded until Reload.
-    b.innerHTML = (MOCKUP_SPEC ? 'Mockup' : 'Spec') + ' updated by agent <button>Reload</button>';
+    b.innerHTML = 'Mockup updated by agent <button>Reload</button>';
     b.querySelector('button').addEventListener('click', () => location.reload());
     document.body.appendChild(b);
-    // prompt-first-shaping #finish-current: Accept spec waits until the page shows the newest version; a plain file
-    // waits on threads and TBDs alone (#finish-plain-file).
-    if (state.transport.mode === 'http') {
-      state.stale = true;
-      renderPanel();
-    }
   }
   if (m) state.specMtime = state.specMtime || m;
+}
+
+// review-state #live-text: a spec page shows its spec's current text, read again once its version moves, with no notice
+// and nothing to press. The first read of a page that knows no version it shows names the one it loaded.
+async function followSpec() {
+  if (state.specFollowing) return; // a slow read is not asked twice
+  state.specFollowing = true;
+  try {
+    const shown = state.specShown || (state.transport.mode === 'http' ? state.version : null);
+    const read = await state.transport.specRead(shown);
+    if (!read) return;
+    if (shown) await showSpec(read.text);
+    state.specShown = read.version;
+    if (shown && state.transport.mode === 'http') state.version = read.version; // the version the page shows (#model-fields)
+  } catch (_) { /* offline: the next read follows once the service answers */
+  } finally {
+    state.specFollowing = false;
+  }
+}
+
+// review-state #live-text, #live-text-place: `text`, the spec's current text, in place of the spec the page shows, under
+// the reader (keepReading), its figures and charts drawn again and every mark following it; the chrome, an open
+// thread, the review panel, and a draft in its box stay as they were.
+async function showSpec(text) {
+  const fresh = new DOMParser().parseFromString(text, 'text/html');
+  const nodes = [...fresh.body.childNodes].map(node => document.importNode(node, true));
+  // A parsed script never runs: each of the spec's own runs again as a new one, the runtime and its islands aside.
+  for (const node of nodes) for (const old of node.nodeType === 1 ? [...(node.matches('script') ? [node] : []), ...node.querySelectorAll('script')] : []) {
+    if (old.type === 'application/spec+json' || (old.src && old.src === RUNTIME_URL)) continue;
+    const script = document.createElement('script');
+    for (const { name, value } of old.attributes) script.setAttribute(name, value);
+    script.textContent = old.textContent;
+    old.replaceWith(script);
+  }
+  const back = holdReading();
+  const at = state.specNodes.find(node => node.parentNode === document.body) || document.body.firstChild;
+  for (const node of nodes) document.body.insertBefore(node, at);
+  for (const node of state.specNodes) node.remove();
+  state.specNodes = nodes;
+  if (fresh.title) document.title = fresh.title;
+  for (const [key, info] of state.charts) if (!info.el.isConnected) { try { info.chart.dispose(); } catch {} state.charts.delete(key); }
+  if (state.range.loaded) state.range.loaded = anchorSignatures(fresh);
+  if (state.range.baseline) markIssueFocus(state.range.loaded, state.range.baseline);
+  if (state.commentMode) setCommentTargets(true);
+  state.mockupChips = '';
+  state.screenIndex = '[]';
+  renderMockupChips();
+  renderScreenIndex();
+  renderJev();
+  renderPanel();
+  renderPins();
+  renderBadges();
+  renderChoices();
+  renderHighlight();
+  await hydrateIslands();
+  adoptForeignCharts();
+  renderPins();
+  renderThreadHighlight();
+  back();
+  if (shell.held) publishPage(); // the version and questions it now shows (shell #shell-msg-publish)
+  refresh(); // the marks' places on this text
 }
 
 /* ---------------- reader's place ----------------
@@ -5541,6 +5636,7 @@ function keepPlace() {
   if (COMMENT_UI) return bootCommentUI();
   if (LAYER_SERVICE) return bootLayer();
   mountStyle();
+  state.specNodes = [...document.body.childNodes].filter(node => node.id !== 'hx-errors'); // the spec as served (showSpec)
   const restorePlace = keepPlace();
   const httpPage = !EMBED_REVIEW_DIR && ['http:', 'https:'].includes(OWN_ADDRESS.protocol);
   if (httpPage) state.versionAsked = shownVersion(); // a held page publishes the version it shows (#shell-msg-publish)
@@ -5678,10 +5774,12 @@ function startLoops() {
   state.loopsStarted = true;
   status(state.transport.mode === 'fsa' ? 'connected · local folder' : 'connected · review-serve');
   refresh();
-  watchSpec();
+  // review-state #live-text: a spec page follows its spec within 2 seconds of an edit; a mockup page notices one
+  const watch = MOCKUP_SPEC ? watchSpec : followSpec;
+  watch();
   setInterval(refresh, 2000);
   window.addEventListener('online', refresh);
-  setInterval(watchSpec, 5000);
+  setInterval(watch, MOCKUP_SPEC ? 5000 : 1000);
   // Pins live inside anchored holders; a host framework re-rendering a holder (React
   // remounts, spec scripts rebuilding DOM) silently drops them. Redraw is idempotent.
   setInterval(() => { renderPins(); renderThreadHighlight(); }, 2000);
@@ -5770,13 +5868,13 @@ function pageHandoffState(action) {
 // prompt-first-shaping #finish-current: a spec page sends each message as written, so its bar holds no Hand off: Next
 // TBD while a TBD is open, Accept spec once the spec can be accepted, and a note saying what Accept spec waits on, the
 // first that holds: its open threads and its mockups' counted, as 2 open threads (the panel lists each mockup by its
-// screen, mockups #accept-gate); Reload to see the newest version once the agent edited the spec; Agent is changing this
-// spec while the lane's checkout holds an uncommitted change; No open threads while only open TBDs or mockup questions
-// remain; Ready to accept.
+// screen, mockups #accept-gate); Agent is changing this spec while the lane's checkout holds an uncommitted change; No
+// open threads while only open TBDs or mockup questions remain; Ready to accept. The page always shows the newest
+// version (review-state #live-text), so nothing waits on a Reload.
 function specHandoffState(action) {
   const open = [...state.threads.values()].filter(thread => thread.status !== 'resolved').length
     + (state.mockups || []).reduce((sum, m) => sum + (Number.isInteger(m.open) ? m.open : 0), 0);
-  const note = open ? open + ' open thread' + (open === 1 ? '' : 's') : state.stale ? 'Reload to see the newest version'
+  const note = open ? open + ' open thread' + (open === 1 ? '' : 's')
     : state.uncommitted ? 'Agent is changing this spec' : action.finish ? 'Ready to accept' : 'No open threads';
   return { ...action, tbd: false, nextTbd: action.openTbds > 0, enabled: action.finish, note };
 }

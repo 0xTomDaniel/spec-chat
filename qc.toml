@@ -652,9 +652,19 @@ browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/jev.py", "tests/runtime-jev-page.mjs", "tests/fixtures/qa"]
 
 [demo."prompt-first-shaping#acceptance-accept-stale"]
-command = "node tests/runtime-spec-surface.mjs"
+command = "node tests/runtime-live-text.mjs"
 browser = true
-covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-spec-surface.mjs", "tests/fixtures/qa"]
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-live-text.mjs", "tests/fixtures/qa"]
+
+[demo."review-state#acceptance-agent-edit-banner"]
+command = "node tests/runtime-live-text.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-live-text.mjs", "tests/fixtures/qa"]
+
+[demo."review-state#acceptance-live-text-place"]
+command = "node tests/runtime-live-text.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-live-text.mjs", "tests/fixtures/qa"]
 
 [demo."prompt-first-shaping#acceptance-accept-uncommitted"]
 command = "node tests/runtime-spec-surface.mjs"

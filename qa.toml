@@ -256,6 +256,15 @@ path = "{review}/accept-stale/docs/specs/later-only.spec.html"
 path = "{review}/accept-uncommitted/docs/specs/later-only.spec.html"
 [nav.acceptance-accept-open-thread]
 path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
+# Live text (review-state #live-text, #live-text-place): live-text's and live-text-place's report spec, no review state;
+# the agent's edit is made while the page is open, in that collection's docs/specs/report.spec.html (reset.sh).
+# live-text: rewrite "shows totals per week." to "shows totals per week and per month."; within 2 s the page shows it,
+# with no notice and no Reload button. live-text-place: on a desktop, scroll so the Behavior section is at the top of
+# the screen, then insert a paragraph just above that section; the section stays where it was.
+[nav.acceptance-agent-edit-banner]
+path = "{review}/live-text/docs/specs/report.spec.html"
+[nav.acceptance-live-text-place]
+path = "{review}/live-text-place/docs/specs/report.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
 # viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
 # on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The
@@ -350,12 +359,12 @@ path = "{review}/choice-comment-mode/docs/specs/report.spec.html"
 # - stale-page: the agent's edit (a paragraph inserted above the export sentence) waits
 #   beside the spec and lands when this page next saves an event (tests/fixtures/qa/
 #   serve.py), so the page as loaded predates the edit. Steps: turn on Comment,
-#   select the export sentence's text, type the comment text from values, press Send. Sending
-#   brings the "Spec updated by agent" banner; its Reload button is the Then's refresh.
+#   select the export sentence's text, type the comment text from values, press Send. The page
+#   then shows the edit by itself, with no notice; a browser reload is the Then's refresh.
 # - name: four steps, all required; do not stop after the first send. 1) Turn on Comment
 #   (C), click any block, type the first value, press Send. The fixture agent answers that comment
 #   as it is sent (tests/fixtures/qa/serve.py), so the thread waits on this reviewer. 2) Reload the page
-#   (browser reload, not the banner). 3) Open that thread with its "Open thread 1" button: it shows focused.
+#   (browser reload). 3) Open that thread with its "Open thread 1" button: it shows focused.
 #   4) Type the second value in its Reply field, then press Send. Then capture the focused thread:
 #   both of this reviewer's messages and their author.
 # - typed-kept (review-state #acceptance-typed-kept): typed-kept's report spec holds no thread. Turn on Comment (C),

@@ -68,6 +68,9 @@
 # read them (prompt-first-shaping #finish-current): every thread resolved, and so too with the agent's edit uncommitted
 # in the worktree; one thread the agent answered as done.
 #
+# live-text and live-text-place hold no review state: the agent's edit to their report spec is the caller's, made while
+# the page is open (review-state #live-text, #live-text-place), so the page shows it in place where the reader is.
+#
 # The registry records a public base address, so the service, though on loopback, is public
 # and answers a page with no origin (served-pages #served-private): the test host (host.py)
 # serves the served-* collections' pages at its own address, in a frame with no origin. The review-second service's
@@ -148,6 +151,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   choice-handoff choice-comment-mode
   anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice jev-down jev-move jev-move-all
   clear-thread dismiss dismiss-reload not-a-rule bar-dirty accept-stale accept-uncommitted accept-open-thread
+  live-text live-text-place
   served-threads served-handoff served-index served-focus served-reload-handoff served-reload-outbox coverage-undeclared
   served-storage-service served-storage-return served-storage-stored served-storage-host-named
   host-draft host-starters host-handoff host-handoff-two host-reply host-live host-same-subject
