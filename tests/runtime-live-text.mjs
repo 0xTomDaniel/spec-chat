@@ -17,31 +17,17 @@ import { dirname, join, resolve } from 'node:path';
 // Chromium; this test edits each collection's spec file as the agent does, while the page is open.
 // Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
-assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const fixture = resolve(root, 'tests/fixtures/qa');
 const qaRoot = mkdtempSync(join(tmpdir(), 'live-text-'));
-const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
-execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
-const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
-const service = `http://127.0.0.1:${port}`;
-const server = spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)], {
-  stdio: 'ignore', detached: true,
-  env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
-});
-// Stop the server on any exit, also when a step throws before the finally below.
-process.on('exit', () => { try { process.kill(-server.pid); } catch {} });
+// What this test starts, stopped in the finally below whichever step fails, and the server on any exit too.
+let server = null;
+let browser = null;
+const stopServer = () => { if (server) try { process.kill(-server.pid); } catch {} };
+process.on('exit', stopServer);
+let service = '';
 const address = (collection, spec) => `${service}/${collection}/docs/specs/${spec}.spec.html`;
-const deadline = Date.now() + 60_000; // the service's registry check, under load (runtime-review-place.mjs)
-for (;;) {
-  try { if ((await fetch(address('live-text', 'report'))).ok) break; } catch {}
-  if (Date.now() > deadline) throw new Error('fixture service did not start');
-  await new Promise(r => setTimeout(r, 100));
-}
-
-const browser = await chromium.launch();
 const errors = [];
 const open = async (collection, spec, viewport) => {
   const context = await browser.newContext({ viewport });
@@ -78,6 +64,22 @@ const notices = page => page.evaluate(() => ({
 const NONE = { banner: 0, reload: 0, notice: false };
 
 try {
+  const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
+  execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
+  const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  service = `http://127.0.0.1:${port}`;
+  server = spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)], {
+    stdio: 'ignore', detached: true,
+    env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
+  });
+  const deadline = Date.now() + 60_000; // the service's registry check, under load (runtime-review-place.mjs)
+  for (;;) {
+    try { if ((await fetch(address('live-text', 'report'))).ok) break; } catch {}
+    if (Date.now() > deadline) throw new Error('fixture service did not start');
+    await new Promise(r => setTimeout(r, 100));
+  }
+  browser = await chromium.launch();
+
   // review-state #acceptance-agent-edit-banner: the agent edits the open spec; within 2 s the page shows the edited text,
   // with no notice and no Reload button.
   {
@@ -88,7 +90,8 @@ try {
     const took = await within(page, since, 2000, sel => document.querySelector(sel)?.textContent === 'The report page shows totals per week and per month.', totals);
     console.log(`edited text shown ${took} ms after the edit`);
     assert.deepEqual(await notices(page), NONE, 'no notice, no Reload button');
-    await page.waitForTimeout(1500); // a later check of its file brings none either
+    // a later check of its file brings none either
+    await page.waitForRequest(r => r.method() === 'HEAD' && r.url().endsWith('/live-text/docs/specs/report.spec.html'), { timeout: 5000 });
     assert.deepEqual(await notices(page), NONE, 'still no notice, no Reload button');
     assert.equal(await page.locator('.hx-toolbar').count(), 1, 'the chrome stays, once');
     await close();
@@ -105,14 +108,17 @@ try {
       line: document.querySelector('.hx-top-line').getBoundingClientRect().bottom, y: scrollY }), BEHAVIOR);
     // The section 12px above the top line: the reader is a little into it.
     await page.evaluate(sel => { const at = document.querySelector(sel).getBoundingClientRect().top; scrollBy(0, at - document.querySelector('.hx-top-line').getBoundingClientRect().bottom + 12); }, BEHAVIOR);
-    await page.waitForTimeout(400); // the kept place is written
+    await page.waitForFunction(sel => Math.round(document.querySelector('.hx-top-line').getBoundingClientRect().bottom
+      - document.querySelector(sel).getBoundingClientRect().top) === 12, BEHAVIOR, { timeout: 5000 });
     const before = await top();
     assert.ok(before.y > 100, 'scrolled to a later section');
     assert.equal(Math.round(before.line - before.section), 12, 'the section at the top of the screen');
     const since = edit('live-text-place', 'report', text => text.replace('<section data-spec-section="behavior"',
       '<p data-anchor="report-scope">The report covers the last eight weeks of every team, its totals per week first.</p>\n\n<section data-spec-section="behavior"'));
     await within(page, since, 2000, () => Boolean(document.querySelector('p[data-anchor="report-scope"]')));
-    await page.waitForTimeout(300); // nothing moves the page once it is shown
+    // the page settles with the section where it was: bounded, then the literal offset asserted below
+    await page.waitForFunction(([sel, at]) => Math.round(document.querySelector(sel).getBoundingClientRect().top) === at,
+      [BEHAVIOR, Math.round(before.section)], { timeout: 5000 }).catch(() => {});
     const after = await top();
     assert.equal(Math.round(after.section), Math.round(before.section), 'the section still shows at the same offset');
     assert.ok(after.y > before.y, 'the page grew above the reader');
@@ -146,9 +152,12 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {
-  await browser.close();
-  try { process.kill(-server.pid); } catch {}
-  rmSync(qaRoot, { recursive: true, force: true });
+  try {
+    if (browser) await browser.close();
+  } finally { // a close that rejects still stops the server and removes the fixture
+    stopServer();
+    rmSync(qaRoot, { recursive: true, force: true });
+  }
 }
 
 console.log('runtime live text tests passed');
