@@ -29,7 +29,9 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from listen import Server
 
 # A frame with no origin: everything a review page needs, never allow-same-origin.
 SANDBOX = "allow-scripts allow-forms allow-popups"
@@ -129,7 +131,7 @@ def main(argv):
         raise SystemExit("usage: host.py <service-url>... <port>")
     *services, port = argv
     Handler.services = tuple("%s://%s" % (url.scheme, url.netloc) for url in map(urllib.parse.urlsplit, services))
-    server = ThreadingHTTPServer(("127.0.0.1", int(port)), Handler)
+    server = Server(("127.0.0.1", int(port)), Handler)
     server.serve_forever()
 
 

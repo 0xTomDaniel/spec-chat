@@ -25,7 +25,7 @@ import select
 import struct
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -291,4 +291,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+    from listen import Server  # run as a script; qa-fixture-review-state.py loads this file for its pages
+
+    Server(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()

@@ -38,8 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Waiting loop tests
         run: |
-          command -v python3; python3 --version; time python3 -c 'import socket; print(socket.gethostname(), socket.getfqdn("127.0.0.1"))'
           export HOME="$RUNNER_TEMP/home"
           unset XDG_STATE_HOME XDG_CONFIG_HOME
           mkdir -p "$HOME"
-          scripts/run-tests tests/review-control-portable.py tests/review-wake-control.sh
+          scripts/run-tests tests/review-serve-bind.py tests/review-control-portable.py tests/review-wake-control.sh
