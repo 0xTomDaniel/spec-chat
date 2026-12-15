@@ -29,10 +29,10 @@ const NOTICE = 'No agent is watching. After you comment, tell the agent in its c
 const fixture = resolve(root, 'tests/fixtures/qa');
 const qaRoot = mkdtempSync(join(tmpdir(), 'no-agent-'));
 const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
-execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
 const freePort = () => new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const boxEnv = { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' };
-// Every process this test starts, each its own process group, stopped on any exit, also when a step throws.
+// Every process this test starts, each its own process group, stopped on any exit, also when a step throws; the
+// browser and the state root too, from the reset on (the finally at the end).
 const started = [];
 const start = (command, args) => {
   const child = spawn(command, args, { stdio: 'ignore', detached: true, env: boxEnv });
@@ -41,46 +41,49 @@ const start = (command, args) => {
 };
 const stop = child => { try { process.kill(-child.pid); } catch {} };
 process.on('exit', () => started.forEach(stop));
-
-const unwatchedPort = await freePort();
-start('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve-unwatched/registry.toml'), String(unwatchedPort)]);
-const plainPort = await freePort();
-start('python3', [resolve(root, 'skill/review-spec/assets/review-serve.py'), join(qaRoot, 'site/no-owner/docs'), String(plainPort)]);
-const address = collection => `http://127.0.0.1:${unwatchedPort}/${collection}/docs/specs/report.spec.html`;
-const PLAIN = `http://127.0.0.1:${plainPort}/specs/report.spec.html`;
-const deadline = Date.now() + 60_000; // the service's registry check, under load (runtime-review-place.mjs)
-for (const url of [address('no-watch'), PLAIN]) {
-  for (;;) {
-    try { if ((await fetch(url)).ok) break; } catch {}
-    if (Date.now() > deadline) throw new Error('review service did not start: ' + url);
-    await new Promise(r => setTimeout(r, 100));
-  }
-}
-
-const browser = await chromium.launch();
-const errors = [];
-const DESKTOP = { width: 1280, height: 800 }, PHONE = { width: 390, height: 844 };
-const open = async (url, viewport = DESKTOP) => {
-  const context = await browser.newContext({ viewport });
-  const page = await context.newPage();
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(url);
-  await page.waitForFunction(() => /^· /.test(document.getElementById('hx-agent')?.textContent || ''));
-  return { page, close: () => context.close() };
-};
-const head = page => page.evaluate(() => document.querySelector('.hx-panel-head').textContent);
-const openPanel = async page => { await page.click('#hx-dock-open'); await page.waitForSelector('.hx-panel.open'); };
-const TOTALS = 'p[data-anchor="report-totals"]';
-const send = async (page, text) => {
-  await page.click('#hx-mode');
-  await page.click(TOTALS);
-  await page.fill('.hx-composer textarea', text);
-  await page.click('.hx-composer [data-act=save]');
-};
-const receipt = (page, text) => page.evaluate(text => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
-  .find(t => t.querySelector(':scope > .hx-msg .hx-text')?.textContent === text)?.querySelector('.hx-receipt')?.textContent ?? null, text);
+let browser = null;
 
 try {
+  execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'inherit' });
+
+  const unwatchedPort = await freePort();
+  start('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve-unwatched/registry.toml'), String(unwatchedPort)]);
+  const plainPort = await freePort();
+  start('python3', [resolve(root, 'skill/review-spec/assets/review-serve.py'), join(qaRoot, 'site/no-owner/docs'), String(plainPort)]);
+  const address = collection => `http://127.0.0.1:${unwatchedPort}/${collection}/docs/specs/report.spec.html`;
+  const PLAIN = `http://127.0.0.1:${plainPort}/specs/report.spec.html`;
+  const deadline = Date.now() + 60_000; // the service's registry check, under load (runtime-review-place.mjs)
+  for (const url of [address('no-watch'), PLAIN]) {
+    for (;;) {
+      try { if ((await fetch(url)).ok) break; } catch {}
+      if (Date.now() > deadline) throw new Error('review service did not start: ' + url);
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+
+  browser = await chromium.launch();
+  const errors = [];
+  const DESKTOP = { width: 1280, height: 800 }, PHONE = { width: 390, height: 844 };
+  const open = async (url, viewport = DESKTOP) => {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.goto(url);
+    await page.waitForFunction(() => /^· /.test(document.getElementById('hx-agent')?.textContent || ''));
+    return { page, close: () => context.close() };
+  };
+  const head = page => page.evaluate(() => document.querySelector('.hx-panel-head').textContent);
+  const openPanel = async page => { await page.click('#hx-dock-open'); await page.waitForSelector('.hx-panel.open'); };
+  const TOTALS = 'p[data-anchor="report-totals"]';
+  const send = async (page, text) => {
+    await page.click('#hx-mode');
+    await page.click(TOTALS);
+    await page.fill('.hx-composer textarea', text);
+    await page.click('.hx-composer [data-act=save]');
+  };
+  const receipt = (page, text) => page.evaluate(text => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+    .find(t => t.querySelector(':scope > .hx-msg .hx-text')?.textContent === text)?.querySelector('.hx-receipt')?.textContent ?? null, text);
+
   // host-wake #acceptance-no-provider: no wake provider, no loop; the panel's head reads the notice.
   {
     const { page, close } = await open(address('no-watch'));
@@ -130,17 +133,26 @@ try {
   {
     const { page, close } = await open(address('no-watch'));
     await send(page, 'sent with no agent watching');
-    await page.waitForFunction(() => document.querySelector('.hx-panel.open'));
-    const until = Date.now() + 61_000;
-    let checks = 0;
-    while (Date.now() < until) {
-      const now = { receipt: await receipt(page, 'sent with no agent watching'), notice: (await head(page)).includes(NOTICE) };
-      if (checks === 0 && now.receipt !== 'Sent') { await page.waitForTimeout(200); continue; } // its save lands first
-      assert.deepEqual(now, { receipt: 'Sent', notice: true }, `receipt Sent and the notice, ${Math.round((until - Date.now()) / 1000)} s left`);
-      checks += 1;
-      await page.waitForTimeout(1000);
-    }
-    assert.ok(checks >= 55, `held the whole minute (${checks} checks)`);
+    const TEXT = 'sent with no agent watching';
+    // Its save lands: the receipt Sent, the notice in the head.
+    await page.waitForFunction(([text, notice]) => [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+      .find(t => t.querySelector(':scope > .hx-msg .hx-text')?.textContent === text)?.querySelector('.hx-receipt')?.textContent === 'Sent'
+      && document.querySelector('.hx-panel-head').textContent.includes(notice), [TEXT, NOTICE]);
+    // From then, every change the page makes is checked as it happens: the first that leaves the receipt other than
+    // Sent or the head without the notice is kept, and the wait ends on it, or once the minute is over.
+    await page.evaluate(([text, notice]) => {
+      const now = () => ({ receipt: [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')]
+        .find(t => t.querySelector(':scope > .hx-msg .hx-text')?.textContent === text)?.querySelector('.hx-receipt')?.textContent ?? null,
+        head: document.querySelector('.hx-panel-head').textContent });
+      const held = window.noAgentHeld = { since: Date.now(), broken: null };
+      new MutationObserver(() => {
+        const seen = now();
+        if (!held.broken && (seen.receipt !== 'Sent' || !seen.head.includes(notice))) held.broken = seen;
+      }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+    }, [TEXT, NOTICE]);
+    await page.waitForFunction(() => window.noAgentHeld.broken || Date.now() - window.noAgentHeld.since >= 60_000, null, { timeout: 75_000, polling: 1000 });
+    assert.equal(await page.evaluate(() => window.noAgentHeld.broken), null, 'receipt Sent and the notice, the whole minute');
+    assert.deepEqual({ receipt: await receipt(page, TEXT), notice: (await head(page)).includes(NOTICE) }, { receipt: 'Sent', notice: true }, 'and at its end');
     assert.doesNotMatch(await head(page), /automatic wake did not occur/, 'no timeout message');
     await close();
   }
@@ -169,9 +181,12 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
 } finally {
-  await browser.close();
-  started.forEach(stop);
-  rmSync(qaRoot, { recursive: true, force: true });
+  try {
+    if (browser) await browser.close();
+  } finally {
+    started.forEach(stop);
+    rmSync(qaRoot, { recursive: true, force: true });
+  }
 }
 
 console.log('runtime no-agent tests passed');
