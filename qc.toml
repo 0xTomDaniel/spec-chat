@@ -935,3 +935,18 @@ covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js
 command = "node tests/runtime-no-agent.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."served-pages#acceptance-served-location"]
+command = "node tests/runtime-own-address.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "tests/runtime-own-address.mjs", "tests/fixtures/qa/base/docs/specs/report.spec.html"]
+
+[demo."served-pages#acceptance-direct-rewrite"]
+command = "node tests/runtime-own-address.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "tests/runtime-own-address.mjs", "tests/fixtures/qa/base/docs/specs/report.spec.html"]
+
+[demo."served-pages#acceptance-served-move"]
+command = "node tests/runtime-own-address.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "tests/runtime-own-address.mjs", "tests/fixtures/qa/base/docs/specs/report.spec.html"]
