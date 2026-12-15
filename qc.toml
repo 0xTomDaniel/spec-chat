@@ -843,3 +843,38 @@ covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/
 [demo."review-index#acceptance-index-find-title"]
 covers = ["skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/viz/runtime.js", "design-set.toml",
   "tests/fixtures/qa", "tests/runtime-review-index.mjs"]
+
+[demo."host-wake#acceptance-no-provider"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-box"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-phone"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-unregistered"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-no-watch-sent"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-watch-loop"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
+
+[demo."host-wake#acceptance-watch-loop-sent"]
+command = "node tests/runtime-no-agent.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/assets/control.py", "tests/runtime-no-agent.mjs", "tests/fixtures/qa"]
