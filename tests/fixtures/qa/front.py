@@ -12,7 +12,9 @@ usage: front.py <review service address> <port>
 import html
 import http.client
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from listen import Server
 from urllib.parse import parse_qs, quote, urlsplit
 
 COOKIE = "front-login=yes"
@@ -91,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     upstream, port = sys.argv[1], int(sys.argv[2])
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = Server(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.upstream = upstream
     server.serve_forever()

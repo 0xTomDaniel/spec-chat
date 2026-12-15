@@ -26,6 +26,7 @@ import secrets
 import select
 import signal
 import socket
+import socketserver
 import ssl
 import stat
 import subprocess
@@ -57,13 +58,14 @@ except ModuleNotFoundError:
     spec_chat_state = _jev_module.spec_chat_state
     _utc_now = _jev_module._now
 try:
-    from place import resolve_events
+    from place import Document, read_version, resolve_events
 except ModuleNotFoundError:
     import importlib.util
     _place_spec = importlib.util.spec_from_file_location("review_serve_place", os.path.join(os.path.dirname(__file__), "place.py"))
     _place_module = importlib.util.module_from_spec(_place_spec)
     _place_spec.loader.exec_module(_place_module)
     resolve_events = _place_module.resolve_events
+    Document, read_version = _place_module.Document, _place_module.read_version
 
 try:
     import spool
@@ -72,6 +74,13 @@ except ModuleNotFoundError:
     _spool_spec = importlib.util.spec_from_file_location("review_serve_spool", os.path.join(os.path.dirname(__file__), "spool.py"))
     spool = importlib.util.module_from_spec(_spool_spec)
     _spool_spec.loader.exec_module(spool)
+try:
+    import control
+except ModuleNotFoundError:
+    import importlib.util
+    _control_spec = importlib.util.spec_from_file_location("review_serve_control", os.path.join(os.path.dirname(__file__), "control.py"))
+    control = importlib.util.module_from_spec(_control_spec)
+    _control_spec.loader.exec_module(control)
 
 
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,62}\Z")
@@ -106,6 +115,8 @@ SCOPE_ROW_FIELDS = ("id", "slug", "owner", "checker", "cursor_name")
 # A criterion ID, project/<project-id>::<spec path>#<anchor> (criterion-evidence #read-spec-id).
 SPEC_SUBJECT_RE = re.compile(r"project/([^/:]+)::([^#]+\.spec\.html)#(.+)")
 STAGES_HEADER = "X-Spec-Chat-Stages"  # an events answer's lanes' stages (threads #stage-tag-source)
+WATCHING_HEADER = "X-Spec-Chat-Watching"  # an events answer's yes or no: whether an agent is watching (host-wake #wake-watching)
+LOOP_CURSOR = ".cursor-owner"  # the waiting loop's cursor where no row names one (watch-specs.sh's default)
 LANES_ASKED = 8  # the most lanes a page's read names for their stages; its items and threads name one or two
 # How long one review facts ask for a lane set's stages serves every events read of those lanes, every page's: pages read
 # every 2 s, and a lane's stage moves at its gates, far apart (threads #stage-tag-source).
@@ -1473,6 +1484,94 @@ _ROW_CACHE = {}
 INDEX_ROW_READERS = 8
 # A ref base can move under an unchanged key; only a full commit id is cacheable.
 _COMMIT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# How often the open index asks for itself again: a change shows within 5 seconds (review-index #index-threads-refresh).
+INDEX_FOLLOW_MS = 2000
+# The open index's own script (review-index #index-threads-refresh): it follows what it lists with no reload. While shown, it
+# asks the index's own address again, with the ETag of the answer it last took, and once the listing moves shows the new
+# one in place: Find's text, an open Settled, the row at the screen's top where it was, and keyboard focus all kept.
+# Find is the design set's script, the one before it, run again over the new listing, its field the listing's one input;
+# its pageshow listener is the latest run's alone.
+_INDEX_FOLLOW = r"""(() => {
+  const main = document.querySelector("main");
+  const find = document.currentScript.previousElementSibling;  // the set's Find, just before
+  let shown = main.innerHTML;
+  let etag = null;
+  let asking = false;
+  let pageshow = null;
+  addEventListener("pageshow", (event) => pageshow && pageshow(event));
+  const runFind = () => new Function("addEventListener", find.textContent)((type, listener) => {
+    if (type === "pageshow") pageshow = listener;
+    else addEventListener(type, listener);
+  });
+  // What an element is across two listings: a row, a lane, a part, Settled, a link, Find.
+  const lane = (el) => el.closest("section.lane")?.getAttribute("aria-label") || "";
+  const name = (el) => {
+    if (el.matches("li.spec")) return "row " + lane(el) + " " + (el.querySelector("a.title")?.getAttribute("href") || el.querySelector(".title").textContent);
+    if (el.matches("a.title")) return "title " + lane(el) + " " + el.getAttribute("href");
+    if (el.matches("a.proof")) return "proof " + lane(el);
+    if (el.matches("section.lane, nav.part")) return el.tagName + " " + el.getAttribute("aria-label");
+    if (el.matches("details.settled")) return "settled";
+    if (el.matches("details.settled > summary")) return "summary";
+    if (el.matches("input")) return "find";
+    return el.matches("header") ? "header" : null;
+  };
+  const named = (selector, key) => key && [...main.querySelectorAll(selector)].find((el) => name(el) === key);
+  const PLACES = "header, nav.part, section.lane, li.spec, details.settled";
+  const FOCUSES = "a, summary, input";
+  const show = (fresh) => {
+    const field = main.querySelector("input");
+    const typed = field ? field.value : "";
+    const active = main.contains(document.activeElement) ? document.activeElement : null;
+    const focus = active && name(active);
+    const range = active && active === field ? [field.selectionStart, field.selectionEnd, field.selectionDirection] : null;
+    // Find emptied first, so Settled reads as the reader left it, not as Find opened it.
+    if (typed) {
+      field.value = "";
+      field.dispatchEvent(new Event("input"));
+    }
+    const open = main.querySelector("details.settled")?.open;
+    const place = [...main.querySelectorAll(PLACES)].reverse().find((el) => el.checkVisibility() && el.getBoundingClientRect().top <= 0)
+      || main.querySelector("header");
+    const at = place && [name(place), place.getBoundingClientRect().top];
+    main.replaceChildren(...fresh.childNodes);
+    const settled = main.querySelector("details.settled");
+    if (settled && open) settled.open = true;
+    if (main.querySelector("input")) runFind();
+    const input = main.querySelector("input");
+    if (input && typed) {
+      input.value = typed;
+      input.dispatchEvent(new Event("input"));
+    }
+    const again = at && named(PLACES, at[0]);
+    if (again) scrollBy(0, again.getBoundingClientRect().top - at[1]);
+    const target = named(FOCUSES, focus);
+    if (target) {
+      target.focus({ preventScroll: true });
+      if (range && target === input) input.setSelectionRange(...range);
+    }
+  };
+  const ask = async () => {
+    if (document.hidden || asking) return;
+    asking = true;
+    try {
+      const answer = await fetch(location.href.split("#")[0], { cache: "no-store", headers: etag ? { "If-None-Match": etag } : {} });
+      if (answer.status !== 200) return;
+      const text = await answer.text();
+      etag = answer.headers.get("ETag");
+      const fresh = new DOMParser().parseFromString(text, "text/html").querySelector("main");
+      if (fresh && fresh.innerHTML !== shown) {
+        shown = fresh.innerHTML;
+        show(fresh);
+      }
+    } catch {
+      // Offline or the service restarting: the next ask tries again.
+    } finally {
+      asking = false;
+    }
+  };
+  setInterval(ask, INDEX_FOLLOW_MS);
+  document.addEventListener("visibilitychange", ask);
+})();""".replace("INDEX_FOLLOW_MS", str(INDEX_FOLLOW_MS))
 
 
 _HOST_BRIDGE_END = "/* ---------------- end host bridge ---------------- */"
@@ -1841,6 +1940,105 @@ def _store_version(review, root, body):
             _write_once(directory, name, body)
 
 
+def reply_version(review: str) -> str | None:
+    """The version an agent reply written now in the spool `review` carries (review-state #model-fields-reply): the page
+    beside it as it is served now, the agent's edits made, kept as a version as a served page is (_store_version). None
+    for a spool with no spec page or drawn mockup beside it: hosted threads, or a prototype mockup's (#prototype-marks)."""
+    review = os.path.abspath(review).rstrip(os.sep)
+    page = review[:-len(".review")] if review.endswith(".review") else ""
+    if not (page.endswith(".spec.html") or (page.endswith(MOCKUP_SUFFIX) and _mockup_page(page)[5] is None)):
+        return None
+    try:
+        body = _share_meta(Path(page).read_bytes(), page)
+    except OSError:
+        return None
+    _store_version(review, os.path.dirname(review), body)
+    return hashlib.sha256(body).hexdigest()
+
+
+# review-state #reply-changes: each reply's changed passages, derived at each read and never stored. Versions never
+# change, so the passages between two are kept, for this many pairs, the least recently read dropped first.
+_PASSAGE_CHANGES = collections.OrderedDict()
+_PASSAGE_CHANGES_LOCK = threading.Lock()
+PASSAGE_CHANGES_HELD = 256
+HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+ANCHOR_ATTRIBUTE_RE = re.compile(r"""\sdata-anchor\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def _passages(text: str) -> dict[str, tuple[str, str]]:
+    """Anchor -> (own text, section name) of each anchored block of one spec text: its visible text, whitespace
+    collapsed, less that of the anchored blocks inside it, and the heading of the nearest block holding it, itself
+    first, that has one."""
+    document = Document(text)
+    spans = sorted((element.start, element.end) for element in document.blocks.values())
+    result = {}
+    for anchor, element in document.blocks.items():
+        inner = [(start, end) for start, end in spans if element.start <= start and end <= element.end
+                 and (start, end) != (element.start, element.end)]
+        own = "".join(char for at, _, char in document._chars(element.start, element.end)
+                      if not any(start <= at < end for start, end in inner))
+        section, holder = None, element
+        while holder is not None and section is None:
+            heading = next((child for child in holder.children if child.tag in HEADINGS), None)
+            section = heading and " ".join(document.visible(heading.start, heading.end).split())
+            holder = holder.parent
+        result[anchor] = (" ".join(own.split()), section or anchor)
+    return result
+
+
+def _changed_passages(review: str, asked: str, answered: str) -> list[tuple[str, str]] | None:
+    """[(anchor, section)] of each anchored block whose own text differs between versions `asked` and `answered`, in
+    the answered text's order, then those only the asked text holds; None while the spool keeps either text unread."""
+    key = (asked, answered)
+    with _PASSAGE_CHANGES_LOCK:
+        if key in _PASSAGE_CHANGES:
+            _PASSAGE_CHANGES.move_to_end(key)
+            return _PASSAGE_CHANGES[key]
+    texts = [read_version(review, version) for version in key]
+    if None in texts:
+        return None
+    try:
+        before, after = (_passages(text) for text in texts)
+    except Exception as error:  # an unparsable version lists nothing, and never fails the read
+        print("review-serve: no changed passages for %s: %r" % (review, error), file=sys.stderr, flush=True)
+        before = after = {}
+    changes = [(anchor, after[anchor][1]) for anchor in after if before.get(anchor, (None,))[0] != after[anchor][0]]
+    changes += [(anchor, before[anchor][1]) for anchor in before if anchor not in after]
+    with _PASSAGE_CHANGES_LOCK:
+        _PASSAGE_CHANGES[key] = changes
+        while len(_PASSAGE_CHANGES) > PASSAGE_CHANGES_HELD:
+            _PASSAGE_CHANGES.popitem(last=False)
+    return changes
+
+
+def reply_changes(review: str, events: list[dict]) -> list[dict]:
+    """Set `changes` on each agent reply in `events` whose human message and itself carry versions the spool `review`
+    keeps (review-state #reply-changes): [{anchor, section, removed}], removed when the current page beside the spool
+    has no such block, so it leads nowhere (#reply-changes-shown). `events` are spool.read_events' reading, the edge where
+    the spool is parsed; their bodies are read by key, as resolve_events reads them, since these assets run on the
+    standard library alone (README, watch-specs.sh) and carry no schema library."""
+    bodies = {event["body"].get("id"): event["body"] for event in events if isinstance(event.get("body"), dict)}
+    current = None
+    for event in events:
+        body = event.get("body")
+        if event.get("actor") != "agent" or not isinstance(body, dict) or body.get("event") != "reply":
+            continue
+        asked = bodies.get(body.get("respondsTo")) or {}
+        if asked.get("actor") != "human" or not asked.get("version") or not body.get("version"):
+            continue
+        changes = _changed_passages(review, asked["version"], body["version"])
+        if changes is None:
+            continue
+        if current is None:
+            try:
+                current = {a or b for a, b in ANCHOR_ATTRIBUTE_RE.findall(Path(review[:-len(".review")]).read_text("utf-8"))}
+            except (OSError, UnicodeDecodeError):
+                current = set()
+        event["changes"] = [{"anchor": anchor, "section": section, "removed": anchor not in current}
+                            for anchor, section in changes]
+    return events
+
+
 def _wake_review(resource):
     """The spool a wake target watches: a spec row's beside its spec, a mockup's beside it, or a scope's hosted
     threads."""
@@ -1956,6 +2154,24 @@ def wake_reason(step, code, error):
     return reason if len(reason) <= WAKE_REASON_CHARS else reason[:WAKE_REASON_CHARS - 1] + "\u2026"
 
 
+def loop_holds(root, cursor):
+    """Whether a waiting loop holds the control claim on its review root and cursor, read by trying the claim, never
+    taking it from its owner (portable-handoffs #wake-ownership)."""
+    try:
+        return control.held(root, cursor)
+    except OSError:  # no claim can be tried here: none is held
+        return False
+
+
+def agent_watching(state_dir, wake, owner, claims):
+    """host-wake #wake-watching: an agent watches a page when its wake state, the X-Spec-Chat-Wake value or None while no
+    batch waits, is other than unavailable (a row with an owner, under a wake provider), or a waiting loop holds one of
+    its claims, each a (review root, cursor). Read at each ask; nothing is stored."""
+    if owner and (wake.split(";")[0] != "unavailable" if wake else wake_provider(state_dir) is not None):
+        return True
+    return any(loop_holds(root, cursor) for root, cursor in claims)
+
+
 class WakeController:
     """Wake each registry row's owner pane once per unchanged hand-off batch, retrying while it fails."""
 
@@ -2054,6 +2270,10 @@ class WakeController:
         commands = wake_provider(self.server.state_dir)
         if commands is None:
             row["failures"] = 0
+            # host-wake #wake-watch-delivered: a batch waiting while a waiting loop holds the claim reached that loop.
+            if loop_holds(resource.get("narrow_root") or resource["review"], resource["cursor_name"]):
+                row["sent"] = True
+                return "sent", ""
             return "unavailable", ""
         if row["failures"] >= WAKE_FAILED_ATTEMPTS and now < row["due"]:  # failed, backing off: no attempt this poll
             return "failed", row["last"][2]
@@ -2241,7 +2461,7 @@ class MountHandler(SimpleHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", self.cross_origin)
             self.send_header("Access-Control-Expose-Headers",
                              "ETag, X-Spec-Chat-Wake, X-Spec-Chat-Shells, X-Spec-Chat-Commit, X-Spec-Chat-Prototype, "
-                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER)
+                             "X-Spec-Chat-Prototype-Open, " + STAGES_HEADER + ", " + WATCHING_HEADER)
             self.send_header("Vary", "Origin")
         super().end_headers()
 
@@ -2465,8 +2685,9 @@ main { padding: var(--ui-space-5) var(--ui-space-4); }
 }
 %s</style></head><body><main>%s%s</main><script>%s
 listenHost();
-</script><script>%s</script></body></html>''' % (tokens, ui_find.get("find.css", ""), top, listing, _host_bridge(runtime),
-                                                 ui_find.get("find.js", ""))).encode("utf-8")
+</script><script>%s</script><script>%s</script></body></html>''' % (
+            tokens, ui_find.get("find.css", ""), top, listing, _host_bridge(runtime), ui_find.get("find.js", ""),
+            _INDEX_FOLLOW)).encode("utf-8")
         self._send_body(body, "text/html; charset=utf-8")
 
     def _resolve_path(self, path, *, spec_only=False, mockups=False):
@@ -2638,7 +2859,14 @@ listenHost();
                           if event["actor"] == "human" and isinstance(event["body"], dict)
                           and event["body"].get("event") == "handoff")
         result.sort(key=lambda event: event["name"])
-        return self._json({"events": result, "stores": named}, headers=_stages_header(lane, wait_stages()))
+        # host-wake #wake-watching: the scope's hosted threads wake its owner; a waiting loop on any of its rows watches.
+        scoped = [row for row in rows if row.get("slug") == scope]
+        claims = [(row.get("narrow_root") or os.path.join(hosting, "comments", scope), row["cursor_name"])
+                  for row in scoped if row.get("cursor_name") and (row.get("narrow_root") or hosting)]
+        watching = agent_watching(self.server.state_dir, self.server.wake_controller.status("comments:" + scope),
+                                  any(row.get("owner") for row in scoped), claims)
+        return self._json({"events": result, "stores": named},
+                          headers={**_stages_header(lane, wait_stages()), WATCHING_HEADER: "yes" if watching else "no"})
 
     def _events(self, query):
         if "scope" in query:
@@ -2655,9 +2883,14 @@ listenHost();
             return self._json({"error": "unsafe spool path"}, 400)
         events.sort(key=lambda event: event["name"])
         resolve_events(review[:-len(".review")], events)
+        reply_changes(review, events)
         target = mockup_target_id(mount["id"], page) if mount.get("spec") and page != mount["spec"] else mount.get("id")
         wake = self.server.wake_controller.status(target)
         headers = {"X-Spec-Chat-Wake": wake} if wake else {}
+        # host-wake #wake-watching: a page served with no registered owner has no wake, so only a waiting loop watches it.
+        claim = (mount["narrow_root"], mount.get("cursor_name") or LOOP_CURSOR)
+        watching = agent_watching(self.server.state_dir, wake, mount.get("owner"), [claim])
+        headers[WATCHING_HEADER] = "yes" if watching else "no"
         headers.update(_stages_header(lane, wait_stages()))
         return self._json(events, headers=headers)
 
@@ -3452,6 +3685,12 @@ class ReviewThreadingHTTPServer(ThreadingHTTPServer):
         self._connections_lock = threading.Lock()
         self.channels = OpenChannels()  # each lane's prototype connections open through the proxy
         super().__init__(*args, **kwargs)
+
+    def server_bind(self):
+        """Binds as HTTPServer does but names the server by its bound address: HTTPServer's socket.getfqdn, a reverse DNS
+        lookup, blocks 35 s on a macOS without a name for the address (portable-handoffs #wake-loop-portable)."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def process_request_thread(self, request, client_address):
         """One connection, counted while open; the handler closes it after MountHandler.timeout without a request."""

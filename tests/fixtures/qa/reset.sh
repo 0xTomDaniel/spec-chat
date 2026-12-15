@@ -70,6 +70,18 @@
 #
 # live-text and live-text-place hold no review state: the agent's edit to their report spec is the caller's, made while
 # the page is open (review-state #live-text, #live-text-place), so the page shows it in place where the reader is.
+# reply-changes holds a comment the agent answered after rewriting a paragraph in another section, far below it; live-reply
+# and live-done a sent comment the caller answers as the agent while its thread is open (spools.py REPLY_CHANGES; review-state
+# #reply-changes, #live-agent).
+# live-text-held and live-text-lands hold none either: the caller rewrites a block while a comment is placed on another
+# (#live-text-hold). live-text-thread holds Papaya's sent comment on the export sentence, which the caller rewrites
+# while its thread is open (spools.py). accept-follows is accept-uncommitted's lane, whose uncommitted edit the caller
+# commits while the review panel is open (prompt-first-shaping #finish-live).
+#
+# The serve-unwatched registry has no wake provider (host-wake #wake-watching): no-watch's owner runs no waiting loop, so
+# its pages read the no-agent notice; watch-loop's owner is the caller's waiting loop (review-control.sh yielded on
+# watch-loop/docs and .cursor-qa, its row's), and while it holds the claim an agent is watching. no-owner is registered
+# nowhere: a review server serving its docs folder has no registered owner, so only a waiting loop watches it.
 #
 # The registry records a public base address, so the service, though on loopback, is public
 # and answers a page with no origin (served-pages #served-private): the test host (host.py)
@@ -107,10 +119,12 @@
 # and 03 Export dialog, new since it; their cards, avatars, and totals are the repo's fixture data,
 # fixtures/weekly-totals.json. The repo pins the shared design set (spec-chat's design-set.toml, copied into its base),
 # and each mockup's styles are that set's tokens by name and value. spools.py seeds their threads on the spec's and the
-# Report page mockup's spools; in mockup-agent-edit and mockup-mark-follows the agent's edit to that mockup lands once the
+# Report page mockup's spools; in mockup-mark-follows the agent's edit to that mockup lands once the
 # open page first checks its file (serve.py). qa-13 to qa-15 are lanes, so the review index shows them as lanes.
 # The walkthrough collections (mockup-step*, mockup-question*) add screens with walkthroughs to that set, new since the
-# base, and mockup-questions and mockup-question-* their questions (spools.py WALKTHROUGHS). In next-screen-one the set
+# base, and mockup-questions and mockup-question-* their questions (spools.py WALKTHROUGHS); mockup-live-step holds no
+# review state: the agent's edit to its Team panel is the caller's, made while the page is open at a step (mockups
+# #review-banner), so the frames show it there. In next-screen-one the set
 # holds 01 Report page alone (spools.py ONE_SCREEN).
 #
 # Prototype collections (prototypes: prototype-*) register Report page alone too, its set also holding Weekly report, a
@@ -151,7 +165,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   choice-handoff choice-comment-mode
   anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice jev-down jev-move jev-move-all
   clear-thread dismiss dismiss-reload not-a-rule bar-dirty accept-stale accept-uncommitted accept-open-thread
-  live-text live-text-place
+  live-text live-text-place live-text-held live-text-lands live-text-thread accept-follows reply-changes live-reply live-done
   served-threads served-handoff served-index served-focus served-reload-handoff served-reload-outbox coverage-undeclared
   served-storage-service served-storage-return served-storage-stored served-storage-host-named
   host-draft host-starters host-handoff host-handoff-two host-reply host-live host-same-subject
@@ -165,13 +179,15 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   shell-answer shell-show shell-pin-focus shell-handoff shell-accept shell-accept-waits shell-host-item shell-host-box
   shell-native shell-box-picture shell-phone shell-phone-id"
 mockups="mockup-view mockup-comment-element mockup-comment-region mockup-comment-phone mockup-handoff mockup-one-control
-  mockup-one-control-phone mockup-reply mockup-agent-edit mockup-mark-follows mockup-after mockup-accept-waits
+  mockup-one-control-phone mockup-reply mockup-mark-follows mockup-after mockup-accept-waits
   mockup-accept-offered mockup-steps mockup-step-thread mockup-step-pin mockup-questions mockup-question-answer
-  mockup-question-words mockup-question-phone mockup-question-accept shell-mockup-step next-screen-one
+  mockup-question-words mockup-question-phone mockup-question-accept shell-mockup-step mockup-live-step next-screen-one
   directions-drawn"
 prototypes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.PROTOTYPES)' "$QA_FIXTURE")"
 sections="main"
 live_loop="live-loop"
+unwatched="no-watch watch-loop"
+unregistered="no-owner"
 lanes="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spools; print(*spools.LANES)' "$QA_FIXTURE")"
 second="served-storage-return served-storage-stored"
 second_own="served-storage-service"
@@ -183,10 +199,11 @@ serve_sections="$QA_ROOT/serve-sections"
 serve_second="$QA_ROOT/serve-second"
 serve_prototype="$QA_ROOT/serve-prototype"
 serve_ports="$QA_ROOT/serve-ports"
+serve_unwatched="$QA_ROOT/serve-unwatched"
 evidence="$QA_ROOT/evidence"
 repo="$site/.repo"
 rm -rf "$site" "$site_second" "$QA_ROOT/prototype-checkouts" "$evidence" "$serve_plugged/providers" "$QA_ROOT/wakes.log"
-mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype" "$serve_ports"
+mkdir -p "$site" "$site_second" "$serve" "$serve_plugged/providers" "$serve_sections" "$serve_second" "$serve_prototype" "$serve_ports" "$serve_unwatched"
 # Fixed identity and dates: every reset yields the same commits.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
   GIT_AUTHOR_NAME=qa GIT_AUTHOR_EMAIL=qa@example.invalid GIT_AUTHOR_DATE=2026-01-01T00:00:00Z \
@@ -205,7 +222,7 @@ cp -R "$QA_FIXTURE/head/." "$repo/"
 git -C "$repo" add -A
 git -C "$repo" commit -qm head
 head="$(git -C "$repo" rev-parse HEAD)"
-for collection in $collections $mockups $prototypes $lanes $sections $live_loop; do
+for collection in $collections $mockups $prototypes $lanes $sections $live_loop $unwatched $unregistered; do
   cp -R "$repo" "$site/$collection"
 done
 for collection in $second_own; do
@@ -225,9 +242,9 @@ project="qa-$(date +%s%N)"
 python3 "$QA_FIXTURE/spools.py" "$site" "$project"
 # Registry: every spec of every collection, in this reset's projects. Python writes it
 # so paths are escaped as TOML strings.
-python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$second" "$site_second" "$second_own" "$mockups" $collections <<'PY'
+python3 - "$QA_ROOT" "$QA_FIXTURE" "$site" "$base" "$project" "$sections" "$second" "$site_second" "$second_own" "$mockups" "$unwatched" $collections <<'PY'
 import json, os, sys
-qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, *collections = sys.argv[1:]
+qa_root, fixture, site, base, entry, sections, second, site_second, second_own, mockups, unwatched, *collections = sys.argv[1:]
 sys.path.insert(0, fixture)
 from spools import (FOUR, LANES, LIVE_LOOP, NO_CHANNEL, OWN_CHROME, PROTOTYPE_LIVE, PROTOTYPE_ROOTS, PROTOTYPES, SHELL,
                     SPEC_OF, THREADS, prototype_checkout)
@@ -280,7 +297,8 @@ def rows_of(slugs, at=site):
 
 # Each service's registry folder: the review service's and review-second's records a public base address.
 served = {"serve": collections + mockups.split(), "serve-plugged": [], "serve-sections": sections.split(),
-          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES), "serve-ports": list(LIVE_LOOP)}
+          "serve-second": second.split(), "serve-prototype": list(PROTOTYPES), "serve-ports": list(LIVE_LOOP),
+          "serve-unwatched": unwatched.split()}
 for lane, (folder, _, _) in LANES.items():
     served[folder].append(lane)
 for folder, slugs in served.items():

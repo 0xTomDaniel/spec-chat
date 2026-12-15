@@ -8,39 +8,7 @@ set -eu
 MODE=${1:-}
 SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 WATCH="$SCRIPT_DIR/watch-specs.sh"
-
-claim_control() {
-  CONTROL_ROOT=$1
-  CONTROL_CURSOR=$2
-  command -v flock >/dev/null 2>&1 || {
-    echo "control=manual-resume reason=flock-unavailable; new human chat message required" >&2
-    exit 4
-  }
-  CONTROL_KEY=$(printf '%s\n%s\n' "$CONTROL_ROOT" "$CONTROL_CURSOR" | cksum | awk '{ print $1 "-" $2 }')
-  CONTROL_UID=$(id -u)
-  if [ -d "/run/user/$CONTROL_UID" ] && [ -w "/run/user/$CONTROL_UID" ]; then
-    CONTROL_LOCK_DIR="/run/user/$CONTROL_UID/spec-chat-review-control"
-  else
-    CONTROL_LOCK_DIR="/tmp/spec-chat-review-control-$CONTROL_UID"
-  fi
-  [ ! -L "$CONTROL_LOCK_DIR" ] || {
-    echo "control=manual-resume reason=unsafe-lock-directory; new human chat message required" >&2
-    exit 4
-  }
-  umask 077
-  mkdir -p "$CONTROL_LOCK_DIR"
-  [ "$(stat -c '%u' "$CONTROL_LOCK_DIR")" = "$CONTROL_UID" ] || {
-    echo "control=manual-resume reason=foreign-lock-directory; new human chat message required" >&2
-    exit 4
-  }
-  chmod 700 "$CONTROL_LOCK_DIR"
-  CONTROL_LOCK="$CONTROL_LOCK_DIR/control-$CONTROL_KEY.lock"
-  exec 9>"$CONTROL_LOCK"
-  flock -n 9 || {
-    echo "review-control: control owner already exists for $CONTROL_ROOT and $CONTROL_CURSOR" >&2
-    exit 5
-  }
-}
+CONTROL="$SCRIPT_DIR/../assets/control.py"
 
 case "$MODE" in
   manual)
@@ -60,9 +28,10 @@ case "$MODE" in
     CURSOR=$3
     TIMEOUT=${4:-3600}
     POLL=${5:-3}
-    claim_control "$ROOT" "$CURSOR"
-    echo "control=turn-yielded final=forbidden wake-owner=same-turn"
-    SPEC_CHAT_WATCH_OWNER=turn-yielded exec "$WATCH" "$ROOT" "$CURSOR" "$TIMEOUT" "$POLL"
+    # The claim (assets/control.py) is held by this process, the watcher it runs, for the loop's life.
+    SPEC_CHAT_WATCH_OWNER=turn-yielded exec python3 "$CONTROL" claim "$ROOT" "$CURSOR" \
+      sh -c 'echo "control=turn-yielded final=forbidden wake-owner=same-turn"; exec "$@"' sh \
+      "$WATCH" "$ROOT" "$CURSOR" "$TIMEOUT" "$POLL"
     ;;
   *)
     echo "usage: review-control.sh yielded|manual ..." >&2

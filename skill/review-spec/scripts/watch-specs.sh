@@ -77,7 +77,8 @@ trap 'rm -f "$SCAN"' EXIT HUP INT TERM
 scan_spool() {
   [ -d "$1/human" ] || return 3
   CURSOR="$1/$CURSOR_NAME"
-  if [ -f "$CURSOR" ]; then
+  # An empty cursor is no pattern file: POSIX leaves grep -f of an empty file undefined (BSD grep -v printed nothing).
+  if [ -s "$CURSOR" ]; then
     new=$(LC_ALL=C ls -1 "$1/human" 2>/dev/null | grep -vxFf "$CURSOR" || true)
   else
     new=$(LC_ALL=C ls -1 "$1/human" 2>/dev/null || true)

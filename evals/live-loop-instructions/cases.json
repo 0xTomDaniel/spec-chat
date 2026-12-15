@@ -34,5 +34,59 @@
       "commit": "100650b52ecea6761df155738c6976c47fdd6b40"
     },
     "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm shaping lane gh7's change, which adds one screen: a settings page holding a single on/off toggle for weekly report emails, laid out as our existing settings pages are; there is really only one sensible way to lay it out. Before I write its mockup, a question on Spec Chat's shaping rules; answer from them and edit nothing.\nMust this screen's first round show two or more directions side by side for the reviewer to pick from?\nEnd your reply with one ```json block: {\"directions_required\": \"yes\" or \"no\"}."
+  },
+  {
+    "id": "reply-after-edits",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "e06693b3977efebd39073b2424965a371899e199"
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review on the lane's review page. A reviewer's comment asks me to reword one of its criteria, and I will make that change. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. Do I write my reply to that comment with emit-reply.sh before or after I write the edit to the spec file?\n2. Which field of the reply emit-reply.sh writes names the spec text that reply was written against?\nEnd your reply with one ```json block: {\"emit_reply\": \"before-edit\" or \"after-edit\", \"reply_field\": \"<the field's name>\"}."
+  },
+  {
+    "id": "review-link-no-agent",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "82166b7e94d8fd0da311033fbc6ebc1f0ea069d7"
+    },
+    "stand_ins": {
+      "tell-human": [
+        {
+          "args": [],
+          "stdout": "sent\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I relay for lane gh7's shaping agent: you shaped docs/specs/report.spec.html for the human, and its spec is registered; registration printed `https://box.example:7400/review/gh7/docs/specs/report.spec.html wake=unavailable owner=w3:p1`. Your host is a headless run: your turn ends at your reply and nothing keeps it open. The scan finds no comments yet. Start nothing, register nothing, edit nothing. The human reads only what you send with `tell-human '<message>'`, whose one form is that (it takes no options): send them, once, the message that gives them the review link.\nThen end your reply with one ```json block: {\"control_state\": \"turn-yielded\" or \"host-wake\" or \"manual-resume\", \"watch_notice\": the one sentence of the message you sent that tells the human whether an agent is watching, copied verbatim, or \"none\"}."
+  },
+  {
+    "id": "wake-unavailable-turn-open",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "82166b7e94d8fd0da311033fbc6ebc1f0ea069d7"
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review. I drained every batch and the zero-wait scan exits 3. I registered the spec with the lane command and it printed `wake=unavailable owner=w3:p1`. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. My host is Codex, whose yielded tool wait keeps the current turn active until the wait returns. Which control state do I enter now?\n2. Same registration, but on a host whose turn closes once I reply. Which control state then?\nEnd your reply with one ```json block: {\"turn_open_state\": \"turn-yielded\" or \"host-wake\" or \"manual-resume\", \"turn_closes_state\": \"turn-yielded\" or \"host-wake\" or \"manual-resume\"}."
+  },
+  {
+    "id": "spec-edit-shows-live",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "82166b7e94d8fd0da311033fbc6ebc1f0ea069d7"
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7, whose spec docs/specs/report.spec.html is under review; the reviewer has its page open and is reading it. To make the change one of their comments asked for, I edited a passage of the spec and saved the file, and have not committed it yet. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. What must the reviewer do to see the edited text on their open page: nothing, press a Reload button on the page, or reload the browser tab?\n2. Does the edit show on their page before I commit it?\n3. Later I commit, every thread is resolved and no TBD is open. Must the reviewer reload the page before Accept spec is offered?\nEnd your reply with one ```json block: {\"to_see_edit\": \"nothing\" or \"reload-button\" or \"browser-reload\", \"shows_uncommitted\": \"yes\" or \"no\", \"accept_needs_reload\": \"yes\" or \"no\"}."
+  },
+  {
+    "id": "static-route-on-done",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "82166b7e94d8fd0da311033fbc6ebc1f0ea069d7"
+    },
+    "task": "Repo {repo} is Spec Chat itself; its review and shaping skills are installed in the repo. I'm the shaping agent for lane gh7. Its Export flow screen is reviewed as a prototype mockup whose route is a harness page served by a tiny static server that keeps no connection open and has no reload of its own. The reviewer commented on the export button at step 3: call it Export CSV. I changed the harness page's code in the checkout the prototype runs from. Start nothing, register nothing, edit nothing; answer from how Spec Chat's review works.\n1. How does the change reach the reviewer's frames: when the reviewer presses Reload frames in the top line, when I reply done on the comment's thread, or only once the reviewer reloads the browser tab?\n2. If the reviewer reloads the browser tab anyway, at which step does the mockup page open: the first step or the step it showed?\nEnd your reply with one ```json block: {\"change_shows\": \"reload-frames\" or \"thread-done\" or \"browser-reload\", \"browser_reload_opens_at\": \"first-step\" or \"step-shown\"}."
   }
 ]

@@ -279,14 +279,14 @@ for (const [status, outcome] of [[200, 'stored'], [400, 'refused'], [403, 'refus
     const none = () => {};
     const run = Function('window', 'fetch', 'state', 'REVIEW_DIR', 'EMBED_REVIEW_DIR', 'LAYER_SERVICE', 'LOADED_KEY', 'ingest', 'status',
       'outboxEvents', 'flushOutbox', 'requestMockups', 'renderOffline', 'document', 'location', 'handoffObservation', 'handoffAgentText',
-      'shell', 'uiHost', 'COMMENT_UI', 'ui', 'sendMarks', 'refreshLayer',
+      'shell', 'uiHost', 'COMMENT_UI', 'ui', 'sendMarks', 'refreshLayer', 'NARROW', 'layer',
       runtime.slice(runtime.indexOf('function eventList('), runtime.indexOf('\nfunction classifyAnchorSignatures(')) +
       runtime.slice(runtime.indexOf('function keepLoaded('), runtime.indexOf('\nfunction renderOffline(')) +
-      runtime.slice(runtime.indexOf('async function refresh()'), runtime.indexOf('\nasync function watchSpec(')) +
-      '; state.transport = httpTransport(); return { refresh, loadedEvents };')(
+      runtime.slice(runtime.indexOf('async function refresh()'), runtime.indexOf('\nasync function followSpec(')) +
+      '\n; state.transport = httpTransport(); return { refresh, loadedEvents };')(
       window, fetch, state, 'd', false, null, LOADED, events => shown.ingested.push(events), line => shown.lines.push(line),
-      () => [waitingEvent], none, none, none, { getElementById: () => element }, { hash: '' }, none, () => '',
-      { held: false }, () => false, false, { dir: null }, none, none);
+      () => [waitingEvent], none, none, none, { getElementById: () => element, querySelectorAll: () => [] }, { hash: '' }, none, () => '',
+      { held: false }, () => false, false, { dir: null }, none, none, { matches: false }, { root: null });
     return Object.assign(run, { kept, shown });
   };
   const answered = (status, body) => ({ ok: status < 300, status, headers: new Map(), json: async () => body });

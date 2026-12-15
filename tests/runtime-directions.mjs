@@ -89,7 +89,7 @@ const open = async (collection, page, on = desktop) => {
   const tab = await on.newPage();
   tab.on('pageerror', e => errors.push(String(e)));
   await tab.goto(`${PROTOTYPE_COLLECTIONS.has(collection) ? prototypes : service}/${collection}/${page}`);
-  await tab.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await tab.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   if (page === PROTOTYPE) await until(async () => {
     for (const frame of await routeFrames(tab)) if (!frame || !await frame.evaluate(() => Boolean(document.querySelector('main'))).catch(() => false)) return false;
     return true;
@@ -227,7 +227,7 @@ const directions = async tab => {
   await until(() => comments('directions-pick', PROTOTYPE).length === 2, 'the second answer saved');
   // The pick derives from the review state: it survives a reload.
   await tab.reload();
-  await tab.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await tab.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   await until(async () => (await directions(tab)).dirs[0].tags.includes('Your pick'), 'Your pick after a reload');
   await tab.close();
 }
@@ -439,7 +439,7 @@ const directions = async tab => {
   });
   const before = await kept.evaluate(() => document.querySelector('[data-anchor="phone-cards"]').getBoundingClientRect().top);
   await kept.reload();
-  await kept.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await kept.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   await until(async () => (await directions(kept)).pressed[0] === 'Phone', 'the kept place opens at Phone');
   await until(() => kept.evaluate(top => Math.abs(document.querySelector('[data-anchor="phone-cards"]').getBoundingClientRect().top - top) < 2, before),
     'at the kept part');

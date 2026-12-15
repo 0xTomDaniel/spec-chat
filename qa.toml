@@ -26,6 +26,14 @@ command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state-second" "$QA_ROOT/config" &&
 url = "http://127.0.0.1:{port}"
 ready = "/served-storage-service/docs/specs/report.spec.html"
 
+[services.review-unwatched]
+# A review service with no wake provider (host-wake #wake-watching): the same command on reset.sh's serve-unwatched
+# registry, no-watch and watch-loop. No owner there is woken, so a page reads the no-agent notice while no waiting loop
+# holds its collection (review-control.sh yielded on watch-loop/docs and .cursor-qa watches watch-loop).
+command = 'mkdir -p "$QA_ROOT/home" "$QA_ROOT/state-unwatched" "$QA_ROOT/config" && cd "$QA_REPO_SPEC_CHAT" && exec env -u HERDR_SOCKET_PATH HOME="$QA_ROOT/home" XDG_STATE_HOME="$QA_ROOT/state-unwatched" XDG_CONFIG_HOME="$QA_ROOT/config" python3 tests/fixtures/qa/serve.py "$QA_ROOT/serve-unwatched/registry.toml" "$PORT"'
+url = "http://127.0.0.1:{port}"
+ready = "/no-watch/docs/specs/report.spec.html"
+
 [services.host]
 # The fixture's test host (tests/fixtures/qa/host.py): serves the review services' pages at its own
 # address, each with a base address naming the page, in a frame sandboxed without same-origin access,
@@ -265,6 +273,45 @@ path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
 path = "{review}/live-text/docs/specs/report.spec.html"
 [nav.acceptance-live-text-place]
 path = "{review}/live-text-place/docs/specs/report.spec.html"
+# Reply changes (review-state #reply-changes, #reply-changes-shown): reply-changes' report spec holds Papaya's comment on
+# the context, answered as done after the agent rewrote the scheduled-exports TBD in Behavior. Open the thread by its pin:
+# the reply lists Behavior, and the page highlights that paragraph; on a short screen press Behavior: the paragraph shows
+# in view, highlighted, the thread still open. Live reply and done (#live-agent): live-reply's and live-done's report spec
+# hold a sent comment on the totals criterion; open its thread, then reply as the agent with emit-reply.sh on
+# docs/specs/report.spec.html.review (qa-live, report-totals), acknowledged in live-reply, done in live-done; within 2 s
+# the thread shows the reply, and the receipt reads Done.
+[nav.acceptance-reply-changes]
+path = "{review}/reply-changes/docs/specs/report.spec.html"
+[nav.acceptance-reply-changes-go]
+path = "{review}/reply-changes/docs/specs/report.spec.html"
+[nav.acceptance-live-reply]
+path = "{review}/live-reply/docs/specs/report.spec.html"
+[nav.acceptance-live-done]
+path = "{review}/live-done/docs/specs/report.spec.html"
+# No agent watching (host-wake #wake-watching), on review-unwatched: no-watch's report spec reads the no-agent notice in
+# the panel head; watch-loop's reads none once review-control.sh yielded holds watch-loop/docs and .cursor-qa.
+[nav.acceptance-no-provider]
+path = "{review-unwatched}/no-watch/docs/specs/report.spec.html"
+[nav.acceptance-watch-loop]
+path = "{review-unwatched}/watch-loop/docs/specs/report.spec.html"
+# The hold (review-state #live-text-hold), on a desktop: live-text-held's and live-text-lands' report spec, no review
+# state. Turn on Comment, click the totals criterion, type a comment and leave it unsent; then, in that collection's
+# docs/specs/report.spec.html, rewrite "of the current table." to "of every row in the report.": the export sentence
+# still shows as loaded, the box open. live-text-lands: then press Send; within 2 s the export sentence shows its
+# rewritten text and the totals criterion the comment's pin. live-text-thread: Papaya's sent comment on the selected
+# export sentence; open its thread, then make the same rewrite: the thread stays open with Text changed since this
+# comment and the original quote, and the page shows the rewritten sentence (reset.sh, spools.py).
+[nav.acceptance-live-text-held]
+path = "{review}/live-text-held/docs/specs/report.spec.html"
+[nav.acceptance-live-text-lands]
+path = "{review}/live-text-lands/docs/specs/report.spec.html"
+[nav.acceptance-live-text-thread]
+path = "{review}/live-text-thread/docs/specs/report.spec.html"
+# Accept follows the commit (prompt-first-shaping #finish-live): accept-follows is accept-uncommitted's lane, its edit
+# uncommitted in its checkout. Open the review panel (Agent is changing this spec), then commit the edit in the
+# collection's checkout (git -C <site>/accept-follows commit -am ...): within 5 s Accept spec, note Ready to accept.
+[nav.acceptance-accept-follows]
+path = "{review}/accept-follows/docs/specs/later-only.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
 # viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
 # on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The
@@ -531,6 +578,23 @@ path = "{review-plugged}/"
 path = "{review-plugged}/"
 [nav.acceptance-index-focus]
 path = "{review}/"
+# The open index follows what it lists with no reload (review-index #index-threads-refresh), within 5 s of a change.
+# - index-live: two browsers. In the first, open the review index and read the QA-7 lane: Report filters reads
+#   "1 open · Changed". In a second browser, open that row's spec, {review}/qa-7/docs/specs/later-only.spec.html, open
+#   the review sidebar with its "Open review sidebar" button, and press Resolve on the thread's bubble. Without
+#   reloading the first browser, wait 5 s and read its QA-7 row: "1 resolved · Changed", no open count.
+# - index-live-find, on review-sections: type QA-12 into Find; only the QA-12 lane shows. Then register a new spec on
+#   another lane through the lane command, from the spec-chat repo root, with any free loopback port as PORT:
+#   SPEC_CHAT_APPROVED_INGRESS_PORTS=PORT python3 skill/review-spec/scripts/review-host.py register --state-dir
+#   "$QA_ROOT/serve-sections" --slug qa-20 --owner qa --resource
+#   "qa-live=$QA_ROOT/site/main:docs/specs/later-only.spec.html@$(git -C "$QA_ROOT/site/main" rev-list --max-parents=0 HEAD)"
+#   (it adds the row to review-sections' registry, which that service follows). Wait 5 s with no reload: Find still
+#   holds QA-12 and only the QA-12 lane shows; Escape shows QA-20 under Needs you. Then end the service the command
+#   started: python3 skill/review-spec/scripts/review-host.py stop --state-dir "$QA_ROOT/serve-sections".
+[nav.acceptance-index-live]
+path = "{review}/"
+[nav.acceptance-index-live-find]
+path = "{review-sections}/"
 
 # Find (review-index #index-find), on review-sections ({review-sections}): QA-11 holds Weekly report (report.spec.html),
 # under Needs you; QA-12 Report filters (later-only.spec.html), under In progress; Settled, closed, the main collection's
@@ -763,11 +827,13 @@ selectors = ['a[data-spec-chat-navigation="index"]']
 # - one-control, one-control-phone: turn on Comment, click the Export CSV button in the desktop frame, type the value,
 #   send, then open the review panel.
 # - reply: open the thread on the Payments card in the desktop frame with its pin.
-# - agent-edit: nothing to click. The fixture agent edits the mockup once the open page has first checked its file
-#   (tests/fixtures/qa/serve.py), a moment after it loads; wait 6 seconds on the page.
+# - agent-edit: the page is Team panel's, in mockup-live-step, which holds no review state (reset.sh). Press step 2 Team
+#   open in the step bar and wait for both frames to show the team panel; then make the agent's edit in that collection's
+#   docs/specs/mockups/report-page/04-team-panel.mockup.html: rewrite every "<td>2025-W51</td>" to "<td>Week 51</td>";
+#   within 2 s both frames show Week 51 in the team panel, at step 2, with no notice and no Reload button.
 # - mark-follows: Papaya's handed-off comment is on the Export CSV button in the desktop frame. The fixture agent's edit,
-#   a new rule above that button, lands once the open page has first checked its file (serve.py); wait 6 seconds, reload
-#   the page (browser reload), then open that thread with its pin.
+#   a new rule above that button, lands once the open page has first checked its file (serve.py) and shows in the frames
+#   by itself; wait 3 seconds, then open that thread with its pin.
 # - before: press Before in the top line. after: press Before, then After; Papaya's handed-off thread is on the Search
 #   card in the desktop frame.
 # - layout-explains: the change adds each card's avatar and the Export CSV button; press Before in the top line to see
@@ -800,7 +866,7 @@ path = "{review}/mockup-one-control-phone/docs/specs/mockups/report-page/01-repo
 [nav.acceptance-reply]
 path = "{review}/mockup-reply/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-agent-edit]
-path = "{review}/mockup-agent-edit/docs/specs/mockups/report-page/01-report-page.mockup.html"
+path = "{review}/mockup-live-step/docs/specs/mockups/report-page/04-team-panel.mockup.html"
 [nav.acceptance-mark-follows]
 path = "{review}/mockup-mark-follows/docs/specs/mockups/report-page/01-report-page.mockup.html"
 [nav.acceptance-before]
@@ -936,8 +1002,8 @@ path = "{review}/mockup-steps/docs/specs/report-page.spec.html"
 #   dialog names the file; wait 15 seconds on the page.
 # - accept-uncommitted-prototype: open Report page's spec page, then its review panel. Its one thread is resolved and its
 #   Weekly report asks no question; its row names a checkout of its own for the prototype, holding an uncommitted change.
-# - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then press Reload
-#   frames in the top line.
+# - live-reload: press step 2 Team open in the step bar, wait for both frames to show the team panel, then reload the page
+#   in the browser.
 # - prototype-unreachable: the page is behind the login front ({front}); press Log in on the front's page, which returns
 #   to the mockup page, wait 6 seconds, then open the review panel. prototype-unreachable's mockup holds Mango's thread
 #   on the team panel at step 2, as prototype-down's does.
@@ -1383,6 +1449,13 @@ values = ["qa-12"]
 fixture = "spec_review_site"
 device = "phone"
 values = ["qa-12"]
+# The open index following what it lists (review-index #index-threads-refresh): the nav hints above name each step.
+[entry.criteria.acceptance-index-live]
+fixture = "spec_review_site"
+values = ["their lane is QA-7"]
+[entry.criteria.acceptance-index-live-find]
+fixture = "spec_review_site"
+values = ["qa-12", "the new spec's lane is qa-20"]
 [entry.criteria.acceptance-steady-closed]
 fixture = "spec_review_site"
 values = ["{review}/api/status"]
