@@ -22,8 +22,8 @@
     "acceptance-index-gate-done": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215430Z-f84d4af5",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235705Z-a760d71f",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-index-gate-agent": {
@@ -63,8 +63,13 @@
       "pr": null
     },
     "acceptance-index-tokens": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235319Z-dbc73b74",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/review-serve-multi.py"
+      ]
     },
     "acceptance-index-stale": {
       "status": "prior",
@@ -103,12 +108,22 @@
       "pr": null
     },
     "acceptance-index-live": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235317Z-1ccb107a",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-review-index-live.mjs"
+      ]
     },
     "acceptance-index-live-find": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235317Z-17fcf65d",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-review-index-live.mjs"
+      ]
     },
     "acceptance-index-threads-fold": {
       "status": "prior",
@@ -131,8 +146,13 @@
       "pr": null
     },
     "acceptance-index-find-title": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235320Z-dacc769f",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-review-index.mjs"
+      ]
     },
     "acceptance-index-find-lane": {
       "status": "prior",

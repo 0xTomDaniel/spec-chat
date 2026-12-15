@@ -10,8 +10,8 @@
     "acceptance-wake-fast": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000710Z-31778277",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T235707Z-ecfb7189",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-next-batch": {
@@ -51,32 +51,67 @@
       "pr": null
     },
     "acceptance-no-provider": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235318Z-86872fe9",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-no-watch-box": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235318Z-935b62f9",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-no-watch-phone": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235318Z-2ba043b9",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-no-watch-unregistered": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235319Z-4b3cebda",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-no-watch-sent": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235319Z-381240cf",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-watch-loop": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235319Z-b6a5dc36",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-watch-loop-sent": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 87,
+      "record": "20261215T235319Z-d12bd388",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "tests": [
+        "tests/runtime-no-agent.mjs"
+      ]
     },
     "acceptance-no-provider-report": {
       "status": "prior",

@@ -10,50 +10,50 @@
     "acceptance-served-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215437Z-65c876f3",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235730Z-08812814",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-reload-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215437Z-23099999",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235730Z-9de8aa9d",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-reload-outbox": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215438Z-02b0f95a",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235730Z-145293ff",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-storage-service": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215438Z-14a024a2",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235731Z-acfc80fa",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-storage-return": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215438Z-a6176d64",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235731Z-1e833b91",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-storage-stored": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215439Z-7046c710",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235731Z-25ce897d",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-storage-host-named": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215439Z-905f6630",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235731Z-09de088d",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-served-index": {
@@ -79,15 +79,15 @@
     "acceptance-service-no-origin": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000732Z-a17aee75",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T235732Z-5292ae80",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-service-direct": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000732Z-f81e3e12",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T235732Z-c02b901b",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-service-other-origin": {

@@ -6,8 +6,8 @@
     "acceptance-host-draft": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215402Z-6e67a790",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235712Z-5c9be468",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-starters": {
@@ -17,15 +17,15 @@
     "acceptance-host-handoff": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215402Z-cdd849e8",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235712Z-6518f672",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-handoff-two": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215403Z-10f2fd89",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235712Z-b77ad254",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-reply": {
@@ -43,8 +43,8 @@
     "acceptance-host-quote": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215403Z-e8c74f83",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235713Z-078bc025",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-quote-gone": {
@@ -54,29 +54,29 @@
     "acceptance-host-only-comments": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215404Z-80de74a2",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235713Z-08db7701",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-phone": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215404Z-1f016b58",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235713Z-d6e031dd",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-frame": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215405Z-1e26a796",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235713Z-c0950cb0",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-one-thread-spec": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T215406Z-c783d89c",
-      "commit": "0f23744e81e5e9407da994f358811376770ebd78",
+      "record": "20261215T235714Z-1f60c6fe",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-one-thread-host": {
@@ -110,8 +110,8 @@
     "acceptance-host-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000635Z-89d9d70e",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T235714Z-b34fb865",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-host-scan": {
@@ -129,8 +129,8 @@
     "acceptance-scope-row-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261209T000636Z-29101762",
-      "commit": "b0f783c728dc1abc8d54eb50ced6aa436365eabb",
+      "record": "20261215T235714Z-ddfaa88d",
+      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
       "tests": []
     },
     "acceptance-scope-row-index": {
