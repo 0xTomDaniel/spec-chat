@@ -1842,7 +1842,7 @@ def _store_version(review, root, body):
             _write_once(directory, name, body)
 
 
-def reply_version(review):
+def reply_version(review: str) -> str | None:
     """The version an agent reply written now in the spool `review` carries (review-state #model-fields-reply): the page
     beside it as it is served now, the agent's edits made, kept as a version as a served page is (_store_version). None
     for a spool with no spec page or drawn mockup beside it: hosted threads, or a prototype mockup's (#prototype-marks)."""
@@ -1867,7 +1867,7 @@ HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 ANCHOR_ATTRIBUTE_RE = re.compile(r"""\sdata-anchor\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
-def _passages(text):
+def _passages(text: str) -> dict[str, tuple[str, str]]:
     """Anchor -> (own text, section name) of each anchored block of one spec text: its visible text, whitespace
     collapsed, less that of the anchored blocks inside it, and the heading of the nearest block holding it, itself
     first, that has one."""
@@ -1888,7 +1888,7 @@ def _passages(text):
     return result
 
 
-def _changed_passages(review, asked, answered):
+def _changed_passages(review: str, asked: str, answered: str) -> list[tuple[str, str]] | None:
     """[(anchor, section)] of each anchored block whose own text differs between versions `asked` and `answered`, in
     the answered text's order, then those only the asked text holds; None while the spool keeps either text unread."""
     key = (asked, answered)
@@ -1913,10 +1913,12 @@ def _changed_passages(review, asked, answered):
     return changes
 
 
-def reply_changes(review, events):
+def reply_changes(review: str, events: list[dict]) -> list[dict]:
     """Set `changes` on each agent reply in `events` whose human message and itself carry versions the spool `review`
     keeps (review-state #reply-changes): [{anchor, section, removed}], removed when the current page beside the spool
-    has no such block, so it leads nowhere (#reply-changes-shown)."""
+    has no such block, so it leads nowhere (#reply-changes-shown). `events` are spool.read_events' reading, the edge where
+    the spool is parsed; their bodies are read by key, as resolve_events reads them, since these assets run on the
+    standard library alone (README, watch-specs.sh) and carry no schema library."""
     bodies = {event["body"].get("id"): event["body"] for event in events if isinstance(event.get("body"), dict)}
     current = None
     for event in events:
