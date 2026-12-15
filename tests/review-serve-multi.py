@@ -804,8 +804,9 @@ class MultiReviewServeTest(unittest.TestCase):
         one = self.make_resource("ann611") | {"project": "sc"}
         self.spool_event(one, "human", 100, id="o", event="comment", anchorId="x", text="o", browser="b", author="Kiwi")
         self.start([busy, quiet, one])
-        # The index's scripts are the runtime host bridge (host-bridge #bridge-tab-pages) and the set's Find
-        # (review-index #find-seam); counts need none.
+        # The index's scripts are the runtime host bridge (host-bridge #bridge-tab-pages), the set's Find
+        # (review-index #find-seam), and the index's own, which follows the listing while it is open (#index-threads-refresh);
+        # counts need none.
         runtime = (VIZ / "runtime.js").read_text()
         start = runtime.index("/* ---------------- host bridge")
         end_marker = "/* ---------------- end host bridge ---------------- */"
@@ -818,6 +819,9 @@ class MultiReviewServeTest(unittest.TestCase):
             find = "<script>%s</script>" % self.find()["find.js"]
             self.assertEqual(body.count(find), 1)
             body = body.replace(bridge, "").replace(find, "")
+            own = re.findall(r"<script>.*?</script>", body, re.S)
+            self.assertEqual(len(own), 1)
+            body = body.replace(own[0], "")
             self.assertNotIn("<script", body)
             items = re.findall(r'<li class="spec"[^>]*>(.*?)</li>', body, re.S)
             text = {}
