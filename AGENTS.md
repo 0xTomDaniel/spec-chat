@@ -103,7 +103,7 @@ It prints `ok (format 2)` and exits 0.
 
 ## Browser tests
 
-Twenty-four tests need headless Chromium via `playwright-core`:
+Twenty-five tests need headless Chromium via `playwright-core`:
 
 - `tests/runtime-pin-marker.mjs` (pin placement and clearance)
 - `tests/runtime-jev-popover.mjs` (Jev popover positioning)
@@ -113,6 +113,7 @@ Twenty-four tests need headless Chromium via `playwright-core`:
 - `tests/runtime-review-place.mjs` (marks through agent edits on the QA fixture collections)
 - `tests/runtime-answer-buttons.mjs` (answer buttons send a comment and show the chosen mark; on a phone the toolbar's note counts its open thread)
 - `tests/runtime-served-host.mjs` (a page served at another address, in a frame with no origin, through the QA fixture's test host; at phone width, the review panel's one hand-off bar in the bottom toolbar, served directly and in that frame across a reload; the frame's reviewer and unsent changes across two review services, and in a frame the host names)
+- `tests/runtime-own-address.mjs` (a spec page whose base address names another spec, served directly and at a host's address, reading that spec's spool and following that spec at the base address's origin, its location unmoved; its addresses answered by the test, no service)
 - `tests/runtime-comment-layer.mjs` (the comment layer on the QA fixture's host pages: served directly, at another origin, and in a frame with no origin, each comment sent with its own hand-off, receipt Sent, and no Hand off button; each item's row at its own corner, scrolled, after an item above it grows, and in an app shell when the host shows an element above it)
 - `tests/runtime-spec-surface.mjs` (the spec page as one surface on the QA fixture's collections: top line, unboxed header, keys in tooltips, line icons, sentence-case pills; the review panel's one hand-off control on a desktop and a phone: its note counting open threads, Next TBD with its count stepping through the open TBDs and wrapping, the open TBDs highlighted, Accept spec once the spec can be accepted, and the note of what it waits on while a thread is done or its checkout holds an uncommitted change (prompt-first-shaping #finish-current), no Hand off; the reader's place across reloads and an address anchor under the top line; the error overlay at the top before the chrome mounts, then under the top line on a desktop and a phone, one counted line per distinct error, the page following its height, the phone's hand-off control in full with its note, hidden under the open phone panel; an embed host and file:// without the top line, the overlay at the top and the page and dock under it)
 - `tests/runtime-live-text.mjs` (the spec page following the agent's edits on the QA fixture's live-text collections and accept-stale, as review-state #live-text and #live-text-place and prompt-first-shaping #finish-current state)
