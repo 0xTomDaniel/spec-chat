@@ -1,5 +1,5 @@
 // spec-chat runtime v0.1 — hydrates semantic islands and mounts the annotation layer.
-// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
+// spec-chat-capabilities: accept-waits address-browser answer-buttons box-picture changed-root-focus conversation custom-style-focus design-set diff-visibility-control done-threads error-overlay finish-review fit-settles git-focus keys-icons live-text manual-resume-status mobile-handoff mobile-pre-wrap mobile-review mockup-chips mockup-directions mockup-questions mockup-review mockup-sent-as-written mockup-walkthrough next-screen next-tbd one-surface prototype-commit prototype-frame-id prototype-mockup prototype-origin prototype-reload prototype-reload-done prototype-unreachable reopen-thread reply-changes reply-lane round-video screen-index semantic-islands sent-as-written served-storage shared-style-ownership shell-held spec-acceptance stage-tag tbd-later typed-kept video-moment wake-reason
 // Transports: FSA (file://, primary) | HTTP review-serve (http(s)://, secondary).
 // Same spools, same event schema either way. See DESIGN.md.
 // Classic script, NOT a module: browsers CORS-block module scripts on file:// pages,
@@ -1893,6 +1893,8 @@ function ingest(events, force = false) {
       // review-state #live-text-place: the service places each mark on the spec's current text, so a mark follows an edit
       const seen = e.place === undefined ? null : state.events.find(s => s.actor === e.actor && s.name === e.name);
       if (seen && JSON.stringify(seen.place) !== JSON.stringify(e.place)) { seen.place = e.place; changed = true; }
+      // review-state #reply-changes: a reply's changed passages, derived at each read; a later edit can remove one
+      if (seen && JSON.stringify(seen.changes) !== JSON.stringify(e.changes)) { seen.changes = e.changes; changed = true; }
       continue;
     }
     state.seenNames.add(e.actor + '/' + e.name);
@@ -3119,6 +3121,10 @@ body.hx-comment [data-anchor] svg, body.hx-comment [data-anchor] svg *{cursor:co
 body.hx-comment [data-anchor] :is(button,input,select,textarea,label,a,summary){cursor:copy}
 [data-render-target]{position:relative}
 .hx-ring{position:absolute;border:2px dashed var(--ui-draft);border-radius:var(--ui-radius-sm);pointer-events:none;z-index:650}
+.hx-changes{display:flex;flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2);margin-top:var(--ui-space-1);color:var(--ui-muted);font:var(--ui-text-xs) var(--ui-font)}
+.hx-change{color:var(--ui-link)}
+.hx-change[data-removed]{color:var(--ui-muted);text-decoration:line-through}
+.hx-reply-changed{background:var(--ui-action-soft);box-shadow:0 0 0 var(--ui-space-1) var(--ui-action-soft);border-radius:var(--ui-radius-sm)}
 .hx-thread-ring{position:fixed;border:2px solid var(--ui-draft);border-radius:var(--ui-radius-sm);pointer-events:none;z-index:750;box-shadow:0 0 0 3px var(--ui-pin-ring);transition:left .12s,top .12s,width .12s,height .12s}
 body.hx-comment [data-render-target]:hover{border:1.5px dashed var(--ui-draft)}
 body.hx-comment [data-render-target] canvas{cursor:copy!important}
@@ -4017,7 +4023,47 @@ function messageRow(th, index, ctx, press) {
     bubble.addEventListener('click', e => { e.stopPropagation(); press(); });
     bubble.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
   }
+  if (message.actor === 'agent' && Array.isArray(message.changes) && message.changes.length) row.appendChild(changedPassages(message.changes));
   return row;
+}
+
+// review-state #reply-changes-shown: a reply's changed passages under its text, each a link named by its section that
+// brings its passage into view with the thread kept open; one a later edit removed is listed as removed and leads nowhere.
+function changedPassages(changes) {
+  const list = document.createElement('div');
+  list.className = 'hx-changes';
+  list.setAttribute('aria-label', 'Changed passages');
+  list.appendChild(document.createElement('span')).textContent = 'Changed';
+  for (const change of changes) {
+    if (change.removed) {
+      const gone = list.appendChild(document.createElement('span'));
+      gone.className = 'hx-change';
+      gone.dataset.removed = '';
+      gone.textContent = change.section + ' · removed';
+      continue;
+    }
+    const link = list.appendChild(document.createElement('a'));
+    link.className = 'hx-change';
+    link.href = '#' + encodeURIComponent(change.anchor);
+    link.textContent = change.section;
+    link.addEventListener('click', e => {
+      e.preventDefault(); // the address keeps naming what it named: the passage is shown, not arrived at
+      e.stopPropagation();
+      const el = findAnchor(change.anchor);
+      if (el) scrollToSpot(el);
+      renderThreadHighlight();
+    });
+  }
+  return list;
+}
+
+// While a thread is focused, the page highlights its replies' changed passages that it still holds (#reply-changes-shown).
+function renderChangedPassages() {
+  const th = state.focusThread && state.threads.get(state.focusThread);
+  const keep = new Set((th ? th.messages : []).flatMap(m => m.changes || []).filter(c => !c.removed)
+    .map(c => findAnchor(c.anchor)).filter(Boolean));
+  document.querySelectorAll('.hx-reply-changed').forEach(el => { if (!keep.has(el)) el.classList.remove('hx-reply-changed'); });
+  keep.forEach(el => el.classList.add('hx-reply-changed'));
 }
 
 const waitingDot = () => Object.assign(document.createElement('span'), { className: 'hx-dot' });
@@ -4785,6 +4831,7 @@ function placedMark(e) {
 const PLACE_NOTICES = { changed: 'Text changed since this comment', gone: 'Text removed' };
 
 function renderThreadHighlight() {
+  renderChangedPassages();
   let ring = document.querySelector('.hx-thread-ring');
   if (PROTOTYPE_ROUTE) return void (ring && ring.remove(), prototypeMarks()); // its frames ring it in their content
   const th = state.activeThread && state.threads.get(state.activeThread);
@@ -5445,6 +5492,9 @@ async function shownVersion() {
 }
 
 /* ---------------- loops ---------------- */
+// review-state #live-pull, #live-agent: the review read once a second, so an event, an agent's reply and its done mark
+// among them, shows within 2 seconds of its save, the read's own time included.
+const LIVE_READ_MS = 1000;
 async function refresh() {
   if (shell.held) return flushOutbox(); // shell #shell-ui-page-only: a held page reads no thread
   if (LAYER_SERVICE || uiHost()) return refreshLayer();
@@ -5777,7 +5827,7 @@ function startLoops() {
   // review-state #live-text: a spec page follows its spec within 2 seconds of an edit; a mockup page notices one
   const watch = MOCKUP_SPEC ? watchSpec : followSpec;
   watch();
-  setInterval(refresh, 2000);
+  setInterval(refresh, LIVE_READ_MS);
   window.addEventListener('online', refresh);
   setInterval(watch, MOCKUP_SPEC ? 5000 : 1000);
   // Pins live inside anchored holders; a host framework re-rendering a holder (React
@@ -7925,7 +7975,7 @@ async function bootCommentUI() {
   state.reviewer = pageReviewer();
   state.loopsStarted = true;
   listenShellUI();
-  setInterval(refresh, 2000);
+  setInterval(refresh, LIVE_READ_MS);
   window.addEventListener('online', refresh);
   window.addEventListener('pagehide', saveTyped); // review-state #offline-leave
   window.addEventListener('pageshow', typedShown);
@@ -8201,12 +8251,12 @@ async function bootLayer() {
   readLayer();
 }
 
-// One live read, then the next in 2 s; a service that does not answer is asked less often, up to every 32 s.
+// One live read, then the next in LIVE_READ_MS; a service that does not answer is asked less often, up to every 32 s.
 function readLayer() {
   clearTimeout(layer.readTimer);
   refreshLayer().finally(() => {
     clearTimeout(layer.readTimer);
-    layer.readTimer = setTimeout(readLayer, 2000 * 2 ** Math.min(layer.failures, 4));
+    layer.readTimer = setTimeout(readLayer, LIVE_READ_MS * 2 ** Math.min(layer.failures, 5));
   });
 }
 

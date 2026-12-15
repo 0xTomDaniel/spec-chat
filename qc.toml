@@ -666,6 +666,26 @@ command = "node tests/runtime-live-text.mjs"
 browser = true
 covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "tests/runtime-live-text.mjs", "tests/fixtures/qa"]
 
+[demo."review-state#acceptance-reply-changes"]
+command = "node tests/runtime-reply-changes.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/emit-reply.sh", "tests/runtime-reply-changes.mjs", "tests/fixtures/qa"]
+
+[demo."review-state#acceptance-reply-changes-go"]
+command = "node tests/runtime-reply-changes.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/emit-reply.sh", "tests/runtime-reply-changes.mjs", "tests/fixtures/qa"]
+
+[demo."review-state#acceptance-live-reply"]
+command = "node tests/runtime-reply-changes.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/emit-reply.sh", "tests/runtime-reply-changes.mjs", "tests/fixtures/qa"]
+
+[demo."review-state#acceptance-live-done"]
+command = "node tests/runtime-reply-changes.mjs"
+browser = true
+covers = ["skill/review-spec/assets/viz/runtime.js", "docs/specs/.viz/runtime.js", "skill/review-spec/assets/review-serve.py", "skill/review-spec/scripts/emit-reply.sh", "tests/runtime-reply-changes.mjs", "tests/fixtures/qa"]
+
 [demo."prompt-first-shaping#acceptance-accept-uncommitted"]
 command = "node tests/runtime-spec-surface.mjs"
 browser = true

@@ -265,6 +265,21 @@ path = "{review}/accept-open-thread/docs/specs/later-only.spec.html"
 path = "{review}/live-text/docs/specs/report.spec.html"
 [nav.acceptance-live-text-place]
 path = "{review}/live-text-place/docs/specs/report.spec.html"
+# Reply changes (review-state #reply-changes, #reply-changes-shown): reply-changes' report spec holds Papaya's comment on
+# the context, answered as done after the agent rewrote the scheduled-exports TBD in Behavior. Open the thread by its pin:
+# the reply lists Behavior, and the page highlights that paragraph; on a short screen press Behavior: the paragraph shows
+# in view, highlighted, the thread still open. Live reply and done (#live-agent): live-reply's and live-done's report spec
+# hold a sent comment on the totals criterion; open its thread, then reply as the agent with emit-reply.sh on
+# docs/specs/report.spec.html.review (qa-live, report-totals), acknowledged in live-reply, done in live-done; within 2 s
+# the thread shows the reply, and the receipt reads Done.
+[nav.acceptance-reply-changes]
+path = "{review}/reply-changes/docs/specs/report.spec.html"
+[nav.acceptance-reply-changes-go]
+path = "{review}/reply-changes/docs/specs/report.spec.html"
+[nav.acceptance-live-reply]
+path = "{review}/live-reply/docs/specs/report.spec.html"
+[nav.acceptance-live-done]
+path = "{review}/live-done/docs/specs/report.spec.html"
 # Phone review (prompt-first-shaping #mobile-handoff; served-pages #acceptance-served-reload-*), at story-mobile's phone
 # viewport: each criterion opens its own collection's report spec, two open TBDs and no comment thread. A comment sent
 # on a paragraph: tap Comment in the bottom toolbar, tap the paragraph, type the value, tap the composer's Send. The

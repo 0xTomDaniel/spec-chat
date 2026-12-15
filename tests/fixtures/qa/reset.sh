@@ -70,6 +70,9 @@
 #
 # live-text and live-text-place hold no review state: the agent's edit to their report spec is the caller's, made while
 # the page is open (review-state #live-text, #live-text-place), so the page shows it in place where the reader is.
+# reply-changes holds a comment the agent answered after rewriting a paragraph in another section, far below it; live-reply
+# and live-done a sent comment the caller answers as the agent while its thread is open (spools.py REPLY_CHANGES; review-state
+# #reply-changes, #live-agent).
 #
 # The registry records a public base address, so the service, though on loopback, is public
 # and answers a page with no origin (served-pages #served-private): the test host (host.py)
@@ -151,7 +154,7 @@ collections="qa-fixture rule-candidate rule-main-only convention-no-candidate ru
   choice-handoff choice-comment-mode
   anchor-moved anchor-changed anchor-gone stale-page agent-scan name-reply typed-kept advice jev-down jev-move jev-move-all
   clear-thread dismiss dismiss-reload not-a-rule bar-dirty accept-stale accept-uncommitted accept-open-thread
-  live-text live-text-place
+  live-text live-text-place reply-changes live-reply live-done
   served-threads served-handoff served-index served-focus served-reload-handoff served-reload-outbox coverage-undeclared
   served-storage-service served-storage-return served-storage-stored served-storage-host-named
   host-draft host-starters host-handoff host-handoff-two host-reply host-live host-same-subject
