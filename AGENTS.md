@@ -103,7 +103,7 @@ It prints `ok (format 2)` and exits 0.
 
 ## Browser tests
 
-Twenty-six tests need headless Chromium via `playwright-core`:
+Twenty-seven tests need headless Chromium via `playwright-core`:
 
 - `tests/runtime-pin-marker.mjs` (pin placement and clearance)
 - `tests/runtime-jev-popover.mjs` (Jev popover positioning)
@@ -120,6 +120,7 @@ Twenty-six tests need headless Chromium via `playwright-core`:
 - `tests/runtime-live-text.mjs` (the spec page following the agent's edits on the QA fixture's live-text collections and accept-stale, as review-state #live-text and #live-text-place and prompt-first-shaping #finish-current state)
 - `tests/runtime-reply-changes.mjs` (an agent's reply on the spec page through the QA fixture's reply-changes, live-reply, and live-done collections: its changed passages listed under it by section and highlighted while its thread is focused, a press bringing a far passage into view with the thread open, a passage a later edit removed listed as removed; a reply and a done mark emit-reply.sh writes shown on the open thread within 2 seconds, as review-state #reply-changes, #reply-changes-shown, and #live-agent state)
 - `tests/runtime-live-hold.mjs` (the edited text waiting while a comment is placed and landing once it is sent, an open thread kept through a rewrite of its quote, and Accept spec following the agent's commit, on the QA fixture's live-text-held, live-text-lands, live-text-thread, and accept-follows collections, as review-state #live-text-hold and prompt-first-shaping #finish-live state)
+- `tests/runtime-review-state.mjs` (the review-state model, then on the QA fixture's accept-open-thread spec page: the event list it last loaded shown while the review service cannot list, an answer holding no event list never kept, one status line per failing read, and a comment saved while the service stores nothing reading Offline: 1 change waiting across a reload, stored once the service answers)
 - `tests/runtime-mockup-live.mjs` (a drawn mockup page following the agent's edit to its mockup at the step it shows, on the QA fixture's mockup-live-step collection, as mockups #review-banner states: both frames within 2 seconds, the step bar pressed, no notice or Reload button)
 - `tests/runtime-no-agent.mjs` (the no-agent notice on the QA fixture's serve-unwatched collections, as host-wake #wake-watching states: the panel head, a phone's status line, and above a comment box while no agent watches, kept with the receipt Sent a minute after a comment, and on a spec a review server serves with no registered owner; no notice while the owner's waiting loop holds the collection, and a comment sent there handed off, waiting for agent)
 - `tests/runtime-review-index.mjs` (the review index as quiet rows on the QA fixture's review services: status marks, a done thread's Reply waiting, title column, gate word under the title on a phone, dark, focus ring; Find on review-sections: by title, spec name, and lane key, no match, Escape, emptying, reload, and on a phone)
