@@ -65,8 +65,8 @@
     "acceptance-index-tokens": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235319Z-dbc73b74",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T013604Z-bf5c2969",
+      "commit": "dd7b4afa24808461ba6934cedd7c9affd98965e2",
       "tests": [
         "tests/review-serve-multi.py"
       ]
@@ -148,8 +148,8 @@
     "acceptance-index-find-title": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235320Z-dacc769f",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T013604Z-8d59c96a",
+      "commit": "dd7b4afa24808461ba6934cedd7c9affd98965e2",
       "tests": [
         "tests/runtime-review-index.mjs"
       ]
