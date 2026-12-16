@@ -32,7 +32,9 @@ import json
 import re
 import sys
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from listen import Server
 
 # Frames with no origin: everything a review page needs, never allow-same-origin.
 SANDBOX = "allow-scripts allow-forms allow-popups"
@@ -345,7 +347,7 @@ def main(argv):
     service, port = argv
     url = urllib.parse.urlsplit(service)
     Handler.service = "%s://%s" % (url.scheme, url.netloc)
-    ThreadingHTTPServer(("127.0.0.1", int(port)), Handler).serve_forever()
+    Server(("127.0.0.1", int(port)), Handler).serve_forever()
 
 
 if __name__ == "__main__":

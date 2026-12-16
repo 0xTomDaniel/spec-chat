@@ -34,15 +34,15 @@
     "acceptance-neutral": {
       "status": "built",
       "pr": 44,
-      "record": "20261210T015935Z-24386b24",
-      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "record": "20261216T002655Z-c7139dba",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-neutral-off": {
       "status": "built",
       "pr": 44,
-      "record": "20261210T015936Z-e6e8bc7e",
-      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "record": "20261216T002656Z-31008295",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-base": {
@@ -60,8 +60,8 @@
     "acceptance-move": {
       "status": "built",
       "pr": 44,
-      "record": "20261210T015935Z-466d0204",
-      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "record": "20261216T002656Z-dde86b06",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-resolved": {
@@ -315,8 +315,8 @@
     "acceptance-move-all": {
       "status": "built",
       "pr": 44,
-      "record": "20261210T015935Z-412de3b3",
-      "commit": "f6d6296bf4877333b8c71a7dcc1dfb84cb4fbb2c",
+      "record": "20261216T002656Z-359cecc4",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-move-all-single": {

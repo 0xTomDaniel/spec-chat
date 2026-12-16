@@ -164,8 +164,8 @@ const keptOne = async (name, text, folder = set) => (await keptWith(name, text, 
 const browser = await chromium.launch();
 const errors = [];
 // A page once its first read of the threads answers: it reads `connected` as its loops start, and counts its threads
-// only once that read answers.
-const firstRead = page => page.waitForFunction(() => / threads/.test(document.getElementById('hx-status')?.textContent || ''));
+// only once that read answers, or, on a phone with no agent watching, reads the no-agent notice in its place.
+const firstRead = page => page.waitForFunction(() => / threads|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
 const open = async (context, url) => {
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(String(e)));
@@ -328,15 +328,12 @@ try {
   await (await pinOf(page, 'Upgrade reads as a link')).click();
   assert.deepEqual((await threads(page)).find(t => t.messages[0] === 'Upgrade reads as a link').messages, ['Upgrade reads as a link', 'Made it a filled button']);
 
-  // #acceptance-agent-edit: within 5 seconds (plus a poll's slack) the banner, and the page keeps its screen until Reload.
-  await page.waitForTimeout(1100); // the edit lands in a later second than the page's Last-Modified
+  // #review-banner: the agent's edit shows in both frames by itself, with no notice and no Reload button.
   writeFileSync(join(set, '01-plan-page.mockup.html'), planPage('$24', '<button>Compare plans</button>'));
-  await page.waitForFunction(() => /Mockup updated by agent/.test(document.getElementById('hx-banner')?.textContent || ''), null, { timeout: 6000 });
-  assert.equal(await page.locator('#hx-banner button', { hasText: 'Reload' }).count(), 1);
-  assert.equal(await page.locator('text=Compare plans').count(), 0, 'the page keeps the screen it loaded');
-  // #acceptance-mark-follows: after Reload the pin sits on the same button, and its thread shows no change notice.
-  await Promise.all([page.waitForNavigation(), page.click('#hx-banner button')]);
-  await firstRead(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-mockup-frame]')].filter(f => /Compare plans/.test(f.textContent)).length === 2, null, { timeout: 4000 });
+  assert.equal(await page.locator('#hx-banner, .hx-banner').count(), 0, 'no notice');
+  assert.equal(await page.locator('button:visible', { hasText: /^Reload/ }).count(), 0, 'no Reload button');
+  // #acceptance-mark-follows: the pin sits on the same button, and its thread shows no change notice.
   await page.waitForFunction(() => document.querySelectorAll('.hx-pin').length === 3);
   const upgrade = await rect(page, '[data-anchor="desktop-plan"] button:has-text("Upgrade")');
   const compare = await rect(page, '[data-anchor="desktop-plan"] button:has-text("Compare plans")');

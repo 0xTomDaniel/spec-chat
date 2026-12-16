@@ -75,7 +75,7 @@ const SECOND = 'CSV and XLSX';
 const SAVED = 'Sent, agent notified';
 const browser = await chromium.launch();
 const errors = [];
-const connected = page => page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+const connected = page => page.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
 const reviewer = async (name, options = { viewport: { width: 1280, height: 800 } }) => {
   const context = await browser.newContext(options);
   const page = await context.newPage();

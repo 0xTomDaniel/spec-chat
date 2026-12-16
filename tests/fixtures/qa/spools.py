@@ -76,6 +76,7 @@ WALKTHROUGHS = {
     "mockup-step-thread": (TEAM + ((),),),
     "mockup-step-pin": (TEAM + ((),),),
     "shell-mockup-step": (TEAM + ((),),),
+    "mockup-live-step": (TEAM + ((),),),  # the agent's edit to Team panel is the caller's (mockups #review-banner)
     "mockup-questions": (TEAM + ((QUESTION_EDGE, QUESTION_FILE),),),
     **{collection: (TEAM + ((QUESTION_EDGE,),),) for collection in (
         "mockup-question-answer", "mockup-question-words", "mockup-question-phone", "mockup-question-accept")},
@@ -665,6 +666,26 @@ def resolved_and_question(spool):
     return one_question
 
 
+# review-state #reply-changes: a comment on the header's context, then the agent's rewrite of the scheduled-exports TBD in
+# Behavior, in another section far below it, and the agent's answer, written after that edit by its own writer,
+# emit-reply.sh, so it carries the version it was written against (REPLY_CHANGES). live-reply and live-done: a sent comment
+# the agent answers while its thread is open, the caller's reply (review-state #live-agent).
+SCHEDULE = ("TBD: scheduled exports, in a later slice.", "TBD: scheduled exports, weekly or monthly, in a later slice.")
+REPLY_CHANGES = {"reply-changes": ("qa-changes", "context", "Done: exports run weekly or monthly.")}
+
+
+def changes_asked(spool):
+    """Papaya's comment on the context, sent, then the agent's rewrite of the scheduled-exports TBD."""
+    sent(spool, "qa-changes", ME, "context", "Say how often exports run.")
+    return lambda text: _replace(text, *SCHEDULE)
+
+
+def live_asked(spool):
+    """Papaya's comment on the totals criterion, sent, not yet answered."""
+    sent(spool, "qa-live", ME, "report-totals", "Round totals to whole units?")
+    return None
+
+
 # collection -> (its seed, the spec it seeds)
 SHELL = {
     **{collection: (shell_thread, SPEC) for collection in ("shell-held", "shell-alone", "shell-unnamed", "shell-close")},
@@ -738,7 +759,7 @@ LANES = {
 SPEC_OF = {lane: page for lane, (_, _, page) in LANES.items() if page}
 SPEC_OF.update({collection: THREADS_ON.get(collection, LATER) for collection in THREADS})
 SPEC_OF.update({collection: spec for collection, (_, spec) in SHELL.items()})
-SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread")})
+SPEC_OF.update({collection: LATER for collection in ("accept-stale", "accept-uncommitted", "accept-open-thread", "accept-follows")})
 
 # collection -> seeds the spool, returns the agent edit applied now (or None)
 COLLECTIONS = {
@@ -769,7 +790,12 @@ COLLECTIONS = {
     "bar-dirty": uncommitted,
     "accept-stale": all_resolved,
     "accept-uncommitted": resolved_uncommitted,
+    "accept-follows": resolved_uncommitted,  # the caller commits the edit while the page is open
+    "live-text-thread": on_sentence(None),  # the caller rewrites the sentence while its thread is open
     "accept-open-thread": agent_done,
+    "reply-changes": changes_asked,
+    "live-reply": live_asked,
+    "live-done": live_asked,
     **THREADS,
     **{collection: seed for collection, (seed, _) in SHELL.items()},
 }
@@ -802,7 +828,7 @@ SET_COLLECTIONS = {
 # collection -> agent edit that lands when the page next saves (land_pending_edit)
 PENDING = {"stale-page": insert_above}
 # collection -> (page, agent edit that lands once the open page first checks its file: land_watched_edit)
-WATCHED = {collection: (REPORT_MOCKUP, rule_above_export) for collection in ("mockup-agent-edit", "mockup-mark-follows")}
+WATCHED = {"mockup-mark-follows": (REPORT_MOCKUP, rule_above_export)}
 # collections whose agent answers each saved comment (answer_comment), so the page offers a reply
 ANSWERING = {"name-reply"}
 
@@ -1000,6 +1026,10 @@ def build(site, reset):
             _write(spec + PENDING_EDIT, PENDING[collection](text))
         if collection in ANSWERING:
             _write(spec + ANSWERS, "")
+    for collection, (comment_id, anchor, text) in REPLY_CHANGES.items():
+        spec = os.path.join(site, collection, SPEC)
+        subprocess.run(["sh", EMIT_REPLY, spec + ".review", comment_id, anchor, "null", "done", "Behavior: scheduled exports",
+                        text], check=True, capture_output=True)
     for collection, pages in SET_COLLECTIONS.items():
         for page, seed in pages.items():
             seed_page(os.path.join(site, collection, page), seed)

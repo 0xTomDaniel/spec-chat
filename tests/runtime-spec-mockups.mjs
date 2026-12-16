@@ -195,7 +195,7 @@ const open = async (context, name) => {
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(url(name));
-  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await page.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   return page;
 };
 const handoffText = (page, text) => page.waitForFunction(text => document.getElementById('hx-handoff')?.textContent === text, text, { timeout: 6000 });
@@ -352,7 +352,7 @@ try {
   await asks.click('#hx-panel-toggle');
   await asks.click('[data-anchor="acceptance-plain"] .hx-mockup-chip');
   await asks.waitForURL(mockupUrl('asks') + '?step=orders-shipped');
-  await asks.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  await asks.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   assert.deepEqual(await asks.evaluate(() => ({
     at: [...document.querySelectorAll('[data-mockup-frame]')].map(f => f.dataset.at),
     pressed: [...document.querySelectorAll('#hx-steps .hx-step[aria-pressed="true"]')].map(b => b.dataset.step),

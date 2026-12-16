@@ -121,7 +121,7 @@ class BaselineRouteTest(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertEqual(detail, source)
 
-    def test_index_runs_the_runtime_host_bridge_then_the_set_find_script_and_nothing_else(self):
+    def test_index_runs_the_runtime_host_bridge_then_the_set_find_script(self):
         # host-bridge #bridge-tab-pages, #acceptance-tab-index: same bridge code, not a second copy; then the
         # design set's Find script as the runtime holds it, read as the index reads it (review-index #find-seam).
         runtime = (ROOT / "skill" / "review-spec" / "assets" / "viz" / "runtime.js").read_text()
@@ -135,7 +135,7 @@ class BaselineRouteTest(unittest.TestCase):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/") as response:
             body = response.read().decode()
         scripts = re.findall(r"<script>(.*?)</script>", body, re.S)
-        self.assertEqual(scripts, [block + "\nlistenHost();\n", find])
+        self.assertEqual(scripts[:2], [block + "\nlistenHost();\n", find])
         self.assertNotIn("<script src", body)
 
     def test_runtime_navigation_is_fixed_top_and_server_preserves_raw_spec_bytes(self):

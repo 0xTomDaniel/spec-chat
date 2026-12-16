@@ -1,12 +1,17 @@
+// Criterion: served-pages#acceptance-served-location
 // served-pages #served (#served-own-address, #served-table, #served-rewrite, #served-move): the runtime's own
 // address, given a document whose base address differs from its location and one with none (#proof-served-seam).
+// The spool a page reads and the spec it follows: a spec page in headless Chromium, its addresses answered by the test
+// (page.route), no service started. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const slice = (from, to) => {
   const a = runtime.indexOf(from), b = runtime.indexOf(to, a);
   assert.ok(a >= 0 && b > a, 'runtime exposes ' + from);
@@ -28,34 +33,67 @@ function place(href) {
   return { location, history };
 }
 
-// The boot constants and the HTTP transport, with no base element (base address = location) or with one.
+// The boot constants, with no base element (base address = location) or with one.
 function page({ href, base = null }) {
   const { location, history } = place(href);
   const document = { get baseURI() { return base || location.href; }, currentScript: null };
-  const fetched = [];
-  const fetch = async (url, init = {}) => {
-    fetched.push((init.method || 'GET') + ' ' + url);
-    return { ok: true, json: async () => [], headers: { get: () => null } };
-  };
-  const code = slice('// served-pages #served-own-address', '\n\n/* ---------------- error overlay')
-    + '\n' + slice('function eventList(', '\n\nfunction classifyAnchorSignatures(');
-  const api = Function('document', 'location', 'fetch', code
-    + '; return { OWN_ADDRESS, SPEC_FILE, REVIEW_DIR, transport: httpTransport() };')(document, location, fetch);
-  return { ...api, location, history, document, fetched };
+  const code = slice('// served-pages #served-own-address', '\n\n/* ---------------- error overlay');
+  const api = Function('document', 'location', code + '; return { OWN_ADDRESS, SPEC_FILE, REVIEW_DIR };')(document, location);
+  return { ...api, location, history, document };
 }
 
-// #proof-served-first-test: a page whose base address names a spec other than its location's reads that spec's spool.
-{
-  const p = page({ href: SERVICE + '/docs/specs/a.spec.html#intro', base: SERVICE + '/docs/specs/b.spec.html' });
-  assert.equal(p.OWN_ADDRESS.href, SERVICE + '/docs/specs/b.spec.html', 'own address is the base address');
-  assert.equal(p.SPEC_FILE, 'b.spec.html');
-  assert.equal(p.REVIEW_DIR, 'docs/specs/b.spec.html.review');
-  await p.transport.listEvents();
-  await p.transport.specModified();
-  assert.deepEqual(p.fetched, [
-    'GET /api/events?dir=' + encodeURIComponent('docs/specs/b.spec.html.review'),
-    'HEAD /docs/specs/b.spec.html',
-  ], 'requests name the base address spec; the browser resolves them against the base address origin');
+// #proof-served-first-test, #acceptance-served-location: a spec page whose base address names a spec other than its
+// location's reads that spec's spool and follows that spec, at the base address's origin, served directly or at a host's
+// address, and never moves its location. In a browser: the fixture's report spec, given a <base>, its every address
+// answered here; each request the page makes is recorded.
+const SPEC_HTML = readFileSync(resolve(root, 'tests/fixtures/qa/base/docs/specs/report.spec.html'), 'utf8');
+const FILES = { '/docs/specs/.viz/runtime.js': ['docs/specs/.viz/runtime.js', 'text/javascript'],
+  '/docs/specs/.style/spec.css': ['docs/specs/.style/spec.css', 'text/css'] };
+const browser = await chromium.launch();
+try {
+  for (const href of [SERVICE + '/docs/specs/a.spec.html#intro', HOST + '#served']) {
+    const context = await browser.newContext();
+    try {
+      const requests = [];
+      const navigations = [];
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': '*' };
+      await context.route(/^https:\/\/(specs|bb)\.example\//, route => {
+        const request = route.request(), url = new URL(request.url());
+        requests.push(request.method() + ' ' + url.href);
+        if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' } });
+        if (url.href.split('#')[0] === href.split('#')[0]) {
+          const html = SPEC_HTML.replace('<head>', '<head>\n<base href="' + SERVICE + '/docs/specs/b.spec.html">');
+          return route.fulfill({ status: 200, contentType: 'text/html', body: html, headers: { ...cors, ETag: '"v1"' } });
+        }
+        if (url.origin === SERVICE && FILES[url.pathname]) {
+          const [file, contentType] = FILES[url.pathname];
+          return route.fulfill({ status: 200, contentType, body: readFileSync(resolve(root, file)), headers: cors });
+        }
+        if (url.href === SERVICE + '/docs/specs/b.spec.html') return route.fulfill({ status: 200, contentType: 'text/html', body: '', headers: { ...cors, ETag: '"v1"' } });
+        if (url.pathname === '/api/events') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]', headers: cors });
+        return route.fulfill({ status: 404, contentType: 'application/json', body: '{}', headers: cors });
+      });
+      const tab = await context.newPage();
+      tab.on('framenavigated', frame => { if (frame === tab.mainFrame()) navigations.push(frame.url()); });
+      const events = tab.waitForRequest(r => r.url().startsWith(SERVICE + '/api/events?'), { timeout: 15000 });
+      const followed = tab.waitForRequest(r => r.method() === 'HEAD' && r.url() === SERVICE + '/docs/specs/b.spec.html', { timeout: 15000 });
+      for (const pending of [events, followed]) pending.catch(() => {}); // awaited below; a failure before then reports its own
+      await tab.goto(href);
+      const read = new URL((await events).url());
+      assert.equal(read.searchParams.get('dir'), 'docs/specs/b.spec.html.review', href + ': reads the base address spec\'s spool');
+      await followed; // follows the base address spec, at the base address's origin
+      // A later check of its spec: the page has run its loops again, and still names only the base address spec.
+      await tab.waitForRequest(r => r.method() === 'HEAD' && r.url() === SERVICE + '/docs/specs/b.spec.html', { timeout: 15000 });
+      assert.deepEqual(requests.filter(r => /a\.spec\.html\.review|a\.spec\.html%2E|dir=docs%2Fspecs%2Fa\.spec/.test(r)), [],
+        href + ': nothing names its location\'s spec spool');
+      assert.equal(tab.url(), href, href + ': its location unchanged');
+      assert.deepEqual(navigations, [href], href + ': no script moves the location');
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
 }
 
 // A page served at another address: location is the host's, base address the service's.
@@ -190,13 +228,6 @@ function movePage({ href, base = null }) {
   p.goToJevTarget('/docs/specs/b.spec.html#b-rule');
   assert.deepEqual(p.clicks, [{ tagName: 'A', href: SERVICE + '/docs/specs/b.spec.html#b-rule' }]);
   assert.deepEqual(p.location.assigned, []);
-}
-
-// No location read decides what the page addresses (#served-own-address); its fragment, rewrite check, and reload stay.
-{
-  const reads = [...runtime.matchAll(/\blocation\.(\w+)/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(reads)].sort(), ['hash', 'href', 'reload'], 'location gives only its fragment, its href to rewrite, and reload');
-  assert.doesNotMatch(runtime, /location\.href\s*=[^=]/, 'no script move sets the location');
 }
 
 console.log('ok runtime-own-address');

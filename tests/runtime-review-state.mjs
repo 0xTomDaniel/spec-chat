@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 // Review state in the page (review-state #model-fields, #model-fields-spot, #model-fields-stage, #model-author-assign, #model-author-shown,
-// #model-order, #model-edit-history, #live-save, #live-handoff, #offline-notice): pure model checks.
+// #model-order, #model-edit-history, #live-save, #live-handoff, #offline-notice): pure model checks, then the kept event
+// list and the offline notice on the QA fixture's spec page in headless Chromium (#offline-outbox, below).
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = readFileSync(resolve(root, 'skill/review-spec/assets/viz/runtime.js'), 'utf8');
 assert.equal(readFileSync(resolve(root, 'docs/specs/.viz/runtime.js'), 'utf8'), runtime, 'runtime copies are identical');
@@ -261,63 +266,6 @@ for (const [status, outcome] of [[200, 'stored'], [400, 'refused'], [403, 'refus
   assert.equal(got, outcome, 'status ' + status);
 }
 
-// #offline-outbox: the page keeps the events it last loaded and reads them while the service cannot list. A page the
-// service reviews no spool for, such as a mockup outside its row's set, is answered 400 with an error object; an earlier
-// page kept such an answer as its last load. Every read below fails, so the page shows the events it kept beside its
-// waiting ones: what holds no event list is never kept and reads as no events, and each failing read shows one status
-// line and rejects nothing.
-{
-  const LOADED = 'spec-chat:events:d';
-  const waitingEvent = { actor: 'human', name: '1-comment-w.json', body: { id: 'w', event: 'comment' } };
-  const page = (keptCopy, answer) => {
-    const kept = new Map(keptCopy === undefined ? [] : [[LOADED, keptCopy]]);
-    const window = { localStorage: { getItem: k => kept.has(k) ? kept.get(k) : null, setItem: (k, v) => kept.set(k, String(v)) } };
-    const shown = { ingested: [], lines: [] };
-    const state = { storedCount: -1, eventsRendered: false, events: [], threads: new Map() };
-    const fetch = async () => typeof answer === 'function' ? answer() : answer;
-    const element = { textContent: '' };
-    const none = () => {};
-    const run = Function('window', 'fetch', 'state', 'REVIEW_DIR', 'EMBED_REVIEW_DIR', 'LAYER_SERVICE', 'LOADED_KEY', 'ingest', 'status',
-      'outboxEvents', 'flushOutbox', 'requestMockups', 'renderOffline', 'document', 'location', 'handoffObservation', 'handoffAgentText',
-      'shell', 'uiHost', 'COMMENT_UI', 'ui', 'sendMarks', 'refreshLayer',
-      runtime.slice(runtime.indexOf('function eventList('), runtime.indexOf('\nfunction classifyAnchorSignatures(')) +
-      runtime.slice(runtime.indexOf('function keepLoaded('), runtime.indexOf('\nfunction renderOffline(')) +
-      runtime.slice(runtime.indexOf('async function refresh()'), runtime.indexOf('\nasync function watchSpec(')) +
-      '; state.transport = httpTransport(); return { refresh, loadedEvents };')(
-      window, fetch, state, 'd', false, null, LOADED, events => shown.ingested.push(events), line => shown.lines.push(line),
-      () => [waitingEvent], none, none, none, { getElementById: () => element }, { hash: '' }, none, () => '',
-      { held: false }, () => false, false, { dir: null }, none, none);
-    return Object.assign(run, { kept, shown });
-  };
-  const answered = (status, body) => ({ ok: status < 300, status, headers: new Map(), json: async () => body });
-  const offline = () => { throw new TypeError('Load failed'); };
-
-  for (const [keptCopy, answer, line] of [
-    [undefined, answered(400, { error: 'bad dir' }), 'event sync failed: review service answered 400'],
-    [undefined, answered(200, { error: 'bad dir' }), 'event sync failed: review service answered no event list'],
-    [JSON.stringify({ error: 'bad dir' }), answered(400, { error: 'bad dir' }), 'event sync failed: review service answered 400'],
-    [JSON.stringify({ error: 'bad dir' }), offline, 'event sync failed: Load failed'],
-  ]) {
-    const name = (keptCopy || 'nothing') + ' kept, ' + line;
-    const p = page(keptCopy, answer);
-    for (let tick = 0; tick < 3; tick++) await p.refresh(); // each tick rejecting would throw here
-    assert.deepEqual(p.shown.lines, [line, line, line], name + ': one status line each read');
-    assert.deepEqual(p.shown.ingested, [[waitingEvent], [waitingEvent], [waitingEvent]], name + ': only the waiting event shows');
-    assert.equal(p.kept.get(LOADED), keptCopy, name + ': nothing is kept from the answer');
-  }
-
-  for (const keptCopy of ['{"error":"bad dir"}', '{}', 'null', '"text"', '7', 'true', '{broken']) {
-    assert.deepEqual(page(keptCopy).loadedEvents(), [], keptCopy + ' reads as no events');
-  }
-
-  const listed = [{ actor: 'agent', name: '2-reply-r.json', body: { id: 'r', event: 'reply' } }];
-  const p = page(JSON.stringify({ error: 'bad dir' }), answered(200, listed));
-  await p.refresh();
-  assert.deepEqual(JSON.parse(p.kept.get(LOADED)), listed, 'an event list is kept as the last load');
-  assert.deepEqual(p.shown.ingested, [listed.concat([waitingEvent])], 'and shows beside the waiting event');
-  assert.deepEqual(p.loadedEvents(), listed, 'and reads back');
-}
-
 // #anchoring-states: the service place wins; an element mark sits on the key place.py gives it now. On a page that is no
 // prototype mockup (PROTOTYPE_ROUTE null).
 const placeStart = runtime.indexOf('function placedMark(e)');
@@ -336,5 +284,107 @@ assert.equal(placedMark({ body: elementMark }), elementMark, 'no place: the even
 // mockups #prototype-marks: on a prototype mockup's page a mark resolves on the route as it now runs, never by the place
 // the service gives it in the mockup file.
 assert.equal(placedMarkOn('/report')({ body: elementMark, place: { anchorId: 'b', state: 'gone' } }), elementMark, 'a prototype mark as written');
+
+// #offline-outbox, #offline-notice, in the browser: the spec page keeps the event list it last loaded and shows it while
+// the review service cannot list; an answer holding no event list (400 with an error object, or 200 with one) is never
+// kept, each failing read showing one status line; a comment saved while the service cannot store it reads Offline: 1
+// change waiting, shows beside the kept thread across a reload, and is stored once the service answers. The QA fixture's
+// accept-open-thread collection (tests/fixtures/qa reset.sh + spools.py): Later only, Papaya's comment Filter by region
+// too? and the agent's reply, on the fixture service (serve.py), in headless Chromium, the service made unreachable for
+// the page by failing its requests in the browser. Needs PLAYWRIGHT_CORE=<path to playwright-core>.
+{
+  const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+  const fixture = resolve(root, 'tests/fixtures/qa');
+  const qaRoot = mkdtempSync(join(tmpdir(), 'review-state-'));
+  const env = { ...process.env, QA_ROOT: qaRoot, QA_FIXTURE: fixture, QA_REPO_SPEC_CHAT: root };
+  let server = null;
+  let browser = null;
+  const stop = () => { if (server) try { process.kill(-server.pid); } catch {} };
+  process.on('exit', stop); // also when a step throws before the finally below
+  try {
+    execFileSync('sh', [join(fixture, 'reset.sh')], { env, stdio: 'ignore' });
+    const port = await new Promise(res => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+    const service = `http://127.0.0.1:${port}`;
+    server = spawn('python3', [join(fixture, 'serve.py'), join(qaRoot, 'serve/registry.toml'), String(port)], {
+      stdio: 'ignore', detached: true,
+      env: { ...env, HOME: join(qaRoot, 'home'), XDG_STATE_HOME: join(qaRoot, 'state'), XDG_CONFIG_HOME: join(qaRoot, 'config'), HERDR_SOCKET_PATH: '' },
+    });
+    const address = `${service}/accept-open-thread/docs/specs/later-only.spec.html`;
+    const deadline = Date.now() + 60_000; // the service's registry check, under load (runtime-review-place.mjs)
+    for (;;) {
+      try { if ((await fetch(address)).ok) break; } catch {}
+      if (Date.now() > deadline) throw new Error('fixture service did not start');
+      await new Promise(r => setTimeout(r, 100));
+    }
+    browser = await chromium.launch();
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    // The conversation's threads, each its comment's text and its receipt (Done: the agent's reply answered it as done); the status line; the offline notice.
+    const shown = () => page.evaluate(() => ({
+      threads: [...document.querySelectorAll('#hx-threads .hx-entry[data-thread]')].map(t =>
+        [t.querySelector(':scope > .hx-msg .hx-text')?.textContent, t.querySelector('.hx-receipt')?.textContent]),
+      status: document.getElementById('hx-status')?.textContent,
+      offline: document.getElementById('hx-offline')?.textContent || '',
+    }));
+    const until = async (check, what, ms = 8000) => {
+      for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 100))) if (await check(await shown())) return;
+      assert.fail('timed out: ' + what + ' ' + JSON.stringify(await shown()));
+    };
+    const KEPT = [['Filter by region too?', 'Done in 9 s']]; // sent 00:00:01, answered done 00:00:10 (spools.py)
+    const listing = '**/api/events?dir=*';
+    // The page loaded again with each read of its events answered by `answer` (a route handler), its saves passed on.
+    const reloadWith = async answer => {
+      await page.unroute(listing);
+      await page.route(listing, route => route.request().method() === 'GET' ? answer(route) : route.continue());
+      await page.reload();
+    };
+
+    await page.goto(address);
+    await until(s => s.status.startsWith('connected') && JSON.stringify(s.threads) === JSON.stringify(KEPT), 'the thread loads');
+
+    // The service unreachable: the page shows the thread it last loaded, with one status line.
+    await reloadWith(route => route.abort('connectionrefused'));
+    await until(s => s.status === 'event sync failed: Failed to fetch', 'the failing read');
+    assert.deepEqual((await shown()).threads, KEPT, 'the kept thread shows while the service is unreachable');
+
+    // An answer holding no event list is never kept: after each, the unreachable service still shows the kept thread.
+    for (const [status, line] of [[400, 'event sync failed: review service answered 400'], [200, 'event sync failed: review service answered no event list']]) {
+      await reloadWith(route => route.fulfill({ status, contentType: 'application/json', body: '{"error": "bad dir"}' }));
+      await until(s => s.status === line, line);
+      assert.deepEqual((await shown()).threads, KEPT, line + ': the kept thread still shows');
+      await reloadWith(route => route.abort('connectionrefused'));
+      await until(s => s.status === 'event sync failed: Failed to fetch', 'the failing read after ' + status);
+      assert.deepEqual((await shown()).threads, KEPT, 'nothing was kept from the ' + status + ' answer');
+    }
+
+    // #offline-notice: a comment saved while the service stores nothing reads Offline: 1 change waiting, and shows beside
+    // the kept thread across a reload; once the service answers it is stored and the notice goes.
+    await page.unroute(listing);
+    await page.route(listing, route => route.abort('connectionrefused'));
+    await page.click('#hx-mode');
+    await page.click('p[data-anchor="filter-team"]');
+    await page.fill('.hx-composer textarea', 'Kept while offline.');
+    await page.click('.hx-composer [data-act=save]');
+    await until(s => s.offline === 'Offline: 1 change waiting', 'the offline notice');
+    await page.reload(); // its reads and its save still fail
+    await until(s => s.offline === 'Offline: 1 change waiting' && s.threads.length === 2, 'the notice and both threads after a reload');
+    assert.deepEqual((await shown()).threads, [...KEPT, ['Kept while offline.', 'Waiting to send']], 'the kept thread and the waiting comment');
+    await page.unroute(listing);
+    await until(s => s.offline === '' && s.status.startsWith('connected'), 'the comment sent once the service answers', 15000);
+    const spool = join(qaRoot, 'site/accept-open-thread/docs/specs/later-only.spec.html.review/human');
+    const stored = readdirSync(spool).filter(n => n.endsWith('.json')).map(n => JSON.parse(readFileSync(join(spool, n), 'utf8')))
+      .filter(e => e.event === 'comment').map(e => e.text);
+    assert.deepEqual(stored.sort(), ['Filter by region too?', 'Kept while offline.'], 'the service stored the comment');
+    assert.deepEqual(errors, [], 'no page errors');
+  } finally {
+    try {
+      if (browser) await browser.close();
+    } finally { // a close that rejects still stops the server and removes the fixture
+      stop();
+      rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }
+}
 
 console.log('runtime review-state tests passed');

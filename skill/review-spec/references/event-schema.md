@@ -8,7 +8,7 @@ The page posts a human event to `POST /api/events?dir=<spec>.review&actor=human&
 
 ## Spec versions
 
-`<spec>.review/versions/<sha256>.html` holds each spec text the service served, by the SHA-256 of its bytes, which is also the page's ETag; a mockup's spool holds each mockup text the same way. Written once by the service; readers (the mark resolver) read it as a plain file.
+`<spec>.review/versions/<sha256>.html` holds each spec text the service served, by the SHA-256 of its bytes, which is also the page's ETag; a mockup's spool holds each mockup text the same way. Written once by the service, or by `emit-reply.sh` for the text a reply was written against; readers (the mark resolver) read it as a plain file.
 
 ## Common fields
 
@@ -22,6 +22,7 @@ The page posts a human event to `POST /api/events?dir=<spec>.review&actor=human&
 | `browser` | human | random id the page creates once and keeps in this browser, or, on a page with no storage whose address passes one as `#browser=<id>` (a phone shell's comment UI page, `references/shell.md`), that id |
 | `author` | human | fruit name assigned to that browser, or, for an id from the address, the name its earlier events carry; a label, not an identity |
 | `version` | human | SHA-256 of the spec or mockup text the page showed (its ETag); names `versions/<version>.html`. Absent on older events, on a comment on a prototype, and on one written through the comment layer |
+| `version` | agent `reply` | SHA-256 of the spec or drawn mockup text the reply was written against, as served; names `versions/<version>.html`. Written by `emit-reply.sh`, when to run it: `SKILL.md` step 5. Absent on older replies and in hosted threads |
 | `stage` | both, on `comment` and `reply` | the stage its lane was at when it was written, in the box's words (`Spec review`), as the review service tells the page or `emit-reply.sh`; stamped once, never changed. Absent when its lane names no stage, or it has no lane; an `edit` carries none and keeps its message's |
 | `lane` | human, on `comment` | the lane's review slug the comment took its stage from; its thread's replies, the agent's included, take their stage from that lane's. Absent when it has no lane |
 
@@ -156,7 +157,7 @@ Only the human resolves; the agent proposes it ("OK to resolve?"). Lifecycle: [S
 
 ## Resolved place (read side)
 
-`/api/events` returns each event as `{"actor","name","body","place"}`. `place` is derived, never stored: `null` for every event but a `comment` with an `anchorId` (a thread is placed by its root comment; replies and edits never move it), else `{"anchorId","start","end","quote","state"}` from `assets/place.py`. It locates the mark in `<spec>.review/versions/<body.version>.html` and maps it through a character diff to the current spec (an event without `version` is located in the current spec). `start`/`end` are code-point offsets into the current spec source; `quote` is that range's visible text for a text target. `state`: `kept` (every character survives), `changed` (some survive), `gone` (none; `anchorId` is the nearest surviving anchored block, range and quote null). The zero-wait scan prints the same place on stderr; for a placed mark that is not a text target, which has no current text, its line gives the comment's own `quote`. A mockup's marks resolve the same way in the current mockup, from its spool's `versions/`.
+`/api/events` returns each event as `{"actor","name","body","place"}`. An agent `reply` whose own `version` and its human message's both name a kept version also carries `changes`, derived, never stored: `[{"anchor","section","removed"}]`, each anchored block whose own text differs between the two (blocks inside it aside), named by its section's heading, `removed` when the current page holds no such block (review-state #reply-changes). `place` is derived, never stored: `null` for every event but a `comment` with an `anchorId` (a thread is placed by its root comment; replies and edits never move it), else `{"anchorId","start","end","quote","state"}` from `assets/place.py`. It locates the mark in `<spec>.review/versions/<body.version>.html` and maps it through a character diff to the current spec (an event without `version` is located in the current spec). `start`/`end` are code-point offsets into the current spec source; `quote` is that range's visible text for a text target. `state`: `kept` (every character survives), `changed` (some survive), `gone` (none; `anchorId` is the nearest surviving anchored block, range and quote null). The zero-wait scan prints the same place on stderr; for a placed mark that is not a text target, which has no current text, its line gives the comment's own `quote`. A mockup's marks resolve the same way in the current mockup, from its spool's `versions/`.
 
 ## Spots, stages, and answers (read side)
 

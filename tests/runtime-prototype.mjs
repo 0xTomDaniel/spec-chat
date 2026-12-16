@@ -1,3 +1,4 @@
+// Criterion: mockups#acceptance-live-reload
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -124,7 +125,8 @@ const open = async (collection, { on = desktop, query = '', held = true, mockup 
   const page = await on.newPage();
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${service}/${collection}/${mockup}${query}`);
-  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
+  // connected, or on a phone the no-agent notice in its place (no wake provider on this registry)
+  await page.waitForFunction(() => /connected|No agent is watching/.test(document.getElementById('hx-status')?.textContent || ''));
   if (held) await until(async () => {
     for (const viewport of VIEWPORTS) {
       const frame = await frameOf(page, viewport).catch(() => null);
@@ -639,15 +641,17 @@ const LINKS = text => text.replace(/<button type="button" class="team-card" data
   await page.close();
 }
 
-// #acceptance-live-reload, #prototype-reload-control: the second step pressed, then the top line's Reload frames: both
-// frames load the route again, each a new document, and reach the second step again, the step bar showing it pressed.
+// #acceptance-live-reload, #prototype-reload-control: no page offers Reload frames; the second step pressed, then the
+// browser's own reload: both frames load the route again, each a new document, and reach the second step again, the step
+// bar showing it pressed.
 {
   const page = await open('prototype-frames');
-  assert.equal(await page.locator('#hx-top-line button', { hasText: 'Reload frames' }).count(), 1, 'Reload frames in the top line');
+  assert.equal(await page.locator('button:visible', { hasText: /reload/i }).count(), 0, 'no Reload frames or Reload');
   await page.click('#hx-steps .hx-step[data-step="team-open"]');
   await until(async () => await panelOpen(page, 'desktop') && await panelOpen(page, 'phone'), 'both frames show the team panel');
   for (const viewport of VIEWPORTS) await inFrame(page, viewport, () => { window.before = true; });
-  await page.click('#hx-top-line button:has-text("Reload frames")');
+  await page.reload();
+  await page.waitForFunction(() => /connected/.test(document.getElementById('hx-status')?.textContent || ''));
   const again = viewport => inFrame(page, viewport, () => !window.before && document.querySelector('[data-spec-chat]')
     && !document.getElementById('team-panel').hidden && getComputedStyle(document.getElementById('team-panel')).opacity === '1').catch(() => false);
   await until(async () => await again('desktop') && await again('phone'), 'both frames loaded again at the second step', 15000);
