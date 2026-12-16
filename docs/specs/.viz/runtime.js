@@ -210,10 +210,6 @@ function eventList(answer) {
   return answer;
 }
 
-// host-wake #wake-watching: whether an agent is watching, as an events answer tells it: false shows the no-agent notice,
-// null (a plain file, or a service that does not tell) shows none.
-const watchingTold = r => ({ yes: true, no: false })[r.headers.get('X-Spec-Chat-Watching')] ?? null;
-
 // threads #stage-tag-source: what an events answer tells of its lanes' stages (X-Spec-Chat-Stages): `lane`, the read's
 // own lane, which a message naming none has, and `stages`, each lane's stage in the box's words; none when it tells none.
 function stagesTold(answer) {
@@ -1870,8 +1866,10 @@ function handoffObservation(events, nowMs) {
   return Number.isFinite(createdAt) && nowMs - createdAt >= 30000 ? 'queued' : 'waiting';
 }
 
-// host-wake #wake-watching: the no-agent notice, shown while an events answer tells no agent is watching (watchingTold).
+// host-wake #wake-watching: whether an agent is watching, as an events answer tells it: false shows the no-agent notice,
+// null (a plain file, or a service that does not tell) shows none.
 const NO_AGENT = 'No agent is watching. After you comment, tell the agent in its chat.';
+const watchingTold = r => ({ yes: true, no: false })[r.headers.get('X-Spec-Chat-Watching')] ?? null;
 
 // wake is the X-Spec-Chat-Wake value: the host's wake state, and for failed "; " and its URI-encoded reason (host-wake #wake-states).
 // watching false: the no-agent notice, in place of every wake message (host-wake #wake-no-watch).

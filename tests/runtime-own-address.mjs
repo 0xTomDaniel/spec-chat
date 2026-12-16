@@ -1,6 +1,4 @@
 // Criterion: served-pages#acceptance-served-location
-// Criterion: served-pages#acceptance-direct-rewrite
-// Criterion: served-pages#acceptance-served-move
 // served-pages #served (#served-own-address, #served-table, #served-rewrite, #served-move): the runtime's own
 // address, given a document whose base address differs from its location and one with none (#proof-served-seam).
 // The spool a page reads and the spec it follows: a spec page in headless Chromium, its addresses answered by the test
