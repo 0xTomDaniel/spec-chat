@@ -22,8 +22,8 @@
     "acceptance-index-gate-done": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T235705Z-a760d71f",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002638Z-66fbde86",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-index-gate-agent": {
@@ -110,8 +110,8 @@
     "acceptance-index-live": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235317Z-1ccb107a",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002314Z-23bb0379",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": [
         "tests/runtime-review-index-live.mjs"
       ]
@@ -119,8 +119,8 @@
     "acceptance-index-live-find": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235317Z-17fcf65d",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002314Z-87642c64",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": [
         "tests/runtime-review-index-live.mjs"
       ]

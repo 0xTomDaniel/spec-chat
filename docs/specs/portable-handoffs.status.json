@@ -6,8 +6,8 @@
     "acceptance-agent-wake": {
       "status": "built",
       "pr": 44,
-      "record": "20261215T235709Z-17673d2e",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002643Z-ad85c9bd",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": []
     },
     "acceptance-agent-cold": {
@@ -33,8 +33,8 @@
     "acceptance-loop-macos": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235317Z-56a78654",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002314Z-4fe348ed",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": [
         "tests/review-control-portable.py"
       ]
@@ -42,8 +42,8 @@
     "acceptance-loop-macos-second": {
       "status": "built",
       "pr": 87,
-      "record": "20261215T235318Z-1edea49c",
-      "commit": "40b7035958e4854e7d51134534cd0a967c7a21dd",
+      "record": "20261216T002314Z-a599bdb4",
+      "commit": "f2e23c259f7176734474275c83cb2f6fdaf09eb3",
       "tests": [
         "tests/review-control-portable.py"
       ]
