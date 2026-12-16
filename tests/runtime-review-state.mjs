@@ -378,9 +378,12 @@ assert.equal(placedMarkOn('/report')({ body: elementMark, place: { anchorId: 'b'
     assert.deepEqual(stored.sort(), ['Filter by region too?', 'Kept while offline.'], 'the service stored the comment');
     assert.deepEqual(errors, [], 'no page errors');
   } finally {
-    if (browser) await browser.close();
-    stop();
-    rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 });
+    try {
+      if (browser) await browser.close();
+    } finally { // a close that rejects still stops the server and removes the fixture
+      stop();
+      rmSync(qaRoot, { recursive: true, force: true, maxRetries: 5 });
+    }
   }
 }
 
